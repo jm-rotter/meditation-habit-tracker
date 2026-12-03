@@ -1,94 +1,71 @@
-import { useEffect, useRef, useState } from 'react'
-import { useStored, dayKey } from './storage.js'
+import { useState } from 'react'
+import { BREATHING, CATEGORIES, MEDITATIONS, SILENT } from './content.js'
+import { AMBIENTS, audioCtx, voiceAvailable } from './audio.js'
+import { useData } from './data.jsx'
+import { Chips, Sheet, Toggle, grad } from './ui.jsx'
+import Icon from './Icon.jsx'
 
-// Guided breathing patterns: [label, seconds]
-const PATTERNS = {
-  'Calm (4-6)': [['Breathe in', 4], ['Breathe out', 6]],
-  'Box (4-4-4-4)': [['Breathe in', 4], ['Hold', 4], ['Breathe out', 4], ['Hold', 4]],
-  'Relax (4-7-8)': [['Breathe in', 4], ['Hold', 7], ['Breathe out', 8]],
-}
-
-function chime() {
-  try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)()
-    const osc = ctx.createOscillator(), gain = ctx.createGain()
-    osc.frequency.value = 528
-    gain.gain.setValueAtTime(0.2, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 2.5)
-    osc.connect(gain).connect(ctx.destination)
-    osc.start(); osc.stop(ctx.currentTime + 2.5)
-  } catch { /* audio not available */ }
-}
-
-export default function Meditate() {
-  const [pattern, setPattern] = useState('Calm (4-6)')
-  const [minutes, setMinutes] = useState(5)
-  const [running, setRunning] = useState(false)
-  const [elapsed, setElapsed] = useState(0)
-  const [log, setLog] = useStored('sessions', {})
-  const wakeLock = useRef(null)
-
-  const total = minutes * 60
-  const steps = PATTERNS[pattern]
-  const cycle = steps.reduce((s, [, n]) => s + n, 0)
-
-  // current phase from elapsed time
-  let t = elapsed % cycle, phase = steps[0], phaseT = 0
-  for (const s of steps) { if (t < s[1]) { phase = s; phaseT = t; break } t -= s[1] }
-  const inhale = phase[0] === 'Breathe in', exhale = phase[0] === 'Breathe out'
-  const progress = phaseT / phase[1]
-  const scale = inhale ? 0.6 + 0.4 * progress : exhale ? 1 - 0.4 * progress : phase === steps[1] && steps.length === 4 ? 1 : steps.length === 3 && phase[0] === 'Hold' ? 1 : 0.6
-
-  useEffect(() => {
-    if (!running) return
-    const id = setInterval(() => setElapsed(e => e + 1), 1000)
-    return () => clearInterval(id)
-  }, [running])
-
-  useEffect(() => {
-    if (running && elapsed >= total) {
-      setRunning(false); chime()
-      setLog(l => ({ ...l, [dayKey()]: (l[dayKey()] || 0) + minutes }))
-    }
-  }, [elapsed, running, total, minutes, setLog])
-
-  // keep screen awake during a session
-  useEffect(() => {
-    if (running && 'wakeLock' in navigator) {
-      navigator.wakeLock.request('screen').then(l => (wakeLock.current = l)).catch(() => {})
-    }
-    return () => { wakeLock.current?.release?.(); wakeLock.current = null }
-  }, [running])
-
-  const start = () => { setElapsed(0); setRunning(true) }
-  const left = Math.max(0, total - elapsed)
-  const today = log[dayKey()] || 0
-
+export function SessionSheet({ item, onClose, onBegin }) {
+  const { settings } = useData()
+  const [minutes, setMinutes] = useState(item.durations[Math.min(1, item.durations.length - 1)])
+  const [ambient, setAmbient] = useState(item.kind === 'breath' || item.kind === 'silent' ? settings.defaultAmbient : (item.category === 'Sleep' ? 'ocean' : settings.defaultAmbient))
+  const [voice, setVoice] = useState(settings.voice)
   return (
-    <section className="meditate">
-      <h1>Meditate</h1>
-      <div className="orb-wrap">
-        <div className="orb" style={{ transform: `scale(${running ? scale : 0.6})` }} />
-        <div className="orb-text">
-          {running ? <><div className="phase">{phase[0]}</div><div className="timer">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</div></> : <div className="phase">Ready</div>}
-        </div>
+    <Sheet title={item.title} onClose={onClose}>
+      <div className="sheet-hero" style={{ background: grad(item.hue) }}>
+        <p>{item.blurb}</p>
       </div>
-      {!running && (
-        <div className="controls">
-          <label>Style
-            <select value={pattern} onChange={e => setPattern(e.target.value)}>
-              {Object.keys(PATTERNS).map(p => <option key={p}>{p}</option>)}
-            </select>
-          </label>
-          <label>Minutes
-            <select value={minutes} onChange={e => setMinutes(+e.target.value)}>
-              {[1, 3, 5, 10, 15, 20].map(m => <option key={m}>{m}</option>)}
-            </select>
-          </label>
+      <h3 className="label">Duration</h3>
+      <Chips options={item.durations} value={minutes} onChange={setMinutes} render={m => `${m} min`} />
+      <h3 className="label">Background sound</h3>
+      <div className="chips wrap">
+        {Object.entries(AMBIENTS).map(([k, a]) => (
+          <button key={k} className={`chip ${ambient === k ? 'on' : ''}`} onClick={() => setAmbient(k)}>{a.icon} {a.label}</button>
+        ))}
+      </div>
+      {item.kind === 'guided' && (
+        <div className="row-between">
+          <div><strong>Spoken guidance</strong><div className="muted small">{voiceAvailable() ? 'Uses your device’s voice. Captions always show.' : 'Voice not supported here. Captions will show.'}</div></div>
+          <Toggle on={voice && voiceAvailable()} onChange={setVoice} label="Spoken guidance" />
         </div>
       )}
-      <button className="primary" onClick={running ? () => setRunning(false) : start}>{running ? 'Stop' : 'Begin'}</button>
-      <p className="muted">Today: {today} min meditated</p>
+      <button className="primary big" onClick={() => { audioCtx(); onBegin({ item, minutes, ambient, voice: voice && voiceAvailable() }) }}>
+        <Icon name="play" size={18} fill stroke={0} /> Begin
+      </button>
+    </Sheet>
+  )
+}
+
+function Card({ item, onClick, tag }) {
+  return (
+    <button className="med-card" style={{ background: grad(item.hue) }} onClick={onClick}>
+      <span className="med-tag">{tag}</span>
+      <span className="med-title">{item.title}</span>
+      <span className="med-blurb">{item.blurb}</span>
+      <span className="med-play"><Icon name="play" size={16} fill stroke={0} /></span>
+    </button>
+  )
+}
+
+export default function Meditate({ start }) {
+  const [cat, setCat] = useState('All')
+  const guided = MEDITATIONS.filter(m => cat === 'All' || m.category === cat)
+  const mk = (m, kind) => ({ ...m, kind })
+  return (
+    <section>
+      <header className="page-head"><h1 className="serif">Meditate</h1><p className="muted">Guided sessions, breathing and silence.</p></header>
+      <Chips options={CATEGORIES} value={cat} onChange={setCat} />
+      <div className="grid-cards">
+        {guided.map(m => <Card key={m.id} item={m} tag={`${m.category} · ${m.durations[0]}–${m.durations[m.durations.length - 1]} min`} onClick={() => start(mk(m, 'guided'))} />)}
+      </div>
+      {cat === 'All' && <>
+        <h2 className="section">Breathing</h2>
+        <div className="hscroll">
+          {BREATHING.map(b => <Card key={b.id} item={b} tag="Breathing" onClick={() => start(mk(b, 'breath'))} />)}
+        </div>
+        <h2 className="section">Unguided</h2>
+        <Card item={SILENT} tag="Timer" onClick={() => start(mk(SILENT, 'silent'))} />
+      </>}
     </section>
   )
 }

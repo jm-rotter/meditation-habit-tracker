@@ -1,0 +1,71 @@
+import { createContext, useContext, useMemo } from 'react'
+import { useStored, dayKey, streakOf, uid } from './store.js'
+
+const Ctx = createContext(null)
+export const useData = () => useContext(Ctx)
+
+export const DEFAULT_SETTINGS = {
+  name: '', goal: 10, theme: 'auto', voice: true, voiceRate: 0.85, bell: true,
+  ambientVolume: 0.5, defaultAmbient: 'none', onboarded: false,
+}
+
+export const quadrantOf = t => (t.urgent && t.important ? 'do' : t.important ? 'plan' : t.urgent ? 'delegate' : 'drop')
+export const QUADRANTS = {
+  do: { title: 'Do first', hint: 'Urgent · Important', urgent: true, important: true },
+  plan: { title: 'Schedule', hint: 'Not urgent · Important', urgent: false, important: true },
+  delegate: { title: 'Delegate', hint: 'Urgent · Not important', urgent: true, important: false },
+  drop: { title: 'Eliminate', hint: 'Not urgent · Not important', urgent: false, important: false },
+}
+
+export function DataProvider({ children }) {
+  const [settings, setSettings] = useStored('ch.settings', DEFAULT_SETTINGS)
+  const [sessions, setSessions] = useStored('ch.sessions', [])
+  const [moods, setMoods] = useStored('ch.moods', {})
+  const [habits, setHabits] = useStored('ch.habits', [])
+  const [tasks, setTasks] = useStored('ch.tasks', [])
+
+  const value = useMemo(() => {
+    const minutesByDay = {}
+    for (const s of sessions) minutesByDay[s.date] = (minutesByDay[s.date] || 0) + s.minutes
+    const today = dayKey()
+    return {
+      settings: { ...DEFAULT_SETTINGS, ...settings },
+      sessions, moods, habits, tasks, minutesByDay,
+      todayMinutes: minutesByDay[today] || 0,
+      streak: streakOf(k => (minutesByDay[k] || 0) > 0),
+    }
+  }, [settings, sessions, moods, habits, tasks])
+
+  const actions = useMemo(() => ({
+    updateSettings: patch => setSettings(s => ({ ...s, ...patch })),
+    addSession: (s) => setSessions(list => [...list, { id: uid(), date: dayKey(), ts: Date.now(), ...s }]),
+    setMood: v => setMoods(m => ({ ...m, [dayKey()]: v })),
+    addHabit: h => setHabits(l => [...l, { id: uid(), done: {}, created: dayKey(), ...h }]),
+    updateHabit: (id, p) => setHabits(l => l.map(h => (h.id === id ? { ...h, ...p } : h))),
+    removeHabit: id => setHabits(l => l.filter(h => h.id !== id)),
+    toggleHabit: (id, date = dayKey()) => setHabits(l => l.map(h => {
+      if (h.id !== id) return h
+      const done = { ...h.done }
+      if (done[date]) delete done[date]; else done[date] = true
+      return { ...h, done }
+    })),
+    addTask: t => setTasks(l => [{ id: uid(), done: false, created: Date.now(), ...t }, ...l]),
+    updateTask: (id, p) => setTasks(l => l.map(t => (t.id === id ? { ...t, ...p } : t))),
+    removeTask: id => setTasks(l => l.filter(t => t.id !== id)),
+    toggleTask: id => setTasks(l => l.map(t => (t.id === id ? { ...t, done: !t.done, doneAt: t.done ? null : Date.now() } : t))),
+    exportAll: () => JSON.stringify({ version: 1, settings, sessions, moods, habits, tasks }, null, 2),
+    importAll: json => {
+      const d = JSON.parse(json)
+      if (!d || typeof d !== 'object') throw new Error('Invalid file')
+      if (d.settings) setSettings(d.settings)
+      if (Array.isArray(d.sessions)) setSessions(d.sessions)
+      if (d.moods) setMoods(d.moods)
+      if (Array.isArray(d.habits)) setHabits(d.habits)
+      if (Array.isArray(d.tasks)) setTasks(d.tasks)
+    },
+    resetAll: () => { setSettings(DEFAULT_SETTINGS); setSessions([]); setMoods({}); setHabits([]); setTasks([]) },
+  }), [settings, sessions, moods, habits, tasks, setSettings, setSessions, setMoods, setHabits, setTasks])
+
+  const ctx = useMemo(() => ({ ...value, ...actions }), [value, actions])
+  return <Ctx.Provider value={ctx}>{children}</Ctx.Provider>
+}

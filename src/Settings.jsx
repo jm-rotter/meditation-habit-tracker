@@ -1,0 +1,54 @@
+import { useEffect, useRef, useState } from 'react'
+import { useData } from './data.jsx'
+import { Chips, Sheet, Toggle } from './ui.jsx'
+import { voiceAvailable } from './audio.js'
+import Icon from './Icon.jsx'
+
+export default function Settings({ onClose, installPrompt, onInstall }) {
+  const { settings, updateSettings, exportAll, importAll, resetAll } = useData()
+  const file = useRef()
+  const [msg, setMsg] = useState('')
+  useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(''), 3000); return () => clearTimeout(t) }, [msg])
+
+  const doExport = () => {
+    const url = URL.createObjectURL(new Blob([exportAll()], { type: 'application/json' }))
+    const a = Object.assign(document.createElement('a'), { href: url, download: `calm-habits-backup-${new Date().toISOString().slice(0, 10)}.json` })
+    a.click(); URL.revokeObjectURL(url)
+  }
+  const doImport = async e => {
+    const f = e.target.files[0]; if (!f) return
+    try { importAll(await f.text()); setMsg('Backup restored ✓') } catch { setMsg('That file could not be read') }
+    e.target.value = ''
+  }
+
+  return (
+    <Sheet title="Settings" onClose={onClose} tall>
+      <div className="form">
+        <label className="field">Your name<input value={settings.name} onChange={e => updateSettings({ name: e.target.value })} placeholder="Optional" maxLength={24} /></label>
+        <label className="field">Daily goal: <b>{settings.goal} min</b>
+          <input type="range" min="1" max="60" value={settings.goal} onChange={e => updateSettings({ goal: +e.target.value })} /></label>
+        <h3 className="label">Appearance</h3>
+        <Chips options={['auto', 'dark', 'light']} value={settings.theme} onChange={v => updateSettings({ theme: v })} render={v => v[0].toUpperCase() + v.slice(1)} />
+        <h3 className="label">Sound</h3>
+        <div className="row-between"><strong>Bell at start &amp; end</strong><Toggle on={settings.bell} onChange={v => updateSettings({ bell: v })} label="Bell" /></div>
+        {voiceAvailable() && <>
+          <div className="row-between"><strong>Spoken guidance by default</strong><Toggle on={settings.voice} onChange={v => updateSettings({ voice: v })} label="Voice" /></div>
+          <label className="field">Voice speed: <b>{settings.voiceRate.toFixed(2)}×</b>
+            <input type="range" min="0.6" max="1.2" step="0.05" value={settings.voiceRate} onChange={e => updateSettings({ voiceRate: +e.target.value })} /></label>
+        </>}
+        <label className="field">Background volume: <b>{Math.round(settings.ambientVolume * 100)}%</b>
+          <input type="range" min="0" max="1" step="0.05" value={settings.ambientVolume} onChange={e => updateSettings({ ambientVolume: +e.target.value })} /></label>
+        {installPrompt && <button className="primary" onClick={onInstall}><Icon name="download" size={18} /> Install app</button>}
+        <h3 className="label">Your data</h3>
+        <p className="muted small">Everything stays on this device. Export a backup to move it to another phone.</p>
+        <div className="btn-row">
+          <button className="ghost grow" onClick={doExport}><Icon name="download" size={18} /> Export</button>
+          <button className="ghost grow" onClick={() => file.current.click()}><Icon name="upload" size={18} /> Import</button>
+          <input ref={file} type="file" accept="application/json" hidden onChange={doImport} />
+        </div>
+        <button className="danger" onClick={() => { if (confirm('Erase all sessions, habits and tasks on this device?')) { resetAll(); onClose() } }}><Icon name="trash" size={18} /> Erase all data</button>
+        {msg && <p className="toast">{msg}</p>}
+      </div>
+    </Sheet>
+  )
+}
