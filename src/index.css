@@ -1,0 +1,29 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; --bg: #1e295a; --card: #2a3875; --accent: #b4e1d2; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: #eef; min-height: 100dvh; }
+.app { display: flex; flex-direction: column; min-height: 100dvh; max-width: 480px; margin: 0 auto; }
+main { flex: 1; padding: 1.5rem 1.25rem; padding-top: calc(1.5rem + env(safe-area-inset-top)); }
+h1 { margin: 0 0 1rem; font-weight: 600; }
+nav { display: flex; background: var(--card); padding-bottom: env(safe-area-inset-bottom); }
+nav button { flex: 1; padding: 1rem; background: none; border: 0; color: #aab; font-size: 1rem; }
+nav button.active { color: var(--accent); font-weight: 600; }
+.meditate { text-align: center; }
+.orb-wrap { position: relative; height: 280px; display: grid; place-items: center; }
+.orb { position: absolute; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #d8f5ea, #6aa); transition: transform 1s linear; opacity: .85; }
+.orb-text { position: relative; }
+.phase { font-size: 1.5rem; color: #123; font-weight: 600; }
+.timer { color: #234; }
+.controls { display: flex; gap: 1rem; justify-content: center; margin: 1rem 0; }
+label { display: flex; flex-direction: column; gap: .25rem; font-size: .85rem; color: #aab; }
+select, input { padding: .6rem; border-radius: 8px; border: 0; background: var(--card); color: #eef; font-size: 1rem; }
+.primary { padding: .8rem 2rem; border-radius: 999px; border: 0; background: var(--accent); color: #123; font-size: 1.05rem; font-weight: 600; }
+.muted { color: #99a; }
+.add { display: flex; gap: .5rem; margin-bottom: 1rem; }
+.add input { flex: 1; min-width: 0; }
+.habits { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.habits li { display: flex; align-items: center; gap: .75rem; background: var(--card); padding: .75rem; border-radius: 12px; }
+.name { flex: 1; }
+.streak { color: #fc9; font-size: .9rem; }
+.check { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--accent); background: none; color: #123; font-weight: 700; }
+.check.on { background: var(--accent); }
+.del { background: none; border: 0; color: #889; font-size: 1.4rem; }
