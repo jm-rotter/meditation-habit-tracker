@@ -2,9 +2,9 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-// GitHub Pages serves the site from /meditation-habits/
+// GitHub Pages serves the site from /meditation-habit-tracker/
 export default defineConfig({
-  base: '/meditation-habits/',
+  base: '/meditation-habit-tracker/',
   plugins: [
     react(),
     VitePWA({
@@ -17,8 +17,8 @@ export default defineConfig({
         theme_color: '#1e295a',
         background_color: '#1e295a',
         display: 'standalone',
-        start_url: '/meditation-habits/',
-        scope: '/meditation-habits/',
+        start_url: '/meditation-habit-tracker/',
+        scope: '/meditation-habit-tracker/',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

@@ -10,4 +10,4 @@ Data is stored locally on the device (localStorage).
 ## Install on Android
 Open the deployed site in Chrome, then menu → "Install app" / "Add to Home screen".
 Deployed automatically to GitHub Pages on every push to `main`:
-https://jm-rotter.github.io/meditation-habits/
+https://jm-rotter.github.io/meditation-habit-tracker/
