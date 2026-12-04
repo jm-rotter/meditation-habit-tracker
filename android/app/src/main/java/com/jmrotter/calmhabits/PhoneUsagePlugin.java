@@ -285,6 +285,89 @@ public class PhoneUsagePlugin extends Plugin {
         }
     }
 
+    // ---------------- app list (for the blocker picker) ----------------
+    @PluginMethod
+    public void listApps(final PluginCall call) {
+        executor.execute(() -> {
+            try {
+                PackageManager pm = getContext().getPackageManager();
+                Intent li = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+                List<ResolveInfo> l = pm.queryIntentActivities(li, 0);
+                Set<String> seen = new HashSet<>();
+                JSArray arr = new JSArray();
+                for (ResolveInfo r : l) {
+                    String pkg = r.activityInfo.packageName;
+                    if (pkg.equals(getContext().getPackageName()) || !seen.add(pkg)) continue;
+                    JSObject o = new JSObject();
+                    o.put("pkg", pkg);
+                    o.put("label", String.valueOf(r.loadLabel(pm)));
+                    try { o.put("icon", iconB64(r.loadIcon(pm))); } catch (Exception ignored) { o.put("icon", ""); }
+                    arr.put(o);
+                }
+                JSObject out = new JSObject(); out.put("apps", arr); call.resolve(out);
+            } catch (Exception e) { call.reject("Failed to list apps: " + e.getMessage()); }
+        });
+    }
+
+    // ---------------- mindful blocker ----------------
+    @PluginMethod
+    public void blockerStatus(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("overlay", Settings.canDrawOverlays(getContext()));
+        r.put("usage", hasAccess());
+        r.put("running", BlockerService.running);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void openOverlaySettings(PluginCall call) {
+        Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + getContext().getPackageName()));
+        i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setBlocker(PluginCall call) {
+        Context c = getContext();
+        BlockerPrefs.setConfig(c, call.getData());
+        boolean on = BlockerPrefs.enabled(c) && Settings.canDrawOverlays(c) && hasAccess();
+        try {
+            if (on) BlockerService.start(c); else BlockerService.stop(c);
+        } catch (Exception e) { call.reject("Could not start blocker: " + e.getMessage()); return; }
+        JSObject r = new JSObject(); r.put("running", on); call.resolve(r);
+    }
+
+    @PluginMethod
+    public void blockerStats(PluginCall call) {
+        try { call.resolve(new JSObject(BlockerPrefs.statsJson(getContext()))); }
+        catch (Exception e) { JSObject r = new JSObject(); r.put("days", new JSObject()); call.resolve(r); }
+    }
+
+    @PluginMethod
+    public void setFocusUntil(PluginCall call) {
+        Double until = call.getDouble("until", 0.0);
+        BlockerPrefs.setFocusUntil(getContext(), until == null ? 0 : until.longValue());
+        call.resolve();
+    }
+
+    // ---------------- home-screen widget ----------------
+    @PluginMethod
+    public void updateWidget(PluginCall call) {
+        Context c = getContext();
+        CalmWidgetProvider.prefs(c).edit()
+                .putString("date", BlockerPrefs.today())
+                .putInt("minutes", call.getInt("minutes", 0))
+                .putInt("goal", call.getInt("goal", 10))
+                .putInt("streak", call.getInt("streak", 0))
+                .putInt("focus", call.getInt("focus", 0))
+                .putInt("habitsDone", call.getInt("habitsDone", 0))
+                .putInt("habitsTotal", call.getInt("habitsTotal", 0))
+                .apply();
+        executor.execute(() -> { try { CalmWidgetProvider.refreshAll(c); } catch (Exception ignored) {} });
+        call.resolve();
+    }
+
     private static String iconB64(Drawable dr) {
         int size = 48;
         Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);

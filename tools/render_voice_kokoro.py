@@ -22,6 +22,10 @@ for v in voices:
     os.makedirs(os.path.join(out, v), exist_ok=True)
     for i, t in enumerate(texts):
         dest = os.path.join(out, v, h(t) + '.m4a')
+        if os.path.exists(dest):  # reuse earlier render
+            dur = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', dest]))
+            manifest['clips'].setdefault(t, {})[v] = {'f': os.path.basename(dest), 'd': round(dur, 2)}
+            continue
         lang = 'en-gb' if v.startswith('b') else 'en-us'  # voice ids: af_heart (US female), bm_george (UK male)
         # "..." reads better as a pause than as an ellipsis glyph
         samples, sr = kokoro.create(t.replace('...', '.'), voice=v, speed=SPEED, lang=lang)

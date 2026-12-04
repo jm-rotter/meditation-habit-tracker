@@ -9,6 +9,8 @@ export const AUTO_TYPES = {
   night: { label: 'Phone-free night', hint: 'Done when you don’t use your phone 12–5 am' },
   task: { label: 'Do-first task', hint: 'Done when you complete any task' },
   mood: { label: 'Mood check-in', hint: 'Done when you log your mood' },
+  focus: { label: 'Focus 25 min', hint: 'Done after 25+ minutes of focus sessions' },
+  journal: { label: 'Journal', hint: 'Done when you write a journal entry' },
 }
 
 const C = HABIT_COLORS

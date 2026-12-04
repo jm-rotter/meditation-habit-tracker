@@ -1,8 +1,10 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import Icon from './Icon.jsx'
+import { useBack } from './ux.jsx'
 
 export function Sheet({ title, onClose, children, tall }) {
+  useBack(true, onClose)
   useEffect(() => {
     const onKey = e => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
@@ -39,6 +41,14 @@ export function Ring({ value, size = 120, stroke = 10, children }) {
   )
 }
 
+export function Segmented({ options, value, onChange, render }) {
+  return (
+    <div className="segmented" role="tablist">
+      {options.map(o => <button key={String(o)} role="tab" aria-selected={value === o} className={value === o ? 'on' : ''} onClick={() => onChange(o)}>{render ? render(o) : o}</button>)}
+    </div>
+  )
+}
+
 export const grad = ([a, b]) => `linear-gradient(135deg, hsl(${a} 55% 42%), hsl(${b} 60% 30%))`
 
 export function Chips({ options, value, onChange, render }) {
@@ -59,4 +69,24 @@ export function Toggle({ on, onChange, label }) {
 
 export function Empty({ emoji, title, text }) {
   return <div className="empty"><div className="empty-emoji">{emoji}</div><strong>{title}</strong><p>{text}</p></div>
+}
+
+/** Activity-style concentric rings: [{ value 0..1, color }] outermost first */
+export function Rings({ rings, size = 132, stroke = 12, gap = 4, children }) {
+  return (
+    <div className="ring" style={{ width: size, height: size }}>
+      <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
+        {rings.map((r, i) => {
+          const rad = (size - stroke) / 2 - i * (stroke + gap), c = 2 * Math.PI * rad, v = Math.max(0, Math.min(1, r.value))
+          return (
+            <g key={i}>
+              <circle cx={size / 2} cy={size / 2} r={rad} fill="none" stroke={r.color} strokeOpacity=".18" strokeWidth={stroke} />
+              <circle cx={size / 2} cy={size / 2} r={rad} fill="none" stroke={r.color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v)} style={{ transition: 'stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1)' }} />
+            </g>
+          )
+        })}
+      </svg>
+      {children && <div className="ring-in">{children}</div>}
+    </div>
+  )
 }

@@ -2,13 +2,55 @@ import { Capacitor, registerPlugin } from '@capacitor/core'
 
 export const isNative = Capacitor.isNativePlatform()
 const PhoneUsage = isNative ? registerPlugin('PhoneUsage') : null
+const safe = p => (p ? p.catch(() => null) : Promise.resolve(null))
 
 export const phone = {
   hasAccess: async () => (await PhoneUsage.hasAccess()).granted,
   openSettings: () => PhoneUsage.openSettings(),
   getUsage: (days = 14) => PhoneUsage.getUsage({ days, icons: true }),
+  listApps: () => PhoneUsage.listApps(),
 }
-export const keepAwake = on => { PhoneUsage?.keepAwake({ on }).catch(() => {}) }
+export const keepAwake = on => { safe(PhoneUsage?.keepAwake({ on })) }
+
+// ---- mindful app blocker (native foreground service + pause screen) ----
+export const blocker = {
+  status: async () => (isNative ? await PhoneUsage.blockerStatus() : { overlay: false, usage: false, running: false }),
+  openOverlaySettings: () => PhoneUsage?.openOverlaySettings(),
+  configure: cfg => safe(PhoneUsage?.setBlocker(cfg)),
+  stats: async () => (isNative ? (await safe(PhoneUsage.blockerStats())) || { days: {} } : { days: {} }),
+  setFocusUntil: ms => safe(PhoneUsage?.setFocusUntil({ until: ms })),
+}
+
+// ---- home-screen widget ----
+export const updateWidget = data => safe(PhoneUsage?.updateWidget(data))
+
+// ---- share ----
+export async function shareText(text) {
+  if (isNative) {
+    const { Share } = await import('@capacitor/share')
+    return Share.share({ text, dialogTitle: 'Share' }).catch(() => {})
+  }
+  if (navigator.share) return navigator.share({ text }).catch(() => {})
+  await navigator.clipboard?.writeText(text)
+}
+
+// ---- app shell: back button, deep links (calmhabits://...), status bar ----
+export async function initNative({ onBack, onLink }) {
+  if (!isNative) return () => {}
+  const { App } = await import('@capacitor/app')
+  const subs = []
+  subs.push(await App.addListener('backButton', () => { if (!onBack()) App.minimizeApp() }))
+  subs.push(await App.addListener('appUrlOpen', e => onLink(e.url)))
+  const launch = await App.getLaunchUrl().catch(() => null)
+  if (launch?.url) onLink(launch.url)
+  return () => subs.forEach(s => s.remove())
+}
+export async function setStatusBar(dark) {
+  if (!isNative) return
+  const { StatusBar, Style } = await import('@capacitor/status-bar')
+  StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }).catch(() => {})
+  StatusBar.setBackgroundColor({ color: dark ? '#141a3a' : '#f3efe8' }).catch(() => {})
+}
 
 // ---- daily reminder (native local notification) ----
 const REMINDER_ID = 4101

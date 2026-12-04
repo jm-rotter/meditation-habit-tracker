@@ -66,12 +66,8 @@ export default function Tasks() {
   }
 
   return (
-    <section>
-      <header className="page-head">
-        <h1 className="serif">Priorities</h1>
-        <p className="muted">{open.length} open · {doneWeek} done this week</p>
-      </header>
-      <Chips options={['Matrix', 'List']} value={view} onChange={setView} />
+    <div>
+      <div className="sync-row"><Chips options={['Matrix', 'List']} value={view} onChange={setView} /><span className="muted small">{open.length} open · {doneWeek} done this week</span></div>
 
       {view === 'Matrix' && (
         <>
@@ -106,7 +102,7 @@ export default function Tasks() {
 
       <button className="fab" onClick={() => setSheet({ new: true })} aria-label="Add task"><Icon name="plus" size={28} stroke={2.4} /></button>
       {sheet && <TaskSheet task={sheet.new || sheet.preset ? null : sheet} preset={sheet.preset} onClose={() => setSheet(null)} />}
-    </section>
+    </div>
   )
 
   function renderQuadrant(q) {

@@ -4,13 +4,28 @@ A calm, all-in-one app for **guided meditation, habit building, prioritising (Ei
 React + Vite web app (installable PWA) that also ships as an **Android app** via Capacitor. Data stays on your device; export/import as JSON.
 
 ## Features
-- **Meditate**: 7 guided sessions narrated by a natural-sounding neural voice (Kokoro: Heart or George, pre-rendered, works offline), captions, 4 breathing patterns with haptics, a silent timer, ambient sounds, singing-bowl bell.
-- **Priorities**: Eisenhower matrix + list view, due dates, drag & drop on desktop.
-- **Routine → Habits**: streaks, best streak, 30-day rate, tap-to-backfill week strip. **Auto-generated suggestions** come from your phone use, meditation, mood, tasks and day log, and many habits **track themselves** (meditation, screen limit, phone-free night, tasks, mood).
-- **Routine → Day log**: tap what you're doing to start a timer, or add past activities. 24-hour timeline with your phone use alongside, totals per category, weekly view. Meditation sessions appear automatically.
-- **Insights → Practice**: meditation streaks, weekly chart, heatmap, mood trend.
-- **Insights → Phone** (Android app only): screen time per day, categories, top apps with opens and time per open, time-of-day pattern, pickups and quick checks, late-night use, first/last use, trends vs the previous period, plain-language findings, and links to your meditation and mood. Read on-device via Android Usage Access; nothing is uploaded.
-- Daily meditation reminder (Android app), light/dark/auto theme.
+**Mind**
+- 17 guided sessions + 2 sleep stories, narrated by a natural neural voice (Kokoro: Heart or George, pre-rendered, offline), with captions, breathing patterns with haptics, a silent timer and a singing-bowl bell.
+- **Programs**: multi-day courses (7 days of calm, Sleep reset, Focus foundations, Under pressure) with progress.
+- **Sleep**: layered sound mixer (rain, ocean, stream, wind, fire, crickets, drone, brown noise) with presets, a sleep timer that fades out, and a dim bedside clock.
+- Mood check-ins with tags, plus a **Journal** with daily prompts.
+
+**Focus & planning**
+- **Today planner**: a timeline of planned blocks next to what you actually did, with one-tap scheduling of important tasks.
+- **Eisenhower matrix** with list view and due dates.
+- **Focus timer** (25/5, 50/10, 90/15 or custom), linked to tasks, with focus sounds. Rounds are logged to your day automatically.
+
+**Habits & insights**
+- Habits that **track themselves** (meditation, focus, journal, screen limit, phone-free nights, tasks, mood), auto-suggested from your data.
+- Day log, weekly review (with highlights and ideas for next week; shareable), 24 achievements, and activity rings on Home.
+- **Phone insights** (Android): screen time, categories, top apps, pickups, late-night use, trends and plain-language findings. Read on-device; nothing is uploaded.
+
+**Android extras**
+- **Mindful app blocker**: a breathing pause before apps you choose, optional daily limits per app, and a hard block during focus rounds. Tracks how often you let go.
+- **Home-screen widget** showing today's progress, with Breathe, Focus and Sleep shortcuts.
+- Daily reminder, deep links (`calmhabits://breathe|focus|sleep|blocker`), and back-button support.
+
+Everything is stored on the device. You can export and import it as JSON.
 
 ## Develop
     npm install
@@ -23,6 +38,10 @@ Or let CI do it: run the **Build Android APK** workflow (Actions tab), or push a
 ## Install on Android
 1. Download `CalmHabits.apk` (Actions artifact or Release) and open it. Allow "install unknown apps" for your browser/files app when asked.
 2. Open the app, go to **Insights → Phone**, and grant **Usage access** when prompted.
+3. Optional: in **Settings → Mindful app blocker**, allow "Display over other apps", then choose apps. If the pause stops appearing, set the app's battery usage to "Unrestricted".
+4. Optional: long-press the home screen → Widgets → Calm Habits.
+
+Note: the PWA you install from the website does not include the Android-only features (phone insights, blocker, widget). For those you need the APK.
 
 Web version: https://jm-rotter.github.io/meditation-habit-tracker/
 

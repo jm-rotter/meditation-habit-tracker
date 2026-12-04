@@ -4,4 +4,5 @@
     <string name="title_activity_main">Calm Habits</string>
     <string name="package_name">com.jmrotter.calmhabits</string>
     <string name="custom_url_scheme">com.jmrotter.calmhabits</string>
+    <string name="widget_desc">Today at a glance, with one-tap Breathe, Focus and Sleep</string>
 </resources>

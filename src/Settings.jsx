@@ -4,9 +4,11 @@ import { Chips, Sheet, Toggle } from './ui.jsx'
 import { VOICES } from './audio.js'
 import { isNative, setReminder } from './native.js'
 import Icon from './Icon.jsx'
+import { useUX } from './ux.jsx'
 
-export default function Settings({ onClose, installPrompt, onInstall }) {
-  const { settings, updateSettings, exportAll, importAll, resetAll } = useData()
+export default function Settings({ onClose, installPrompt, onInstall, openBlocker }) {
+  const { settings, updateSettings, exportAll, importAll, resetAll, blocker } = useData()
+  const { confirm, toast } = useUX()
   const file = useRef()
   const [msg, setMsg] = useState('')
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(''), 3000); return () => clearTimeout(t) }, [msg])
@@ -18,7 +20,7 @@ export default function Settings({ onClose, installPrompt, onInstall }) {
   }
   const doImport = async e => {
     const f = e.target.files[0]; if (!f) return
-    try { importAll(await f.text()); setMsg('Backup restored ✓') } catch { setMsg('That file could not be read') }
+    try { importAll(await f.text()); toast('Backup restored', { icon: '✅' }) } catch { toast('That file could not be read', { icon: '⚠️' }) }
     e.target.value = ''
   }
 
@@ -37,12 +39,16 @@ export default function Settings({ onClose, installPrompt, onInstall }) {
         <label className="field">Background volume: <b>{Math.round(settings.ambientVolume * 100)}%</b>
           <input type="range" min="0" max="1" step="0.05" value={settings.ambientVolume} onChange={e => updateSettings({ ambientVolume: +e.target.value })} /></label>
         {isNative && <>
+          <h3 className="label">Attention</h3>
+          <button className="settings-row" onClick={openBlocker}><span>🛡️</span><div className="grow"><b>Mindful app blocker</b><div className="muted small">{blocker.enabled ? `On · ${blocker.apps.length} apps` : 'Pause before distracting apps open'}</div></div><Icon name="chevron" /></button>
           <h3 className="label">Daily reminder</h3>
           <div className="row-between"><strong>Remind me to meditate</strong>
             <Toggle on={settings.reminder} onChange={async v => { const ok = await setReminder(v, settings.reminderTime); if (v && !ok) { setMsg('Notifications are blocked. Allow them in system settings.'); return } updateSettings({ reminder: v }) }} label="Reminder" /></div>
           {settings.reminder && <label className="field">Time<input type="time" value={settings.reminderTime} onChange={async e => { updateSettings({ reminderTime: e.target.value }); await setReminder(true, e.target.value) }} /></label>}
         </>}
         {installPrompt && <button className="primary" onClick={onInstall}><Icon name="download" size={18} /> Install app</button>}
+        <h3 className="label">Home-screen widget</h3>
+        <p className="muted small">{isNative ? 'Long-press your home screen → Widgets → Calm Habits to add today’s rings, streak and a one-tap breathing shortcut.' : 'Available in the Android app.'}</p>
         <h3 className="label">Your data</h3>
         <p className="muted small">Everything stays on this device. Export a backup to move it to another phone.</p>
         <div className="btn-row">
@@ -50,7 +56,7 @@ export default function Settings({ onClose, installPrompt, onInstall }) {
           <button className="ghost grow" onClick={() => file.current.click()}><Icon name="upload" size={18} /> Import</button>
           <input ref={file} type="file" accept="application/json" hidden onChange={doImport} />
         </div>
-        <button className="danger" onClick={() => { if (confirm('Erase all sessions, habits and tasks on this device?')) { resetAll(); onClose() } }}><Icon name="trash" size={18} /> Erase all data</button>
+        <button className="danger" onClick={async () => { if (await confirm({ title: 'Erase everything?', body: 'All sessions, habits, tasks, journal entries and insights on this device will be deleted. Export a backup first if you might want them.', danger: true, ok: 'Erase' })) { resetAll(); onClose() } }}><Icon name="trash" size={18} /> Erase all data</button>
         {msg && <p className="toast">{msg}</p>}
       </div>
     </Sheet>

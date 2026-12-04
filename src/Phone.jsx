@@ -18,9 +18,15 @@ function NotAvailable() {
   return (
     <div className="card phone-gate">
       <div className="gate-emoji">📱</div>
-      <h2 className="serif">Phone insights live in the Android app</h2>
-      <p className="muted">Browsers can’t see which apps you use. The Android app reads your screen time directly on the device. Nothing is uploaded anywhere.</p>
-      <a className="primary" href={APK_URL} target="_blank" rel="noreferrer"><Icon name="download" size={18} /> Get the Android app</a>
+      <h2 className="serif">Phone insights need the Android app</h2>
+      <p className="muted">You’re using the web version. Browsers can’t see which apps you use. The Android app reads your screen time on the device and adds the mindful app blocker and home-screen widget. Nothing is uploaded.</p>
+      <ol className="steps">
+        <li>Download <b>CalmHabits.apk</b> from the Releases page.</li>
+        <li>Open it and allow installing from your browser when Android asks.</li>
+        <li>Open Calm Habits → Insights → Phone and grant usage access.</li>
+      </ol>
+      <a className="primary" href={APK_URL} target="_blank" rel="noreferrer"><Icon name="download" size={18} /> Download the Android app</a>
+      <p className="muted small">Your data in this web version stays in this browser. Use Settings → Export / Import to move it into the app.</p>
     </div>
   )
 }
@@ -43,7 +49,7 @@ function NeedAccess({ onGrant, checking }) {
   )
 }
 
-export default function Phone() {
+export default function Phone({ openBlocker }) {
   const { phone, mergePhone, setAppCategory, settings, updateSettings, minutesByDay, moods } = useData()
   const [granted, setGranted] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -179,6 +185,14 @@ export default function Phone() {
           <div className="card stat-tile"><Icon name="moon" /><b>{A.firstOnAvg != null ? fmtClock(A.firstOnAvg) : '–'}</b><span>first pickup</span></div>
           <div className="card stat-tile"><Icon name="moon" /><b>{A.lastOffAvg != null ? fmtClock(A.lastOffAvg) : '–'}</b><span>last screen-off</span></div>
         </div>
+
+        {isNative && openBlocker && (
+          <button className="card blocker-cta" onClick={openBlocker}>
+            <span className="bh-icon">🛡️</span>
+            <div className="grow"><b>Take back your attention</b><div className="muted small">Add a calm breathing pause before {A.apps.find(a => isAttention(a.cat))?.label || 'distracting apps'} opens</div></div>
+            <Icon name="chevron" />
+          </button>
+        )}
 
         <h2 className="section">What we noticed</h2>
         <div className="insights">

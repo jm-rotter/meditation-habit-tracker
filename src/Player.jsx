@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AMBIENTS, VOICES, bell, clipFor, loadVoices, pauseClip, playClip, preloadClips, resumeClip, setAmbientVolume, startAmbient, stopAmbient, stopClip } from './audio.js'
 import { keepAwake } from './native.js'
+import { useBack } from './ux.jsx'
 import { grad } from './ui.jsx'
 import Icon from './Icon.jsx'
 
@@ -100,6 +101,7 @@ export default function Player({ item, minutes, ambient: ambient0, voice: voice0
     }
   }, [elapsed, total, minutes, onEnd, settings.bell])
 
+  useBack(true, () => end())
   const end = () => onEnd(elapsed >= 60 ? { minutes: Math.max(1, Math.round(elapsed / 60)), completed: false } : null)
   const left = Math.max(0, Math.ceil(total - elapsed))
   const caption = item.kind === 'guided' ? (!ready ? 'Preparing…' : cueIdx >= 0 ? cues[cueIdx].text : 'Settling in…')

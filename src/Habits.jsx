@@ -5,12 +5,15 @@ import { bestStreak, dayKey, lastDays, parseKey, streakOf } from './store.js'
 import { analyze } from './phone.js'
 import { AUTO_TYPES, suggestHabits } from './habitAuto.js'
 import { weekTotals, autoBlocks } from './timelog.js'
-import { Chips, Empty, Sheet } from './ui.jsx'
+import { Chips, Empty, Segmented, Sheet } from './ui.jsx'
+import { useUX } from './ux.jsx'
 import DayLog from './DayLog.jsx'
+import Journal from './Journal.jsx'
 import Icon from './Icon.jsx'
 
 function HabitSheet({ habit, onClose }) {
   const { addHabit, updateHabit, removeHabit } = useData()
+  const { confirm } = useUX()
   const [name, setName] = useState(habit?.name || '')
   const [icon, setIcon] = useState(habit?.icon || '🌿')
   const [color, setColor] = useState(habit?.color || HABIT_COLORS[0])
@@ -34,7 +37,7 @@ function HabitSheet({ habit, onClose }) {
         <Chips options={['', ...Object.keys(AUTO_TYPES)]} value={auto} onChange={setAuto} render={k => (k ? AUTO_TYPES[k].label : 'Manual')} />
         <p className="muted small">{auto ? AUTO_TYPES[auto].hint + '. You can still tick it by hand.' : 'You tick it off yourself.'}</p>
         <div className="btn-row">
-          {habit && <button type="button" className="danger" onClick={() => { if (confirm(`Delete “${habit.name}” and its history?`)) { removeHabit(habit.id); onClose() } }}><Icon name="trash" size={18} /> Delete</button>}
+          {habit && <button type="button" className="danger" onClick={async () => { if (await confirm({ title: `Delete “${habit.name}”?`, body: 'Its history will be removed too.', danger: true, ok: 'Delete' })) { removeHabit(habit.id); onClose() } }}><Icon name="trash" size={18} /> Delete</button>}
           <button className="primary grow" type="submit">{habit ? 'Save' : 'Add habit'}</button>
         </div>
       </form>
@@ -115,9 +118,11 @@ export default function Routine() {
   const [view, setView] = useState('Habits')
   return (
     <section>
-      <header className="page-head"><h1 className="serif">Routine</h1><p className="muted">{view === 'Habits' ? 'Small things, done daily.' : 'See how your time really goes.'}</p></header>
-      <Chips options={['Habits', 'Day log']} value={view} onChange={setView} />
-      {view === 'Habits' ? <HabitList /> : <DayLog />}
+      <header className="page-head"><h1 className="serif">Routine</h1><p className="muted">{({ Habits: 'Small things, done daily.', 'Day log': 'See how your time really goes.', Journal: 'Reflect, a few lines at a time.' })[view]}</p></header>
+      <Segmented options={['Habits', 'Day log', 'Journal']} value={view} onChange={setView} />
+      {view === 'Habits' && <HabitList />}
+      {view === 'Day log' && <DayLog />}
+      {view === 'Journal' && <Journal />}
     </section>
   )
 }

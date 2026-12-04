@@ -1,7 +1,10 @@
 // Guided scripts: [text spoken, base pause in seconds afterwards]. Pauses are scaled to the chosen duration.
-export const CATEGORIES = ['All', 'Morning', 'Focus', 'Anxiety', 'Stress', 'Gratitude', 'Kindness', 'Sleep']
+import { EXTRA } from './content-more.js'
+export { PROGRAMS, JOURNAL_PROMPTS, MOOD_TAGS } from './content-more.js'
 
-export const MEDITATIONS = [
+export const CATEGORIES = ['All', 'Morning', 'Focus', 'Anxiety', 'Stress', 'Gratitude', 'Kindness', 'Sleep', 'Stories']
+
+const BASE = [
   {
     id: 'basics', title: 'Mindful Breathing', category: 'Focus', durations: [3, 5, 10], hue: [170, 210],
     blurb: 'The foundation: rest your attention on the breath.',
@@ -114,6 +117,9 @@ export const MEDITATIONS = [
     ],
   },
 ]
+
+export const MEDITATIONS = [...BASE, ...EXTRA]
+export const sessionById = id => MEDITATIONS.find(m => m.id === id)
 
 export const BREATHING = [
   { id: 'calm', title: 'Calm Breath', blurb: 'In 4, out 6. Lowers heart rate.', steps: [['Breathe in', 4], ['Breathe out', 6]], durations: [1, 3, 5, 10], hue: [175, 200] },

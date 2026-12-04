@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { BREATHING, CATEGORIES, MEDITATIONS, SILENT } from './content.js'
+import { PROGRAMS, ProgramCard } from './Programs.jsx'
 import { AMBIENTS, VOICES, audioCtx, loadVoices } from './audio.js'
 import { useData } from './data.jsx'
 import { Chips, Sheet, Toggle, grad } from './ui.jsx'
@@ -52,18 +53,32 @@ function Card({ item, onClick, tag }) {
   )
 }
 
-export default function Meditate({ start }) {
+export default function Meditate({ start, openProgram, openSleep }) {
   const [cat, setCat] = useState('All')
-  const guided = MEDITATIONS.filter(m => cat === 'All' || m.category === cat)
+  const guided = MEDITATIONS.filter(m => cat === 'All' ? m.category !== 'Stories' : m.category === cat)
+  const stories = MEDITATIONS.filter(m => m.category === 'Stories')
   const mk = (m, kind) => ({ ...m, kind })
+  const tag = m => `${m.category} · ${m.durations[0]}${m.durations.length > 1 ? `–${m.durations[m.durations.length - 1]}` : ''} min`
   return (
     <section>
-      <header className="page-head"><h1 className="serif">Meditate</h1><p className="muted">Guided sessions, breathing and silence.</p></header>
+      <header className="page-head"><h1 className="serif">Meditate</h1><p className="muted">Programs, guided sessions, sleep and breathing.</p></header>
+      {cat === 'All' && <>
+        <h2 className="section first">Programs</h2>
+        <div className="hscroll">{PROGRAMS.map(p => <ProgramCard key={p.id} p={p} onOpen={openProgram} />)}</div>
+        <button className="sleep-banner" onClick={openSleep}>
+          <span className="sb-moon">🌙</span>
+          <div className="grow"><b>Sleep sounds</b><span>Mix rain, fire, ocean and night sounds with a fading sleep timer</span></div>
+          <Icon name="chevron" />
+        </button>
+      </>}
+      <h2 className="section">Sessions</h2>
       <Chips options={CATEGORIES} value={cat} onChange={setCat} />
       <div className="grid-cards">
-        {guided.map(m => <Card key={m.id} item={m} tag={`${m.category} · ${m.durations[0]}–${m.durations[m.durations.length - 1]} min`} onClick={() => start(mk(m, 'guided'))} />)}
+        {guided.map(m => <Card key={m.id} item={m} tag={tag(m)} onClick={() => start(mk(m, 'guided'))} />)}
       </div>
       {cat === 'All' && <>
+        <h2 className="section">Sleep stories</h2>
+        <div className="hscroll">{stories.map(m => <Card key={m.id} item={m} tag={tag(m)} onClick={() => start(mk(m, 'guided'))} />)}</div>
         <h2 className="section">Breathing</h2>
         <div className="hscroll">
           {BREATHING.map(b => <Card key={b.id} item={b} tag="Breathing" onClick={() => start(mk(b, 'breath'))} />)}

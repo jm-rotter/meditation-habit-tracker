@@ -1,0 +1,67 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+
+// ---------- Android back button: a stack of "close" handlers ----------
+const backStack = []
+export function useBack(active, handler) {
+  const ref = useRef(handler)
+  useEffect(() => { ref.current = handler })
+  useEffect(() => {
+    if (!active) return
+    const entry = () => ref.current()
+    backStack.push(entry)
+    return () => { const i = backStack.lastIndexOf(entry); if (i >= 0) backStack.splice(i, 1) }
+  }, [active])
+}
+/** returns true if something handled the back press */
+export function handleBack() {
+  const top = backStack[backStack.length - 1]
+  if (!top) return false
+  top()
+  return true
+}
+
+// ---------- haptics ----------
+export const haptic = (ms = 12) => { try { navigator.vibrate?.(ms) } catch { /* unsupported */ } }
+
+// ---------- toasts + confirm dialogs ----------
+const UXCtx = createContext(null)
+export const useUX = () => useContext(UXCtx)
+
+export function UXProvider({ children }) {
+  const [toasts, setToasts] = useState([])
+  const [dialog, setDialog] = useState(null)
+  const toast = useCallback((text, opts = {}) => {
+    const id = Math.random().toString(36).slice(2)
+    setToasts(t => [...t, { id, text, icon: opts.icon, tone: opts.tone }])
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), opts.ms || 2800)
+  }, [])
+  const confirm = useCallback(opts => new Promise(resolve => setDialog({ ...opts, resolve })), [])
+  const close = v => { dialog?.resolve(v); setDialog(null) }
+  useBack(!!dialog, () => close(false))
+  return (
+    <UXCtx.Provider value={{ toast, confirm }}>
+      {children}
+      {createPortal(
+        <>
+          <div className="toasts" aria-live="polite">
+            {toasts.map(t => <div key={t.id} className={`toast-pill ${t.tone || ''}`}>{t.icon && <span>{t.icon}</span>}{t.text}</div>)}
+          </div>
+          {dialog && (
+            <div className="dialog-root" role="alertdialog" aria-modal="true">
+              <div className="backdrop" onClick={() => close(false)} />
+              <div className="dialog">
+                {dialog.icon && <div className="dialog-icon">{dialog.icon}</div>}
+                <h2>{dialog.title}</h2>
+                {dialog.body && <p className="muted">{dialog.body}</p>}
+                <div className="btn-row">
+                  <button className="ghost grow" onClick={() => close(false)}>{dialog.cancel || 'Cancel'}</button>
+                  <button className={`${dialog.danger ? 'danger solid' : 'primary'} grow`} onClick={() => close(true)}>{dialog.ok || 'OK'}</button>
+                </div>
+              </div>
+            </div>
+          )}
+        </>, document.body)}
+    </UXCtx.Provider>
+  )
+}

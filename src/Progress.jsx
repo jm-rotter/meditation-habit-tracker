@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useData } from './data.jsx'
 import Phone from './Phone.jsx'
-import { Chips } from './ui.jsx'
+import { Segmented } from './ui.jsx'
+import Weekly from './Weekly.jsx'
+import Awards from './Awards.jsx'
 import { MOODS } from './content.js'
 import { addDays, bestStreak, dayKey, fmtMin, lastDays, parseKey } from './store.js'
 import Icon from './Icon.jsx'
@@ -85,13 +87,17 @@ function Practice() {
   )
 }
 
-export default function Insights() {
-  const [view, setView] = useState('Practice')
+const SUBS = { Week: 'Your week across everything.', Practice: 'Your meditation at a glance.', Phone: 'Where your phone time really goes.', Awards: 'Milestones worth celebrating.' }
+export default function Insights({ initial = 'Week', openBlocker }) {
+  const [view, setView] = useState(initial)
   return (
     <section>
-      <header className="page-head"><h1 className="serif">Insights</h1><p className="muted">{view === 'Practice' ? 'Your practice at a glance.' : 'Where your phone time really goes.'}</p></header>
-      <Chips options={['Practice', 'Phone']} value={view} onChange={setView} />
-      {view === 'Practice' ? <Practice /> : <Phone />}
+      <header className="page-head"><h1 className="serif">Insights</h1><p className="muted">{SUBS[view]}</p></header>
+      <Segmented options={['Week', 'Practice', 'Phone', 'Awards']} value={view} onChange={setView} />
+      {view === 'Week' && <Weekly />}
+      {view === 'Practice' && <Practice />}
+      {view === 'Phone' && <Phone openBlocker={openBlocker} />}
+      {view === 'Awards' && <Awards />}
     </section>
   )
 }
