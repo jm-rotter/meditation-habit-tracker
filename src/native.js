@@ -41,6 +41,23 @@ export const focusTimer = {
 // ---- home-screen widget ----
 export const updateWidget = data => safe(PhoneUsage?.updateWidget(data))
 
+// ---- save a file (backup export) ----
+// Android WebViews ignore <a download>, so in the app the file is written to the cache and handed
+// to the share sheet (Save to Files / Drive / send to yourself). Browsers get a normal download.
+export async function saveFile(name, text, mime = 'application/json') {
+  if (isNative) {
+    const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem')
+    const { Share } = await import('@capacitor/share')
+    const { uri } = await Filesystem.writeFile({ path: name, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 })
+    await Share.share({ title: name, files: [uri], dialogTitle: 'Save your backup' })
+    return
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: mime }))
+  const a = Object.assign(document.createElement('a'), { href: url, download: name })
+  document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10000)
+}
+
 // ---- share ----
 export async function shareText(text) {
   if (isNative) {

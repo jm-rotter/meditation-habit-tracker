@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useData } from './data.jsx'
 import { Chips, Sheet, Toggle } from './ui.jsx'
 import { VOICES } from './audio.js'
-import { APK_URL, isNative, setReminder } from './native.js'
+import { APK_URL, isNative, saveFile, setReminder } from './native.js'
 import Icon from './Icon.jsx'
 import { useUX } from './ux.jsx'
 
@@ -13,10 +13,9 @@ export default function Settings({ onClose, installPrompt, onInstall, openBlocke
   const [msg, setMsg] = useState('')
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(''), 3000); return () => clearTimeout(t) }, [msg])
 
-  const doExport = () => {
-    const url = URL.createObjectURL(new Blob([exportAll()], { type: 'application/json' }))
-    const a = Object.assign(document.createElement('a'), { href: url, download: `calm-habits-backup-${new Date().toISOString().slice(0, 10)}.json` })
-    a.click(); URL.revokeObjectURL(url)
+  const doExport = async () => {
+    try { await saveFile(`calm-habits-backup-${new Date().toISOString().slice(0, 10)}.json`, exportAll()) }
+    catch (e) { if (!/cancel/i.test(e?.message || '')) toast('Could not export the backup', { icon: '⚠️' }) }
   }
   const doImport = async e => {
     const f = e.target.files[0]; if (!f) return
