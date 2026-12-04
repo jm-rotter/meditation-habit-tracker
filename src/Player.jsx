@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AMBIENTS, bell, cancelSpeech, setAmbientVolume, speak, startAmbient, stopAmbient, voiceAvailable } from './audio.js'
+import { AMBIENTS, VOICES, bell, clipFor, loadVoices, pauseClip, playClip, preloadClips, resumeClip, setAmbientVolume, startAmbient, stopAmbient, stopClip } from './audio.js'
+import { keepAwake } from './native.js'
 import { grad } from './ui.jsx'
 import Icon from './Icon.jsx'
 
-const WPS = 0.42 // estimated seconds of speech per word
+const WPS = 0.5 // fallback seconds per word when no recorded clip is available
 
-function buildCues(script, totalSec) {
-  const speech = script.reduce((s, [t]) => s + t.split(/\s+/).length * WPS, 0)
+/** Lay out cues: real narration length + pauses stretched so the session fills the chosen time. */
+function buildCues(script, totalSec, manifest, voice) {
+  const spoken = script.map(([text]) => clipFor(manifest, text, voice)?.d ?? text.split(/\s+/).length * WPS)
+  const speech = spoken.reduce((a, b) => a + b, 0)
   const pauses = script.reduce((s, [, p]) => s + p, 0)
-  const scale = Math.max(0.35, (totalSec - 3 - speech) / pauses)
+  const scale = Math.max(0.3, (totalSec - 3 - speech) / pauses)
   let t = 2
-  return script.map(([text, p]) => { const cue = { t, text }; t += text.split(/\s+/).length * WPS + p * scale; return cue })
+  const cues = script.map(([text, p], i) => { const cue = { t, text, d: spoken[i] }; t += spoken[i] + p * scale; return cue })
+  return { cues, end: Math.max(totalSec, t + 2) }
 }
 
 function breathState(steps, elapsed) {
@@ -24,22 +28,32 @@ function breathState(steps, elapsed) {
   return { i, label: steps[i][0], level, dur: steps[i][0] === 'Hold' ? 0.3 : steps[i][1], left: Math.ceil(steps[i][1] - t) }
 }
 
-export default function Player({ item, minutes, ambient: ambient0, voice: voice0, settings, onEnd }) {
-  const total = minutes * 60
+export default function Player({ item, minutes, ambient: ambient0, voice: voice0, voiceName: voiceName0, settings, onEnd }) {
+  const [manifest, setManifest] = useState(null)
+  const [ready, setReady] = useState(item.kind !== 'guided')
   const [elapsed, setElapsed] = useState(0)
   const [playing, setPlaying] = useState(true)
   const [ambient, setAmbient] = useState(ambient0)
   const [voice, setVoice] = useState(voice0)
+  const [voiceName, setVoiceName] = useState(voiceName0)
   const [showMix, setShowMix] = useState(false)
   const last = useRef(0)
   const finished = useRef(false)
 
-  const cues = useMemo(() => (item.kind === 'guided' ? buildCues(item.script, total) : []), [item, total])
+  const layout = useMemo(() => (item.kind === 'guided' ? buildCues(item.script, minutes * 60, manifest, voiceName) : { cues: [], end: minutes * 60 }), [item, minutes, manifest, voiceName])
+  const cues = layout.cues
+  const total = layout.end
   const cueIdx = cues.findLastIndex(c => c.t <= elapsed)
+
+  // load narration manifest + warm the cache for this session
+  useEffect(() => {
+    if (item.kind !== 'guided') return
+    loadVoices().then(m => { setManifest(m); if (m) preloadClips(m, voiceName, item.script.map(x => x[0])); setReady(true) })
+  }, [item, voiceName])
 
   // clock
   useEffect(() => {
-    if (!playing) return
+    if (!playing || !ready) return
     last.current = performance.now()
     const id = setInterval(() => {
       const now = performance.now()
@@ -47,25 +61,30 @@ export default function Player({ item, minutes, ambient: ambient0, voice: voice0
       setElapsed(e => e + d)
     }, 200)
     return () => clearInterval(id)
-  }, [playing])
+  }, [playing, ready])
 
   // start / cleanup
   useEffect(() => {
     if (settings.bell) bell(0.9)
     let lock
     navigator.wakeLock?.request('screen').then(l => (lock = l)).catch(() => {})
-    return () => { stopAmbient(1); cancelSpeech(); lock?.release?.() }
+    keepAwake(true)
+    return () => { stopAmbient(1); stopClip(); lock?.release?.(); keepAwake(false) }
   }, [settings.bell])
 
-  useEffect(() => { if (playing) startAmbient(ambient, settings.ambientVolume); else stopAmbient(0.6) }, [ambient, playing, settings.ambientVolume])
-  useEffect(() => { setAmbientVolume(settings.ambientVolume) }, [settings.ambientVolume])
+  const speaking = useRef(false)
+  const duck = on => { speaking.current = on; setAmbientVolume(settings.ambientVolume * (on ? 0.55 : 1)) }
+  useEffect(() => { if (playing && ready) startAmbient(ambient, settings.ambientVolume * (speaking.current ? 0.55 : 1)); else stopAmbient(0.6) }, [ambient, playing, ready, settings.ambientVolume])
 
   // speak cues
   useEffect(() => {
-    if (!playing || cueIdx < 0) return
-    if (voice) speak(cues[cueIdx].text, settings.voiceRate)
-  }, [cueIdx]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!playing || !voice) cancelSpeech() }, [playing, voice])
+    if (cueIdx < 0 || !voice || !manifest) return
+    const clip = clipFor(manifest, cues[cueIdx].text, voiceName)
+    if (!clip) return
+    duck(true)
+    playClip(voiceName, clip, { onDone: () => duck(false) })
+  }, [cueIdx, voiceName]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!voice) { stopClip(); duck(false) } else if (playing) resumeClip(); else pauseClip() }, [playing, voice]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // breathing cue haptics
   const breath = item.kind === 'breath' ? breathState(item.steps, elapsed) : null
@@ -83,7 +102,7 @@ export default function Player({ item, minutes, ambient: ambient0, voice: voice0
 
   const end = () => onEnd(elapsed >= 60 ? { minutes: Math.max(1, Math.round(elapsed / 60)), completed: false } : null)
   const left = Math.max(0, Math.ceil(total - elapsed))
-  const caption = item.kind === 'guided' ? (cueIdx >= 0 ? cues[cueIdx].text : 'Settling in…')
+  const caption = item.kind === 'guided' ? (!ready ? 'Preparing…' : cueIdx >= 0 ? cues[cueIdx].text : 'Settling in…')
     : item.kind === 'breath' ? breath.label : 'Just be'
   const orbScale = breath ? breath.level : 0.8
 
@@ -102,8 +121,11 @@ export default function Player({ item, minutes, ambient: ambient0, voice: voice0
               <button key={k} className={`chip ${ambient === k ? 'on' : ''}`} onClick={() => setAmbient(k)}>{a.icon} {a.label}</button>
             ))}
           </div>
-          {item.kind === 'guided' && voiceAvailable() && (
-            <label className="mix-voice"><input type="checkbox" checked={voice} onChange={e => setVoice(e.target.checked)} /> Spoken guidance</label>
+          {item.kind === 'guided' && manifest && (
+            <div className="mix-row mix-voice">
+              <button className={`chip ${!voice ? 'on' : ''}`} onClick={() => setVoice(false)}>Captions only</button>
+              {Object.entries(VOICES).map(([k, v]) => <button key={k} className={`chip ${voice && voiceName === k ? 'on' : ''}`} onClick={() => { setVoice(true); setVoiceName(k) }}>🎙️ {v.label}</button>)}
+            </div>
           )}
         </div>
       )}

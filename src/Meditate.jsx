@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BREATHING, CATEGORIES, MEDITATIONS, SILENT } from './content.js'
-import { AMBIENTS, audioCtx, voiceAvailable } from './audio.js'
+import { AMBIENTS, VOICES, audioCtx, loadVoices } from './audio.js'
 import { useData } from './data.jsx'
 import { Chips, Sheet, Toggle, grad } from './ui.jsx'
 import Icon from './Icon.jsx'
@@ -10,6 +10,8 @@ export function SessionSheet({ item, onClose, onBegin }) {
   const [minutes, setMinutes] = useState(item.durations[Math.min(1, item.durations.length - 1)])
   const [ambient, setAmbient] = useState(item.kind === 'breath' || item.kind === 'silent' ? settings.defaultAmbient : (item.category === 'Sleep' ? 'ocean' : settings.defaultAmbient))
   const [voice, setVoice] = useState(settings.voice)
+  const [voiceName, setVoiceName] = useState(settings.voiceName)
+  useEffect(() => { loadVoices() }, [])
   return (
     <Sheet title={item.title} onClose={onClose}>
       <div className="sheet-hero" style={{ background: grad(item.hue) }}>
@@ -23,13 +25,16 @@ export function SessionSheet({ item, onClose, onBegin }) {
           <button key={k} className={`chip ${ambient === k ? 'on' : ''}`} onClick={() => setAmbient(k)}>{a.icon} {a.label}</button>
         ))}
       </div>
-      {item.kind === 'guided' && (
-        <div className="row-between">
-          <div><strong>Spoken guidance</strong><div className="muted small">{voiceAvailable() ? 'Uses your device’s voice. Captions always show.' : 'Voice not supported here. Captions will show.'}</div></div>
-          <Toggle on={voice && voiceAvailable()} onChange={setVoice} label="Spoken guidance" />
+      {item.kind === 'guided' && <>
+        <h3 className="label">Voice</h3>
+        <div className="chips wrap">
+          <button className={`chip ${!voice ? 'on' : ''}`} onClick={() => setVoice(false)}>Captions only</button>
+          {Object.entries(VOICES).map(([k, v]) => (
+            <button key={k} className={`chip ${voice && voiceName === k ? 'on' : ''}`} onClick={() => { setVoice(true); setVoiceName(k) }}>🎙️ {v.label} <small className="muted">{v.desc.split(' · ')[1]}</small></button>
+          ))}
         </div>
-      )}
-      <button className="primary big" onClick={() => { audioCtx(); onBegin({ item, minutes, ambient, voice: voice && voiceAvailable() }) }}>
+      </>}
+      <button className="primary big" onClick={() => { audioCtx(); onBegin({ item, minutes, ambient, voice, voiceName }) }}>
         <Icon name="play" size={18} fill stroke={0} /> Begin
       </button>
     </Sheet>

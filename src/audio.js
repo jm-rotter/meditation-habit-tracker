@@ -4,7 +4,7 @@ export const audioCtx = () => {
   const AC = window.AudioContext || window.webkitAudioContext
   if (!AC) return null
   ctx ??= new AC()
-  if (ctx.state === 'suspended') ctx.resume()
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {})
   return ctx
 }
 
@@ -94,34 +94,46 @@ export function stopAmbient(fade = 1.5) {
 export function bell(strength = 1) {
   const c = audioCtx(); if (!c) return
   const now = c.currentTime
-  ;[[1, 0.5], [2.01, 0.22], [2.76, 0.12], [4.1, 0.06]].forEach(([mult, amp]) => {
-    const o = c.createOscillator(), g = c.createGain()
-    o.type = 'sine'; o.frequency.value = 396 * mult
-    g.gain.setValueAtTime(0.0001, now)
-    g.gain.exponentialRampToValueAtTime(amp * 0.5 * strength, now + 0.02)
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 5 / Math.sqrt(mult))
-    o.connect(g).connect(c.destination); o.start(now); o.stop(now + 5.5)
+  const out = c.createGain(); out.gain.value = 0.9 * strength
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200
+  out.connect(lp).connect(c.destination)
+  // singing-bowl: inharmonic partials, each as a slightly detuned pair for a slow shimmer
+  ;[[1, 0.5, 9], [2.71, 0.22, 6], [5.4, 0.08, 3.5]].forEach(([mult, amp, dec]) => {
+    ;[0, 1.2].forEach(beat => {
+      const o = c.createOscillator(), g = c.createGain()
+      o.type = 'sine'; o.frequency.value = 294 * mult + beat * mult
+      g.gain.setValueAtTime(0.0001, now)
+      g.gain.exponentialRampToValueAtTime(amp * 0.5, now + 0.06)
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dec)
+      o.connect(g).connect(out); o.start(now); o.stop(now + dec + 0.2)
+    })
   })
 }
 
-// --- guided voice ---
-let voicePick
-function pickVoice() {
-  if (voicePick) return voicePick
-  const vs = window.speechSynthesis?.getVoices?.() || []
-  const en = vs.filter(v => /^en/i.test(v.lang))
-  voicePick = en.find(v => /natural|google|samantha|aria|jenny|female/i.test(v.name)) || en[0] || null
-  return voicePick
+// --- guided voice: pre-rendered neural narration (public/voice), real clip durations ---
+export const VOICES = { cori: { label: 'Cori', desc: 'Warm · female · British' }, john: { label: 'John', desc: 'Calm · male · American' } }
+const base = import.meta.env.BASE_URL
+let manifestPromise
+export function loadVoices() {
+  manifestPromise ??= fetch(`${base}voice/manifest.json`).then(r => (r.ok ? r.json() : null)).catch(() => null)
+  return manifestPromise
 }
-export const voiceAvailable = () => 'speechSynthesis' in window
-export function speak(text, rate = 0.85) {
-  if (!voiceAvailable()) return
-  const synth = window.speechSynthesis
-  synth.cancel()
-  const u = new SpeechSynthesisUtterance(text)
-  u.rate = rate; u.pitch = 0.95; u.volume = 1
-  const v = pickVoice(); if (v) u.voice = v
-  synth.speak(u)
+export const clipFor = (manifest, text, voice) => manifest?.clips?.[text]?.[voice] || null
+
+let el = null, onEnd = null
+export function playClip(voice, clip, { onDone } = {}) {
+  stopClip()
+  if (!clip) { onDone?.(); return }
+  el = new Audio(`${base}voice/${voice}/${clip.f}`)
+  el.preload = 'auto'
+  onEnd = onDone
+  el.onended = () => { const cb = onEnd; onEnd = null; cb?.() }
+  el.onerror = () => { const cb = onEnd; onEnd = null; cb?.() }
+  el.play().catch(() => { const cb = onEnd; onEnd = null; cb?.() })
 }
-export const cancelSpeech = () => { try { window.speechSynthesis?.cancel() } catch { /* ignore */ } }
-if (voiceAvailable()) window.speechSynthesis.onvoiceschanged = () => { voicePick = null }
+export const pauseClip = () => el?.pause()
+export const resumeClip = () => { if (el && !el.ended) el.play().catch(() => {}) }
+export function stopClip() { if (el) { el.onended = el.onerror = null; el.pause(); el = null } onEnd = null }
+export function preloadClips(manifest, voice, texts) {
+  texts.forEach(t => { const c = clipFor(manifest, t, voice); if (c) fetch(`${base}voice/${voice}/${c.f}`).catch(() => {}) })
+}

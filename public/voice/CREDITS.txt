@@ -1,0 +1,6 @@
+Guided-meditation narration is synthesised offline with Piper (https://github.com/OHF-Voice/piper1-gpl)
+using these voice models, both trained on public-domain LibriVox recordings:
+  - en_GB-cori-high  ("Cori")  License: public domain (LibriVox)
+  - en_US-john-medium ("John") License: public domain (LibriVox)
+Audio is post-processed with ffmpeg (EQ, light compression, soft room reverb, loudness normalisation).
+Regenerate with tools/render_voice.py.

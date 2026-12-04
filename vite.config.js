@@ -2,14 +2,23 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-// GitHub Pages serves the site from /meditation-habit-tracker/
+// Web (GitHub Pages) is served from /meditation-habit-tracker/; the Android app (CAP=1) loads from the app bundle.
+const native = !!process.env.CAP
 export default defineConfig({
-  base: '/meditation-habit-tracker/',
+  base: native ? './' : '/meditation-habit-tracker/',
   plugins: [
     react(),
-    VitePWA({
+    !native && VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.png'],
+      workbox: {
+        runtimeCaching: [{
+          // narration clips: cache after first play, with range-request support so <audio> seeking works offline
+          urlPattern: ({ url }) => url.pathname.endsWith('.m4a'),
+          handler: 'CacheFirst',
+          options: { cacheName: 'voice', rangeRequests: true, cacheableResponse: { statuses: [200] }, expiration: { maxEntries: 300 } },
+        }],
+      },
+      includeAssets: ['favicon.png', 'voice/manifest.json'],
       manifest: {
         name: 'Calm Habits',
         short_name: 'Calm',

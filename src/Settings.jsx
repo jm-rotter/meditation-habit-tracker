@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useData } from './data.jsx'
 import { Chips, Sheet, Toggle } from './ui.jsx'
-import { voiceAvailable } from './audio.js'
+import { VOICES } from './audio.js'
+import { isNative, setReminder } from './native.js'
 import Icon from './Icon.jsx'
 
 export default function Settings({ onClose, installPrompt, onInstall }) {
@@ -31,13 +32,16 @@ export default function Settings({ onClose, installPrompt, onInstall }) {
         <Chips options={['auto', 'dark', 'light']} value={settings.theme} onChange={v => updateSettings({ theme: v })} render={v => v[0].toUpperCase() + v.slice(1)} />
         <h3 className="label">Sound</h3>
         <div className="row-between"><strong>Bell at start &amp; end</strong><Toggle on={settings.bell} onChange={v => updateSettings({ bell: v })} label="Bell" /></div>
-        {voiceAvailable() && <>
-          <div className="row-between"><strong>Spoken guidance by default</strong><Toggle on={settings.voice} onChange={v => updateSettings({ voice: v })} label="Voice" /></div>
-          <label className="field">Voice speed: <b>{settings.voiceRate.toFixed(2)}×</b>
-            <input type="range" min="0.6" max="1.2" step="0.05" value={settings.voiceRate} onChange={e => updateSettings({ voiceRate: +e.target.value })} /></label>
-        </>}
+        <div className="row-between"><strong>Spoken guidance by default</strong><Toggle on={settings.voice} onChange={v => updateSettings({ voice: v })} label="Voice" /></div>
+        <Chips options={Object.keys(VOICES)} value={settings.voiceName} onChange={v => updateSettings({ voiceName: v })} render={k => `${VOICES[k].label} · ${VOICES[k].desc.split(' · ').slice(1).join(' · ')}`} />
         <label className="field">Background volume: <b>{Math.round(settings.ambientVolume * 100)}%</b>
           <input type="range" min="0" max="1" step="0.05" value={settings.ambientVolume} onChange={e => updateSettings({ ambientVolume: +e.target.value })} /></label>
+        {isNative && <>
+          <h3 className="label">Daily reminder</h3>
+          <div className="row-between"><strong>Remind me to meditate</strong>
+            <Toggle on={settings.reminder} onChange={async v => { const ok = await setReminder(v, settings.reminderTime); if (v && !ok) { setMsg('Notifications are blocked. Allow them in system settings.'); return } updateSettings({ reminder: v }) }} label="Reminder" /></div>
+          {settings.reminder && <label className="field">Time<input type="time" value={settings.reminderTime} onChange={async e => { updateSettings({ reminderTime: e.target.value }); await setReminder(true, e.target.value) }} /></label>}
+        </>}
         {installPrompt && <button className="primary" onClick={onInstall}><Icon name="download" size={18} /> Install app</button>}
         <h3 className="label">Your data</h3>
         <p className="muted small">Everything stays on this device. Export a backup to move it to another phone.</p>

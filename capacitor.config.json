@@ -1,0 +1,6 @@
+{
+  "appId": "com.jmrotter.calmhabits",
+  "appName": "Calm Habits",
+  "webDir": "dist",
+  "android": { "backgroundColor": "#141a3a" }
+}

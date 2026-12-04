@@ -5,7 +5,7 @@ const Ctx = createContext(null)
 export const useData = () => useContext(Ctx)
 
 export const DEFAULT_SETTINGS = {
-  name: '', goal: 10, theme: 'auto', voice: true, voiceRate: 0.85, bell: true,
+  name: '', goal: 10, theme: 'auto', voice: true, voiceName: 'cori', bell: true, reminder: false, reminderTime: '08:00', screenGoal: 0,
   ambientVolume: 0.5, defaultAmbient: 'none', onboarded: false,
 }
 
@@ -23,6 +23,7 @@ export function DataProvider({ children }) {
   const [moods, setMoods] = useStored('ch.moods', {})
   const [habits, setHabits] = useStored('ch.habits', [])
   const [tasks, setTasks] = useStored('ch.tasks', [])
+  const [phone, setPhone] = useStored('ch.phone', { days: {}, apps: {}, overrides: {}, syncedAt: 0 })
 
   const value = useMemo(() => {
     const minutesByDay = {}
@@ -30,11 +31,11 @@ export function DataProvider({ children }) {
     const today = dayKey()
     return {
       settings: { ...DEFAULT_SETTINGS, ...settings },
-      sessions, moods, habits, tasks, minutesByDay,
+      sessions, moods, habits, tasks, minutesByDay, phone,
       todayMinutes: minutesByDay[today] || 0,
       streak: streakOf(k => (minutesByDay[k] || 0) > 0),
     }
-  }, [settings, sessions, moods, habits, tasks])
+  }, [settings, sessions, moods, habits, tasks, phone])
 
   const actions = useMemo(() => ({
     updateSettings: patch => setSettings(s => ({ ...s, ...patch })),
@@ -53,7 +54,16 @@ export function DataProvider({ children }) {
     updateTask: (id, p) => setTasks(l => l.map(t => (t.id === id ? { ...t, ...p } : t))),
     removeTask: id => setTasks(l => l.filter(t => t.id !== id)),
     toggleTask: id => setTasks(l => l.map(t => (t.id === id ? { ...t, done: !t.done, doneAt: t.done ? null : Date.now() } : t))),
-    exportAll: () => JSON.stringify({ version: 1, settings, sessions, moods, habits, tasks }, null, 2),
+    // merge fresh OS usage into stored history so it outlives Android's short retention window
+    mergePhone: r => setPhone(p => {
+      const days = { ...p.days }
+      for (const d of r.days) if (d.available || !days[d.date]) days[d.date] = d
+      const apps = { ...p.apps }
+      for (const [k, v] of Object.entries(r.apps)) apps[k] = { ...apps[k], ...v, icon: v.icon || apps[k]?.icon }
+      return { ...p, days, apps, syncedAt: r.generatedAt }
+    }),
+    setAppCategory: (pkg, cat) => setPhone(p => ({ ...p, overrides: { ...p.overrides, [pkg]: cat } })),
+    exportAll: () => JSON.stringify({ version: 1, settings, sessions, moods, habits, tasks, phone }, null, 2),
     importAll: json => {
       const d = JSON.parse(json)
       if (!d || typeof d !== 'object') throw new Error('Invalid file')
@@ -62,9 +72,10 @@ export function DataProvider({ children }) {
       if (d.moods) setMoods(d.moods)
       if (Array.isArray(d.habits)) setHabits(d.habits)
       if (Array.isArray(d.tasks)) setTasks(d.tasks)
+      if (d.phone) setPhone(d.phone)
     },
-    resetAll: () => { setSettings(DEFAULT_SETTINGS); setSessions([]); setMoods({}); setHabits([]); setTasks([]) },
-  }), [settings, sessions, moods, habits, tasks, setSettings, setSessions, setMoods, setHabits, setTasks])
+    resetAll: () => { setSettings(DEFAULT_SETTINGS); setSessions([]); setMoods({}); setHabits([]); setTasks([]); setPhone({ days: {}, apps: {}, overrides: {}, syncedAt: 0 }) },
+  }), [settings, sessions, moods, habits, tasks, phone, setSettings, setSessions, setMoods, setHabits, setTasks, setPhone])
 
   const ctx = useMemo(() => ({ ...value, ...actions }), [value, actions])
   return <Ctx.Provider value={ctx}>{children}</Ctx.Provider>

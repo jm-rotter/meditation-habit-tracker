@@ -1,9 +1,12 @@
+import { useState } from 'react'
 import { useData } from './data.jsx'
+import Phone from './Phone.jsx'
+import { Chips } from './ui.jsx'
 import { MOODS } from './content.js'
 import { addDays, bestStreak, dayKey, fmtMin, lastDays, parseKey } from './store.js'
 import Icon from './Icon.jsx'
 
-export default function Progress() {
+function Practice() {
   const { sessions, minutesByDay, streak, settings, moods, tasks, habits } = useData()
   const total = sessions.reduce((s, x) => s + x.minutes, 0)
   const days7 = lastDays(7)
@@ -30,8 +33,7 @@ export default function Progress() {
   const top = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 3)
 
   return (
-    <section>
-      <header className="page-head"><h1 className="serif">Progress</h1><p className="muted">Your practice at a glance.</p></header>
+    <div>
       <div className="stats">
         <div className="card stat-tile"><Icon name="flame" fill /><b>{streak}</b><span>current streak</span></div>
         <div className="card stat-tile"><Icon name="chart" /><b>{bestStreak(activeDays)}</b><span>best streak</span></div>
@@ -79,6 +81,17 @@ export default function Progress() {
 
       {top.length > 0 && <><h2 className="section">Most practised</h2>
         <div className="card list-card">{top.map(([n, m]) => <div key={n} className="row-item"><span className="grow">{n}</span><span className="muted">{fmtMin(m)}</span></div>)}</div></>}
+    </div>
+  )
+}
+
+export default function Insights() {
+  const [view, setView] = useState('Practice')
+  return (
+    <section>
+      <header className="page-head"><h1 className="serif">Insights</h1><p className="muted">{view === 'Practice' ? 'Your practice at a glance.' : 'Where your phone time really goes.'}</p></header>
+      <Chips options={['Practice', 'Phone']} value={view} onChange={setView} />
+      {view === 'Practice' ? <Practice /> : <Phone />}
     </section>
   )
 }

@@ -17,7 +17,7 @@ function chunk(type, data) {
   const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td))
   return Buffer.concat([len, td, crc])
 }
-function png(size, circleRatio) {
+function png(size, circleRatio, transparent = false) {
   const raw = Buffer.alloc((size * 4 + 1) * size)
   const cx = size / 2, r = size * circleRatio
   for (let y = 0; y < size; y++) {
@@ -28,7 +28,9 @@ function png(size, circleRatio) {
       const d = Math.hypot(x - cx, y - cx)
       if (d < r) { const a = Math.max(0, Math.min(1, (r - d) / 2)); R += (180 - R) * a; G += (225 - G) * a; B += (210 - B) * a }
       const o = y * (size * 4 + 1) + 1 + x * 4
-      raw[o] = R; raw[o + 1] = G; raw[o + 2] = B; raw[o + 3] = 255
+      const alpha = transparent ? Math.max(0, Math.min(1, (r - d) / 2)) * 255 : 255
+      if (transparent) { R = 180; G = 225; B = 210 }
+      raw[o] = R; raw[o + 1] = G; raw[o + 2] = B; raw[o + 3] = alpha
     }
   }
   const ihdr = Buffer.alloc(13)
@@ -39,3 +41,13 @@ mkdirSync('public', { recursive: true })
 writeFileSync('public/icon-192.png', png(192, 0.3))
 writeFileSync('public/icon-512.png', png(512, 0.3))
 writeFileSync('public/icon-maskable-512.png', png(512, 0.22)) // extra padding for maskable safe zone
+
+// Android launcher icons: adaptive foreground (transparent, inside the 66% safe zone) + legacy square/round fallbacks
+const dpis = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 }
+for (const [dpi, px] of Object.entries(dpis)) {
+  const dir = `android/app/src/main/res/mipmap-${dpi}`
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(`${dir}/ic_launcher_foreground.png`, png(px * 2.25, 0.2, true))
+  writeFileSync(`${dir}/ic_launcher.png`, png(px, 0.3))
+  writeFileSync(`${dir}/ic_launcher_round.png`, png(px, 0.3))
+}

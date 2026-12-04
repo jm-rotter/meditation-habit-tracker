@@ -1,0 +1,299 @@
+package com.jmrotter.calmhabits;
+
+import android.app.AppOpsManager;
+import android.app.usage.UsageEvents;
+import android.app.usage.UsageStatsManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
+import android.os.Process;
+import android.provider.Settings;
+import android.util.Base64;
+import android.view.WindowManager;
+
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import java.io.ByteArrayOutputStream;
+import java.util.Calendar;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Reads on-device app usage (UsageStatsManager) so the web UI can analyse screen time.
+ * Nothing leaves the device. Requires the user to grant "Usage access" in system settings.
+ */
+@CapacitorPlugin(name = "PhoneUsage")
+public class PhoneUsagePlugin extends Plugin {
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private static final long HOUR = 3600_000L;
+    private static final long MICRO_SESSION_MS = 30_000L;
+
+    // UsageEvents.Event ids (several are not exposed as public constants on every API level)
+    private static final int EV_RESUMED = 1;          // ACTIVITY_RESUMED / MOVE_TO_FOREGROUND
+    private static final int EV_PAUSED = 2;           // ACTIVITY_PAUSED / MOVE_TO_BACKGROUND
+    private static final int EV_SCREEN_ON = 15;       // SCREEN_INTERACTIVE
+    private static final int EV_SCREEN_OFF = 16;      // SCREEN_NON_INTERACTIVE
+    private static final int EV_KEYGUARD_HIDDEN = 18; // unlock
+
+    private boolean hasAccess() {
+        Context ctx = getContext();
+        AppOpsManager ops = (AppOpsManager) ctx.getSystemService(Context.APP_OPS_SERVICE);
+        int mode = ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.getPackageName());
+        return mode == AppOpsManager.MODE_ALLOWED;
+    }
+
+    @PluginMethod
+    public void hasAccess(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("granted", hasAccess());
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void openSettings(PluginCall call) {
+        Intent i = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+        i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void keepAwake(PluginCall call) {
+        final boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        getActivity().runOnUiThread(() -> {
+            if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
+        call.resolve();
+    }
+
+    /** getUsage({ days: 14, icons: true }) -> { days: [...], apps: {...} } */
+    @PluginMethod
+    public void getUsage(final PluginCall call) {
+        if (!hasAccess()) { call.reject("Usage access not granted", "NO_ACCESS"); return; }
+        final int days = Math.max(1, Math.min(31, call.getInt("days", 14)));
+        final boolean icons = Boolean.TRUE.equals(call.getBoolean("icons", true));
+        executor.execute(() -> {
+            try { call.resolve(compute(days, icons)); }
+            catch (Exception e) { call.reject("Failed to read usage: " + e.getMessage()); }
+        });
+    }
+
+    private Set<String> launcherPackages() {
+        Set<String> s = new HashSet<>();
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        List<ResolveInfo> l = getContext().getPackageManager().queryIntentActivities(home, 0);
+        for (ResolveInfo r : l) s.add(r.activityInfo.packageName);
+        s.add("com.android.systemui");
+        s.add("android");
+        return s;
+    }
+
+    private static final class Day {
+        long total, night, longest;
+        int unlocks, screenOns, micro, sessions;
+        long firstOn = -1, lastOff = -1;
+        final long[] hourly = new long[24];
+        final Map<String, Long> apps = new HashMap<>();
+        final Map<String, Integer> launches = new HashMap<>();
+    }
+
+    private JSObject compute(int numDays, boolean wantIcons) {
+        Context ctx = getContext();
+        UsageStatsManager usm = (UsageStatsManager) ctx.getSystemService(Context.USAGE_STATS_SERVICE);
+        Set<String> ignore = launcherPackages();
+
+        Calendar c = Calendar.getInstance();
+        c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
+        long todayStart = c.getTimeInMillis();
+        c.add(Calendar.DAY_OF_YEAR, -(numDays - 1));
+        long start = c.getTimeInMillis();
+        long end = System.currentTimeMillis();
+
+        // day buckets by local calendar day
+        long[] dayStarts = new long[numDays + 1];
+        Calendar d = Calendar.getInstance(); d.setTimeInMillis(start);
+        for (int i = 0; i <= numDays; i++) { dayStarts[i] = d.getTimeInMillis(); d.add(Calendar.DAY_OF_YEAR, 1); }
+        Day[] buckets = new Day[numDays];
+        for (int i = 0; i < numDays; i++) buckets[i] = new Day();
+
+        UsageEvents events = usm.queryEvents(start, end);
+        UsageEvents.Event e = new UsageEvents.Event();
+        Map<String, Long> open = new HashMap<>();   // package -> resume timestamp
+        String lastFg = null;
+        long screenOnAt = -1;
+        long earliestSeen = Long.MAX_VALUE;
+
+        while (events.hasNextEvent()) {
+            events.getNextEvent(e);
+            long t = e.getTimeStamp();
+            if (t < earliestSeen) earliestSeen = t;
+            int type = e.getEventType();
+            String pkg = e.getPackageName();
+            switch (type) {
+                case EV_RESUMED:
+                    if (ignore.contains(pkg)) break;
+                    if (!open.containsKey(pkg)) {
+                        open.put(pkg, t);
+                        if (!pkg.equals(lastFg)) addLaunch(buckets, dayStarts, t, pkg);
+                    }
+                    lastFg = pkg;
+                    break;
+                case EV_PAUSED:
+                    Long s = open.remove(pkg);
+                    if (s != null) addInterval(buckets, dayStarts, pkg, s, t);
+                    break;
+                case EV_SCREEN_ON:
+                    screenOnAt = t;
+                    Day dOn = bucketFor(buckets, dayStarts, t);
+                    if (dOn != null) { dOn.screenOns++; if (dOn.firstOn < 0) dOn.firstOn = t; }
+                    break;
+                case EV_SCREEN_OFF:
+                    for (Map.Entry<String, Long> en : open.entrySet()) addInterval(buckets, dayStarts, en.getKey(), en.getValue(), t);
+                    open.clear(); lastFg = null;
+                    Day dOff = bucketFor(buckets, dayStarts, t);
+                    if (dOff != null) {
+                        dOff.lastOff = t;
+                        if (screenOnAt > 0) {
+                            long len = t - screenOnAt;
+                            dOff.sessions++;
+                            if (len < MICRO_SESSION_MS) dOff.micro++;
+                            if (len > dOff.longest) dOff.longest = len;
+                        }
+                    }
+                    screenOnAt = -1;
+                    break;
+                case EV_KEYGUARD_HIDDEN:
+                    Day dK = bucketFor(buckets, dayStarts, t);
+                    if (dK != null) dK.unlocks++;
+                    break;
+                default: break;
+            }
+        }
+        for (Map.Entry<String, Long> en : open.entrySet()) addInterval(buckets, dayStarts, en.getKey(), en.getValue(), end);
+
+        // ---- build JSON ----
+        PackageManager pm = ctx.getPackageManager();
+        Map<String, Long> totals = new HashMap<>();
+        JSArray daysOut = new JSArray();
+        for (int i = 0; i < numDays; i++) {
+            Day b = buckets[i];
+            boolean dataAvailable = dayStarts[i + 1] > earliestSeen; // the OS only keeps a limited history
+            JSObject o = new JSObject();
+            Calendar dc = Calendar.getInstance(); dc.setTimeInMillis(dayStarts[i]);
+            o.put("date", String.format("%04d-%02d-%02d", dc.get(Calendar.YEAR), dc.get(Calendar.MONTH) + 1, dc.get(Calendar.DAY_OF_MONTH)));
+            o.put("available", dataAvailable);
+            o.put("partial", dayStarts[i] == todayStart);
+            o.put("totalMs", b.total);
+            o.put("nightMs", b.night);
+            o.put("unlocks", b.unlocks);
+            o.put("screenOns", b.screenOns);
+            o.put("sessions", b.sessions);
+            o.put("micro", b.micro);
+            o.put("longestMs", b.longest);
+            o.put("firstOn", b.firstOn);
+            o.put("lastOff", b.lastOff);
+            JSArray h = new JSArray(); for (long v : b.hourly) h.put(v);
+            o.put("hourly", h);
+            JSObject apps = new JSObject();
+            for (Map.Entry<String, Long> en : b.apps.entrySet()) {
+                if (en.getValue() < 1000) continue;
+                JSObject a = new JSObject();
+                a.put("ms", en.getValue());
+                Integer l = b.launches.get(en.getKey());
+                a.put("launches", l == null ? 0 : l);
+                apps.put(en.getKey(), a);
+                totals.merge(en.getKey(), en.getValue(), Long::sum);
+            }
+            o.put("apps", apps);
+            daysOut.put(o);
+        }
+
+        JSObject appMeta = new JSObject();
+        // metadata + icons only for apps that were actually used, icons for the heaviest 40
+        java.util.ArrayList<Map.Entry<String, Long>> sorted = new java.util.ArrayList<>(totals.entrySet());
+        java.util.Collections.sort(sorted, (x, y) -> Long.compare(y.getValue(), x.getValue()));
+        int n = 0;
+        for (Map.Entry<String, Long> en : sorted) {
+            String pkg = en.getKey();
+            JSObject m = new JSObject();
+            try {
+                ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
+                m.put("label", String.valueOf(pm.getApplicationLabel(ai)));
+                m.put("cat", ai.category); // ApplicationInfo.CATEGORY_* (-1 = undefined)
+                m.put("system", (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0);
+                if (wantIcons && n < 40) m.put("icon", iconB64(pm.getApplicationIcon(ai)));
+            } catch (Exception ex) {
+                m.put("label", pkg); m.put("cat", -1);
+            }
+            m.put("self", pkg.equals(ctx.getPackageName()));
+            appMeta.put(pkg, m);
+            n++;
+        }
+
+        JSObject out = new JSObject();
+        out.put("days", daysOut);
+        out.put("apps", appMeta);
+        out.put("generatedAt", end);
+        return out;
+    }
+
+    private static Day bucketFor(Day[] buckets, long[] dayStarts, long t) {
+        for (int i = 0; i < buckets.length; i++) if (t >= dayStarts[i] && t < dayStarts[i + 1]) return buckets[i];
+        return null;
+    }
+
+    private static void addLaunch(Day[] buckets, long[] dayStarts, long t, String pkg) {
+        Day b = bucketFor(buckets, dayStarts, t);
+        if (b != null) b.launches.merge(pkg, 1, Integer::sum);
+    }
+
+    /** Adds [from,to) to per-day, per-hour, per-app and night totals, splitting at hour boundaries. */
+    private static void addInterval(Day[] buckets, long[] dayStarts, String pkg, long from, long to) {
+        if (to <= from) return;
+        long t = from;
+        while (t < to) {
+            Calendar c = Calendar.getInstance(); c.setTimeInMillis(t);
+            int hour = c.get(Calendar.HOUR_OF_DAY);
+            c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
+            c.add(Calendar.HOUR_OF_DAY, 1);
+            long next = Math.min(to, c.getTimeInMillis());
+            long len = next - t;
+            Day b = bucketFor(buckets, dayStarts, t);
+            if (b != null) {
+                b.total += len;
+                b.hourly[hour] += len;
+                if (hour < 5) b.night += len; // 00:00-05:00
+                b.apps.merge(pkg, len, Long::sum);
+            }
+            t = next;
+        }
+    }
+
+    private static String iconB64(Drawable dr) {
+        int size = 48;
+        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bmp);
+        dr.setBounds(0, 0, size, size);
+        dr.draw(canvas);
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        bmp.compress(Bitmap.CompressFormat.PNG, 90, bos);
+        bmp.recycle();
+        return Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP);
+    }
+}
