@@ -1,32 +1,38 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { HABIT_COLORS, HABIT_ICONS } from './content.js'
 import { useData } from './data.jsx'
 import { bestStreak, dayKey, lastDays, parseKey, streakOf } from './store.js'
-import { Empty, Sheet } from './ui.jsx'
+import { analyze } from './phone.js'
+import { AUTO_TYPES, suggestHabits } from './habitAuto.js'
+import { weekTotals, autoBlocks } from './timelog.js'
+import { Chips, Empty, Sheet } from './ui.jsx'
+import DayLog from './DayLog.jsx'
 import Icon from './Icon.jsx'
-
-const SUGGESTIONS = [['🙏', 'Meditate'], ['💧', 'Drink water'], ['📖', 'Read 10 pages'], ['🏃', 'Move your body'], ['✍️', 'Journal'], ['😴', 'Sleep by 11pm']]
 
 function HabitSheet({ habit, onClose }) {
   const { addHabit, updateHabit, removeHabit } = useData()
   const [name, setName] = useState(habit?.name || '')
   const [icon, setIcon] = useState(habit?.icon || '🌿')
   const [color, setColor] = useState(habit?.color || HABIT_COLORS[0])
+  const [auto, setAuto] = useState(habit?.auto || '')
   const save = e => {
     e.preventDefault()
     if (!name.trim()) return
-    habit ? updateHabit(habit.id, { name: name.trim(), icon, color }) : addHabit({ name: name.trim(), icon, color })
+    const data = { name: name.trim(), icon, color, auto: auto || null }
+    habit ? updateHabit(habit.id, data) : addHabit(data)
     onClose()
   }
   return (
     <Sheet title={habit ? 'Edit habit' : 'New habit'} onClose={onClose}>
       <form onSubmit={save} className="form">
         <input autoFocus={!habit} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Evening stretch" maxLength={40} />
-        {!habit && <div className="chips wrap">{SUGGESTIONS.map(([i, n]) => <button type="button" key={n} className="chip" onClick={() => { setName(n); setIcon(i) }}>{i} {n}</button>)}</div>}
         <h3 className="label">Icon</h3>
         <div className="swatches">{HABIT_ICONS.map(i => <button type="button" key={i} className={`sw ${icon === i ? 'on' : ''}`} onClick={() => setIcon(i)}>{i}</button>)}</div>
         <h3 className="label">Colour</h3>
         <div className="swatches">{HABIT_COLORS.map(c => <button type="button" key={c} aria-label={c} className={`sw dot ${color === c ? 'on' : ''}`} style={{ background: c }} onClick={() => setColor(c)} />)}</div>
+        <h3 className="label">Tracking</h3>
+        <Chips options={['', ...Object.keys(AUTO_TYPES)]} value={auto} onChange={setAuto} render={k => (k ? AUTO_TYPES[k].label : 'Manual')} />
+        <p className="muted small">{auto ? AUTO_TYPES[auto].hint + '. You can still tick it by hand.' : 'You tick it off yourself.'}</p>
         <div className="btn-row">
           {habit && <button type="button" className="danger" onClick={() => { if (confirm(`Delete “${habit.name}” and its history?`)) { removeHabit(habit.id); onClose() } }}><Icon name="trash" size={18} /> Delete</button>}
           <button className="primary grow" type="submit">{habit ? 'Save' : 'Add habit'}</button>
@@ -36,34 +42,61 @@ function HabitSheet({ habit, onClose }) {
   )
 }
 
-export default function Habits() {
-  const { habits, toggleHabit } = useData()
+function Suggestions() {
+  const d = useData()
+  const { habits, addHabit, updateSettings } = d
+  const A = useMemo(() => analyze({ phoneDays: d.phone.days, apps: d.phone.apps, overrides: d.phone.overrides, n: 7, sessionMinutes: d.minutesByDay, moods: d.moods, screenGoalMin: d.settings.screenGoal }), [d.phone, d.minutesByDay, d.moods, d.settings.screenGoal])
+  const ideas = useMemo(() => suggestHabits({ habits, A, sessions: d.sessions, moods: d.moods, tasks: d.tasks, timeWeek: weekTotals([...d.time, ...autoBlocks(d.sessions)]), settings: d.settings }),
+    [habits, A, d.sessions, d.moods, d.tasks, d.time, d.settings])
+  if (!ideas.length) return null
+  const add = s => { addHabit({ name: s.name, icon: s.icon, color: s.color, auto: s.auto || null }); if (s.setGoal) updateSettings({ screenGoal: s.setGoal }) }
+  return (
+    <div className="suggest">
+      <div className="section-row"><h2 className="section"><Icon name="sparkle" size={18} /> Suggested for you</h2>
+        {ideas.length > 1 && <button className="link" onClick={() => ideas.slice(0, 3).forEach(add)}>Add top 3</button>}</div>
+      <div className="hscroll">
+        {ideas.map(s => (
+          <div key={s.key} className="card idea" style={{ '--c': s.color }}>
+            <div className="idea-top"><span className="habit-icon">{s.icon}</span>{s.auto && <span className="tag auto">auto-tracked</span>}</div>
+            <b>{s.name}</b><p className="muted small">{s.why}</p>
+            <button className="ghost" onClick={() => add(s)}><Icon name="plus" size={16} stroke={2.4} /> Add</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function HabitList() {
+  const { habits, toggleHabit, habitDone } = useData()
   const [sheet, setSheet] = useState(null)
   const week = lastDays(7)
   const today = dayKey()
   const created = h => h.created || today
+  const tap = (h, k) => { if (!habitDone(h, k)) toggleHabit(h.id, k); else if (!h.auto || h.done[k]) toggleHabit(h.id, k) }
 
   return (
-    <section>
-      <header className="page-head"><h1 className="serif">Habits</h1><p className="muted">Small things, done daily.</p></header>
-      {habits.length === 0 && <Empty emoji="🌱" title="Plant your first habit" text="Pick something tiny you can do every day. Consistency beats intensity." />}
+    <div>
+      <Suggestions />
+      {habits.length === 0 && <Empty emoji="🌱" title="Plant your first habit" text="Pick a suggestion above or add your own. Consistency beats intensity." />}
       <div className="habit-list">
         {habits.map(h => {
-          const keys = Object.keys(h.done)
-          const streak = streakOf(k => h.done[k])
+          const done = k => habitDone(h, k)
+          const streak = streakOf(done)
           const days30 = lastDays(30).filter(k => k >= created(h))
-          const pct = days30.length ? Math.round((days30.filter(k => h.done[k]).length / days30.length) * 100) : 0
+          const pct = days30.length ? Math.round((days30.filter(done).length / days30.length) * 100) : 0
+          const keys = lastDays(60).filter(done)
           return (
             <div key={h.id} className="card habit" style={{ '--c': h.color }}>
               <div className="habit-top">
                 <button className="habit-icon" onClick={() => setSheet(h)} aria-label={`Edit ${h.name}`}>{h.icon}</button>
-                <div className="grow"><div className="habit-name">{h.name}</div>
+                <div className="grow"><div className="habit-name">{h.name} {h.auto && <span className="tag auto">auto</span>}</div>
                   <div className="muted small"><Icon name="flame" size={13} fill /> {streak} day{streak === 1 ? '' : 's'} · best {bestStreak(keys)} · {pct}% (30d)</div></div>
-                <button className={`check lg ${h.done[today] ? 'on' : ''}`} onClick={() => toggleHabit(h.id)} aria-label={`Toggle ${h.name} today`}>{h.done[today] && <Icon name="check" size={20} stroke={3} />}</button>
+                <button className={`check lg ${done(today) ? 'on' : ''}`} onClick={() => tap(h, today)} aria-label={`Toggle ${h.name} today`}>{done(today) && <Icon name="check" size={20} stroke={3} />}</button>
               </div>
               <div className="week">
                 {week.map(k => (
-                  <button key={k} className={`day ${h.done[k] ? 'on' : ''} ${k === today ? 'today' : ''}`} onClick={() => toggleHabit(h.id, k)} aria-label={`${k} ${h.done[k] ? 'done' : 'not done'}`}>
+                  <button key={k} className={`day ${done(k) ? 'on' : ''} ${k === today ? 'today' : ''}`} onClick={() => tap(h, k)} aria-label={`${k} ${done(k) ? 'done' : 'not done'}`}>
                     <small>{parseKey(k).toLocaleDateString(undefined, { weekday: 'narrow' })}</small><i />
                   </button>
                 ))}
@@ -74,6 +107,17 @@ export default function Habits() {
       </div>
       <button className="fab" onClick={() => setSheet({})} aria-label="Add habit"><Icon name="plus" size={28} stroke={2.4} /></button>
       {sheet && <HabitSheet habit={sheet.id ? sheet : null} onClose={() => setSheet(null)} />}
+    </div>
+  )
+}
+
+export default function Routine() {
+  const [view, setView] = useState('Habits')
+  return (
+    <section>
+      <header className="page-head"><h1 className="serif">Routine</h1><p className="muted">{view === 'Habits' ? 'Small things, done daily.' : 'See how your time really goes.'}</p></header>
+      <Chips options={['Habits', 'Day log']} value={view} onChange={setView} />
+      {view === 'Habits' ? <HabitList /> : <DayLog />}
     </section>
   )
 }

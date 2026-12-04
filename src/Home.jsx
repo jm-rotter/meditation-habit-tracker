@@ -5,14 +5,14 @@ import { Ring, grad } from './ui.jsx'
 import Icon from './Icon.jsx'
 
 export default function Home({ start, go, openSettings }) {
-  const { settings, todayMinutes, streak, moods, setMood, tasks, toggleTask, habits, toggleHabit, minutesByDay } = useData()
+  const { settings, todayMinutes, streak, moods, setMood, tasks, toggleTask, habits, toggleHabit, minutesByDay, habitDone } = useData()
   const today = dayKey()
   const h = new Date().getHours()
   const rec = h < 11 ? MEDITATIONS.find(m => m.id === 'morning') : h >= 20 ? MEDITATIONS.find(m => m.id === 'sleep') : h < 16 ? MEDITATIONS.find(m => m.id === 'basics') : MEDITATIONS.find(m => m.id === 'stress')
   const focus = tasks.filter(t => !t.done && quadrantOf(t) === 'do').slice(0, 3)
   const [q, by] = quoteOfDay()
   const week = lastDays(7).reduce((s, k) => s + (minutesByDay[k] || 0), 0)
-  const doneHabits = habits.filter(x => x.done[today]).length
+  const doneHabits = habits.filter(x => habitDone(x, today)).length
 
   return (
     <section>
@@ -70,7 +70,7 @@ export default function Home({ start, go, openSettings }) {
         {habits.length === 0 && <p className="muted pad">Build a routine. Add your first habit.</p>}
         {habits.slice(0, 4).map(x => (
           <div key={x.id} className="row-item">
-            <button className={`check ${x.done[today] ? 'on' : ''}`} style={{ '--c': x.color }} onClick={() => toggleHabit(x.id)} aria-label={`Toggle ${x.name}`}>{x.done[today] && <Icon name="check" size={16} stroke={3} />}</button>
+            <button className={`check ${habitDone(x, today) ? 'on' : ''}`} style={{ '--c': x.color }} onClick={() => !habitDone(x, today) && toggleHabit(x.id)} aria-label={`Toggle ${x.name}`}>{habitDone(x, today) && <Icon name="check" size={16} stroke={3} />}</button>
             <span className="grow">{x.icon} {x.name}</span>
           </div>
         ))}

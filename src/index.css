@@ -205,3 +205,14 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .toast.err { color: var(--danger); }
 .phone .big-num { font-size: 1.45rem; text-align: center; }
 .chip.on small { color: inherit; opacity: .75; }
+
+/* day log + suggestions */
+.flip { transform: scaleX(-1); } .date-nav { display: flex; align-items: center; justify-content: space-between; margin: .6rem 0; } .date-nav button:disabled { opacity: .3; }
+.now-card { display: grid; gap: .8rem; margin-top: .4rem; } .now-top { display: flex; align-items: center; gap: .8rem; } .now-icon { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; font-size: 1.4rem; } .now-time { font-family: ui-serif, Georgia, serif; font-size: 1.5rem; }
+.cat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; } .cat-btn { display: grid; justify-items: center; gap: 2px; padding: .65rem .2rem; border-radius: 14px; border: 1px solid var(--border); background: var(--surface2); font-size: 1.3rem; } .cat-btn small { font-size: .72rem; color: var(--muted); text-align: center; } .cat-btn.on { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); } .cat-btn:active { transform: scale(.96); }
+.timeline { display: grid; grid-template-columns: 3.2rem 1fr; gap: .4rem .6rem; align-items: center; } .track-label { font-size: .75rem; color: var(--muted); } .track { position: relative; height: 26px; border-radius: 8px; background: var(--surface2); overflow: hidden; } .track i { position: absolute; top: 0; bottom: 0; } .phone-track i { background: var(--accent2); }
+.axis-row { grid-column: 2; display: flex; justify-content: space-between; }
+.log-row { width: 100%; background: none; border: 0; text-align: left; padding-left: 0; padding-right: 0; } .log-row:disabled { opacity: 1; cursor: default; } .log-dot { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; } .week-bars { height: 150px; } .stackcol { background: transparent; align-items: flex-end; overflow: hidden; border-radius: 8px; }
+.tag.auto { background: color-mix(in srgb, var(--accent2) 25%, transparent); color: var(--accent2); font-weight: 700; }
+.suggest .section { display: flex; align-items: center; gap: .4rem; } .idea { flex: none; width: 250px; scroll-snap-align: start; display: grid; gap: .5rem; align-content: start; border-color: color-mix(in srgb, var(--c) 40%, transparent); } .idea-top { display: flex; justify-content: space-between; align-items: center; } .idea .habit-icon { background: color-mix(in srgb, var(--c) 22%, transparent); display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; font-size: 1.3rem; } .idea .ghost { justify-self: start; padding: .5rem .9rem; }

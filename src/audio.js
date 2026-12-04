@@ -111,7 +111,12 @@ export function bell(strength = 1) {
 }
 
 // --- guided voice: pre-rendered neural narration (public/voice), real clip durations ---
-export const VOICES = { cori: { label: 'Cori', desc: 'Warm · female · British' }, john: { label: 'John', desc: 'Calm · male · American' } }
+export const VOICES = {
+  af_heart: { label: 'Heart', desc: 'Warm · female · American' },
+  bm_george: { label: 'George', desc: 'Calm · male · British' },
+}
+// older saved settings may name a retired voice
+export const resolveVoice = n => (VOICES[n] ? n : 'af_heart')
 const base = import.meta.env.BASE_URL
 let manifestPromise
 export function loadVoices() {

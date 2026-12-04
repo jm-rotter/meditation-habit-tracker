@@ -12,7 +12,7 @@ import Onboarding from './Onboarding.jsx'
 import Icon from './Icon.jsx'
 import './index.css'
 
-const TABS = [['home', 'Home', 'home'], ['meditate', 'Meditate', 'lotus'], ['tasks', 'Priorities', 'grid'], ['habits', 'Habits', 'circleCheck'], ['progress', 'Insights', 'chart']]
+const TABS = [['home', 'Home', 'home'], ['meditate', 'Meditate', 'lotus'], ['tasks', 'Priorities', 'grid'], ['habits', 'Routine', 'circleCheck'], ['progress', 'Insights', 'chart']]
 
 function Shell() {
   const { settings, addSession } = useData()

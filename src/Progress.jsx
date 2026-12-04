@@ -7,7 +7,7 @@ import { addDays, bestStreak, dayKey, fmtMin, lastDays, parseKey } from './store
 import Icon from './Icon.jsx'
 
 function Practice() {
-  const { sessions, minutesByDay, streak, settings, moods, tasks, habits } = useData()
+  const { sessions, minutesByDay, streak, settings, moods, tasks, habits, habitDone } = useData()
   const total = sessions.reduce((s, x) => s + x.minutes, 0)
   const days7 = lastDays(7)
   const max = Math.max(settings.goal, ...days7.map(k => minutesByDay[k] || 0))
@@ -26,7 +26,7 @@ function Practice() {
 
   const weekAgo = Date.now() - 7 * 864e5
   const tasksDone = tasks.filter(t => t.done && (t.doneAt || 0) > weekAgo).length
-  const habitRate = habits.length ? Math.round(habits.reduce((s, h) => s + days7.filter(k => h.done[k]).length, 0) / (habits.length * 7) * 100) : null
+  const habitRate = habits.length ? Math.round(habits.reduce((s, h) => s + days7.filter(k => habitDone(h, k)).length, 0) / (habits.length * 7) * 100) : null
 
   const byCat = {}
   sessions.forEach(s => { byCat[s.title] = (byCat[s.title] || 0) + s.minutes })
