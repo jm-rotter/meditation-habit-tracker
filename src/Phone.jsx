@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useData } from './data.jsx'
 import { analyze, CATS, CAT_NAMES, fmtClock, fmtDur, fmtHour, isAttention } from './phone.js'
-import { isNative, phone as nativePhone } from './native.js'
+import { APK_URL, RELEASES_URL, isNative, phone as nativePhone } from './native.js'
 import { dayKey, parseKey } from './store.js'
 import { Chips, Ring, Sheet } from './ui.jsx'
 import Icon from './Icon.jsx'
-
-const APK_URL = 'https://github.com/jm-rotter/meditation-habit-tracker/releases/latest'
 
 function AppIcon({ app }) {
   return app.icon
@@ -21,11 +19,12 @@ function NotAvailable() {
       <h2 className="serif">Phone insights need the Android app</h2>
       <p className="muted">You’re using the web version. Browsers can’t see which apps you use. The Android app reads your screen time on the device and adds the mindful app blocker and home-screen widget. Nothing is uploaded.</p>
       <ol className="steps">
-        <li>Download <b>CalmHabits.apk</b> from the Releases page.</li>
+        <li>Tap the button below to download <b>CalmHabits.apk</b>.</li>
         <li>Open it and allow installing from your browser when Android asks.</li>
         <li>Open Calm Habits → Insights → Phone and grant usage access.</li>
       </ol>
-      <a className="primary" href={APK_URL} target="_blank" rel="noreferrer"><Icon name="download" size={18} /> Download the Android app</a>
+      <a className="primary" href={APK_URL} download><Icon name="download" size={18} /> Download the Android app</a>
+      <a className="muted small" href={RELEASES_URL} target="_blank" rel="noreferrer">Release notes and older versions</a>
       <p className="muted small">Your data in this web version stays in this browser. Use Settings → Export / Import to move it into the app.</p>
     </div>
   )

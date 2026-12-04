@@ -36,7 +36,7 @@ Build the APK locally (JDK 21 + Android SDK 35): `cd android && ./gradlew assemb
 Or let CI do it: run the **Build Android APK** workflow (Actions tab), or push a tag like `v1.0.0` to publish `CalmHabits.apk` on the Releases page.
 
 ## Install on Android
-1. Download `CalmHabits.apk` (Actions artifact or Release) and open it. Allow "install unknown apps" for your browser/files app when asked.
+1. On your phone, open the web app and tap **Download** on the banner (or get `CalmHabits.apk` directly: https://github.com/jm-rotter/meditation-habit-tracker/releases/latest/download/CalmHabits.apk), then open it. Allow "install unknown apps" for your browser/files app when asked.
 2. Open the app, go to **Insights → Phone**, and grant **Usage access** when prompted.
 3. Optional: in **Settings → Mindful app blocker**, allow "Display over other apps", then choose apps. If the pause stops appearing, set the app's battery usage to "Unrestricted".
 4. Optional: long-press the home screen → Widgets → Calm Habits.

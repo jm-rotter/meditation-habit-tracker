@@ -7,12 +7,13 @@ import { Rings, grad } from './ui.jsx'
 import { haptic } from './ux.jsx'
 import { programProgress, ProgramCard } from './Programs.jsx'
 import Icon from './Icon.jsx'
+import { APK_URL, isAndroidWeb } from './native.js'
 
 const FOCUS_TARGET = 50
 const C_MIND = '#5eead4', C_FOCUS = '#ffd166', C_HABIT = '#c4a6ff'
 
 export default function Home({ start, go, openSettings, openProgram, openSleep, startFocus, breathe }) {
-  const { settings, todayMinutes, todayFocus, streak, moods, moodTags, setMood, toggleMoodTag, tasks, toggleTask, habits, toggleHabit, habitDone, programs, plans, phone } = useData()
+  const { settings, updateSettings, todayMinutes, todayFocus, streak, moods, moodTags, setMood, toggleMoodTag, tasks, toggleTask, habits, toggleHabit, habitDone, programs, plans, phone } = useData()
   const today = dayKey()
   const h = new Date().getHours()
   const rec = MEDITATIONS.find(m => m.id === (h < 11 ? 'morning' : h >= 21 ? 'sleep' : h < 14 ? 'focus-reset' : h < 18 ? 'basics' : 'stress'))
@@ -35,6 +36,17 @@ export default function Home({ start, go, openSettings, openProgram, openSleep, 
         </div>
         <button className="icon-btn" onClick={openSettings} aria-label="Settings"><Icon name="gear" /></button>
       </header>
+
+      {isAndroidWeb && !settings.apkBannerHidden && (
+        <div className="card apk-banner">
+          <span className="apk-emoji">🤖</span>
+          <div className="grow"><b>Get the full Android app</b><div className="muted small">Phone insights, the mindful app blocker and a home-screen widget. Export your data first (Settings) to bring it along.</div></div>
+          <div className="apk-actions">
+            <a className="primary small-btn" href={APK_URL} download>Download</a>
+            <button className="ghost small-btn" onClick={() => updateSettings({ apkBannerHidden: true })}>Later</button>
+          </div>
+        </div>
+      )}
 
       <div className="card today-card">
         <Rings rings={[{ value: todayMinutes / settings.goal, color: C_MIND }, { value: todayFocus / FOCUS_TARGET, color: C_FOCUS }, { value: habits.length ? doneHabits / habits.length : 0, color: C_HABIT }]} />

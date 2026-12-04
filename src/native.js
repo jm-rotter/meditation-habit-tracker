@@ -1,6 +1,10 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 
 export const isNative = Capacitor.isNativePlatform()
+// direct link to the newest APK attached to a GitHub release (built by .github/workflows/android.yml)
+export const APK_URL = 'https://github.com/jm-rotter/meditation-habit-tracker/releases/latest/download/CalmHabits.apk'
+export const RELEASES_URL = 'https://github.com/jm-rotter/meditation-habit-tracker/releases/latest'
+export const isAndroidWeb = !isNative && typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)
 const PhoneUsage = isNative ? registerPlugin('PhoneUsage') : null
 const safe = p => (p ? p.catch(() => null) : Promise.resolve(null))
 
