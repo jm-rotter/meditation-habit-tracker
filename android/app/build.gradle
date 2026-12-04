@@ -7,8 +7,8 @@ android {
         applicationId "com.jmrotter.calmhabits"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 201
+        versionName "2.0.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,7 +16,20 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // A fixed signing key so each new APK installs as an update over the previous one.
+    // It ships in the repo on purpose (sideloaded personal app, not a Play Store key).
+    signingConfigs {
+        sideload {
+            storeFile file('calmhabits-sideload.keystore')
+            storePassword 'calmhabits'
+            keyAlias 'calmhabits'
+            keyPassword 'calmhabits'
+        }
+    }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.sideload
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

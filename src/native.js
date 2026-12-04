@@ -25,6 +25,19 @@ export const blocker = {
   setFocusUntil: ms => safe(PhoneUsage?.setFocusUntil({ until: ms })),
 }
 
+// ---- focus timer: exact alarm + lock-screen countdown, works with the screen off ----
+export const focusTimer = {
+  schedule: ({ endAt, phase, label, round, breakMin }) => safe(PhoneUsage?.focusSchedule({ endAt, phase, label, round, breakMin })),
+  cancel: () => safe(PhoneUsage?.focusCancel()),
+  ensurePermission: async () => {
+    if (!isNative) return false
+    const { LocalNotifications } = await import('@capacitor/local-notifications')
+    const p = await LocalNotifications.checkPermissions().catch(() => null)
+    if (p?.display === 'granted') return true
+    return (await LocalNotifications.requestPermissions().catch(() => null))?.display === 'granted'
+  },
+}
+
 // ---- home-screen widget ----
 export const updateWidget = data => safe(PhoneUsage?.updateWidget(data))
 

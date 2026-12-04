@@ -12,7 +12,7 @@ import Complete from './Complete.jsx'
 import Onboarding from './Onboarding.jsx'
 import Sleep from './Sleep.jsx'
 import BlockerSetup from './Blocker.jsx'
-import { FocusRunner } from './Focus.jsx'
+import { FocusRunner, loadFocusRun } from './Focus.jsx'
 import { ProgramSheet } from './Programs.jsx'
 import { BREATHING, sessionById } from './content.js'
 import { evaluateBadges } from './badges.js'
@@ -60,7 +60,7 @@ function Shell() {
   const [pick, setPick] = useState(null)      // session chosen, awaiting options
   const [run, setRun] = useState(null)        // active meditation
   const [result, setResult] = useState(null)  // finished session
-  const [focusRun, setFocusRun] = useState(null)
+  const [focusRun, setFocusRun] = useState(() => { const r = loadFocusRun(); return r ? { ...r.config, _resume: r } : null })
   const [sleep, setSleep] = useState(false)
   const [program, setProgram] = useState(null)
   const [showSettings, setShowSettings] = useState(false)
@@ -81,7 +81,7 @@ function Shell() {
       onLink: url => {
         const what = url.replace(/^calmhabits:\/\//, '').split(/[/?]/)[0]
         if (what === 'breathe') breathe()
-        else if (what === 'focus') go('plan', 'Focus')
+        else if (what === 'focus' || what === 'focusrun') { if (!loadFocusRun()) go('plan', 'Focus') }
         else if (what === 'sleep') setSleep(true)
         else if (what === 'blocker') setShowBlocker(true)
         else if (what === 'home') setTab('home')
@@ -122,7 +122,7 @@ function Shell() {
 
   if (!settings.onboarded) return <Onboarding />
   if (run) return <Player {...run} settings={settings} onEnd={onEnd} />
-  if (focusRun) return <FocusRunner config={focusRun} onClose={() => setFocusRun(null)} />
+  if (focusRun) return <FocusRunner config={focusRun} resume={focusRun._resume} onClose={() => setFocusRun(null)} />
   if (sleep) return <Sleep onClose={() => setSleep(false)} />
   if (result) return <Complete result={result} item={result.item} onDone={() => { setResult(null); setTab('home') }} />
 

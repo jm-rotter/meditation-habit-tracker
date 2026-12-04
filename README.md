@@ -13,7 +13,7 @@ React + Vite web app (installable PWA) that also ships as an **Android app** via
 **Focus & planning**
 - **Today planner**: a timeline of planned blocks next to what you actually did, with one-tap scheduling of important tasks.
 - **Eisenhower matrix** with list view and due dates.
-- **Focus timer** (25/5, 50/10, 90/15 or custom), linked to tasks, with focus sounds. Rounds are logged to your day automatically.
+- **Focus timer** (25/5, 50/10, 90/15 or custom), linked to tasks, with focus sounds. Rounds are logged to your day automatically. Lock your phone and put it away: on Android an exact alarm rings at the end of each round and break, a lock-screen countdown shows the time left, and the session resumes correctly if the app was closed.
 
 **Habits & insights**
 - Habits that **track themselves** (meditation, focus, journal, screen limit, phone-free nights, tasks, mood), auto-suggested from your data.
@@ -44,6 +44,9 @@ Or let CI do it: run the **Build Android APK** workflow (Actions tab), or push a
 Note: the PWA you install from the website does not include the Android-only features (phone insights, blocker, widget). For those you need the APK.
 
 Web version: https://jm-rotter.github.io/meditation-habit-tracker/
+
+## Updates and signing
+APKs are signed with a fixed key (`android/app/calmhabits-sideload.keystore`) so each release installs as an update over the previous one. The key is in the repo on purpose for this sideloaded personal app; don't reuse it for a Play Store release.
 
 ## Regenerating the narration
 `tools/render_voice_kokoro.py` renders every script line with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0) and masters it with ffmpeg. `tools/render_voice.py` is the earlier Piper version. See `public/voice/CREDITS.txt`.

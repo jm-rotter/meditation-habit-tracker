@@ -351,6 +351,22 @@ public class PhoneUsagePlugin extends Plugin {
         call.resolve();
     }
 
+    // ---------------- focus timer (works with the screen off) ----------------
+    @PluginMethod
+    public void focusSchedule(PluginCall call) {
+        Double endAt = call.getDouble("endAt");
+        if (endAt == null) { call.reject("endAt required"); return; }
+        FocusTimer.schedule(getContext(), endAt.longValue(), call.getString("phase", "focus"), call.getString("label", "Focus"),
+                call.getInt("round", 1), call.getInt("breakMin", 0));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void focusCancel(PluginCall call) {
+        FocusTimer.cancel(getContext());
+        call.resolve();
+    }
+
     // ---------------- home-screen widget ----------------
     @PluginMethod
     public void updateWidget(PluginCall call) {

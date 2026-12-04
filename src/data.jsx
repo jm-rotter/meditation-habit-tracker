@@ -7,7 +7,7 @@ export const useData = () => useContext(Ctx)
 
 export const DEFAULT_SETTINGS = {
   name: '', goal: 10, theme: 'auto', voice: true, voiceName: 'af_heart', bell: true, reminder: false, reminderTime: '08:00', screenGoal: 0,
-  ambientVolume: 0.5, defaultAmbient: 'none', onboarded: false, focusLen: 25, breakLen: 5, focusBlock: true, weekStartsMonday: true,
+  ambientVolume: 0.5, defaultAmbient: 'none', onboarded: false, focusLen: 25, breakLen: 5, focusBlock: true, focusKeepAwake: false, weekStartsMonday: true,
 }
 export const DEFAULT_BLOCKER = { enabled: false, apps: [], pauseSec: 6, allowMin: 10, strictFocus: true }
 

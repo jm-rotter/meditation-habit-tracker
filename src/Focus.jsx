@@ -3,7 +3,7 @@ import { useData, quadrantOf } from './data.jsx'
 import { AMBIENTS, MIXES, bell, startLayer, stopAllLayers } from './audio.js'
 import { dayKey, lastDays, parseKey, streakOf } from './store.js'
 import { fmtSpan } from './timelog.js'
-import { blocker as nativeBlocker, isNative, keepAwake } from './native.js'
+import { blocker as nativeBlocker, focusTimer, isNative, keepAwake } from './native.js'
 import { Chips, Ring, Segmented, Toggle } from './ui.jsx'
 import { haptic, useBack, useUX } from './ux.jsx'
 import Icon from './Icon.jsx'
@@ -18,85 +18,127 @@ function playSound(id, vol) {
   else if (AMBIENTS[id]) startLayer(id, vol)
 }
 
-/** Full-screen Pomodoro runner */
-export function FocusRunner({ config, onClose }) {
+const RUN_KEY = 'ch.focusrun'
+/** a focus session that was running when the app was closed or killed (so it can resume) */
+export function loadFocusRun() {
+  try {
+    const r = JSON.parse(localStorage.getItem(RUN_KEY))
+    return r && r.config && Date.now() - r.saved < 12 * 3600000 ? r : null
+  } catch { return null }
+}
+
+/**
+ * Full-screen Pomodoro runner. Time is computed from a stored end time, so it stays correct when
+ * the screen is off or the app is in the background; on Android an exact alarm rings at the end
+ * of each round and a lock-screen countdown shows the time left.
+ */
+export function FocusRunner({ config, resume, onClose }) {
   const { addFocus, addBlock, settings, blocker } = useData()
   const { toast } = useUX()
-  const [phase, setPhase] = useState('focus') // focus | break | done
-  const [round, setRound] = useState(1)
-  const [left, setLeft] = useState(config.focus * 60)
-  const [paused, setPaused] = useState(false)
-  const startedAt = useRef(Date.now())
-  const elapsedFocus = useRef(0)
-  const early = useRef(false)
-  const total = (phase === 'focus' ? config.focus : config.brk) * 60
+  const [st, setSt] = useState(() => resume
+    ? { phase: resume.phase, round: resume.round, endAt: resume.endAt, pausedLeft: resume.pausedLeft ?? null }
+    : { phase: 'focus', round: 1, endAt: Date.now() + config.focus * 60000, pausedLeft: null })
+  const [now, setNow] = useState(Date.now())
+  const handled = useRef('')
+  const blocking = isNative && config.block && blocker.enabled
+  const paused = st.pausedLeft != null
+  const left = st.phase === 'ready' ? 0 : paused ? st.pausedLeft : Math.max(0, Math.ceil((st.endAt - now) / 1000))
+  const total = (st.phase === 'break' ? config.brk : config.focus) * 60
 
+  // clock: tick while visible, and re-sync immediately when the app comes back
   useEffect(() => {
-    keepAwake(true)
-    playSound(config.sound, settings.ambientVolume)
-    if (isNative && config.block && blocker.enabled) nativeBlocker.setFocusUntil(Date.now() + config.focus * 60000)
-    return () => { stopAllLayers(1); keepAwake(false); if (isNative) nativeBlocker.setFocusUntil(0) }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    const id = setInterval(() => setNow(Date.now()), 500)
+    const v = () => setNow(Date.now())
+    document.addEventListener('visibilitychange', v)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', v) }
+  }, [])
 
+  // persist so the session survives the app being closed; mirror state to the native alarm + blocker
   useEffect(() => {
-    if (paused || phase === 'done') return
-    const id = setInterval(() => {
-      setLeft(l => l - 1)
-      if (phase === 'focus') elapsedFocus.current += 1
-    }, 1000)
-    return () => clearInterval(id)
-  }, [paused, phase])
+    localStorage.setItem(RUN_KEY, JSON.stringify({ config: { ...config, _resume: undefined }, ...st, saved: Date.now() }))
+    const running = (st.phase === 'focus' || st.phase === 'break') && !paused
+    if (running) focusTimer.schedule({ endAt: st.endAt, phase: st.phase, label: config.label || 'Focus', round: st.round, breakMin: st.phase === 'focus' ? config.brk : 0 })
+    else focusTimer.cancel()
+    if (isNative) nativeBlocker.setFocusUntil(blocking && running && st.phase === 'focus' ? st.endAt : 0)
+  }, [st]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const logFocus = (minutes, completed) => {
+  // sound + optional keep-awake
+  useEffect(() => {
+    if (st.phase === 'focus' && !paused) playSound(config.sound, settings.ambientVolume); else stopAllLayers(1.5)
+  }, [st.phase, paused, st.round]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { keepAwake(!!settings.focusKeepAwake); return () => keepAwake(false) }, [settings.focusKeepAwake])
+  useEffect(() => () => stopAllLayers(1), [])
+
+  const logFocus = (seconds, completed, end = Date.now()) => {
+    const minutes = Math.floor(seconds / 60)
     if (minutes < 1) return
     addFocus({ minutes, taskId: config.taskId || null, label: config.label, completed })
-    const end = Date.now()
-    addBlock({ cat: 'Work / Study', start: end - minutes * 60000, end, note: `Focus: ${config.label}` })
+    addBlock({ cat: 'Work / Study', start: end - seconds * 1000, end, note: `Focus: ${config.label}` })
   }
+  const chime = endAt => { if (Date.now() - endAt < 5000 && document.visibilityState === 'visible') { bell(0.8); haptic(200) } }
 
+  // phase changes when time runs out; also catches up on anything that ended while away
   useEffect(() => {
-    if (left > 0) return
-    bell(0.8); haptic(200)
-    if (phase === 'focus') {
-      // a round ended with "Finish round" only counts the minutes actually focused
-      if (early.current) logFocus(Math.floor(elapsedFocus.current / 60), false); else logFocus(config.focus, true)
-      early.current = false
-      elapsedFocus.current = 0
-      toast(`Focus round ${round} complete`, { icon: '🎯' })
-      if (isNative) nativeBlocker.setFocusUntil(0)
-      setPhase('break'); setLeft(config.brk * 60)
-      stopAllLayers(2)
+    if (paused || st.phase === 'ready' || now < st.endAt) return
+    const key = `${st.round}:${st.phase}:${st.endAt}`
+    if (handled.current === key) return // never handle (and log) the same ending twice
+    handled.current = key
+    if (st.phase === 'focus') {
+      logFocus(config.focus * 60, true, st.endAt)
+      chime(st.endAt)
+      toast(`Focus round ${st.round} complete`, { icon: '🎯' })
+      setSt(s => (config.brk > 0 ? { ...s, phase: 'break', endAt: s.endAt + config.brk * 60000 } : { ...s, phase: 'ready' }))
     } else {
-      setRound(r => r + 1); setPhase('focus'); setLeft(config.focus * 60); startedAt.current = Date.now()
-      playSound(config.sound, settings.ambientVolume)
-      if (isNative && config.block && blocker.enabled) nativeBlocker.setFocusUntil(Date.now() + config.focus * 60000)
+      chime(st.endAt)
+      setSt(s => ({ ...s, phase: 'ready' }))
     }
-  }, [left]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [now, st, paused]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const startRound = () => setSt(s => ({ phase: 'focus', round: s.round + 1, endAt: Date.now() + config.focus * 60000, pausedLeft: null }))
+  const finishEarly = () => {
+    if (st.phase === 'focus') {
+      logFocus(config.focus * 60 - left, false)
+      toast(`Focus round ${st.round} complete`, { icon: '🎯' })
+      setSt(s => (config.brk > 0 ? { ...s, phase: 'break', endAt: Date.now() + config.brk * 60000, pausedLeft: null } : { ...s, phase: 'ready', pausedLeft: null }))
+    } else startRound()
+  }
+  const togglePause = () => setSt(s => (s.pausedLeft != null
+    ? { ...s, pausedLeft: null, endAt: Date.now() + s.pausedLeft * 1000 }
+    : { ...s, pausedLeft: left }))
   const end = () => {
-    if (phase === 'focus') logFocus(Math.floor(elapsedFocus.current / 60), false)
+    if (st.phase === 'focus') logFocus(config.focus * 60 - left, false)
+    localStorage.removeItem(RUN_KEY)
+    focusTimer.cancel()
+    if (isNative) nativeBlocker.setFocusUntil(0)
     onClose()
   }
   useBack(true, end)
-  const mm = Math.floor(Math.max(0, left) / 60), ss = Math.max(0, left) % 60
+  const mm = Math.floor(left / 60), ss = left % 60
+  const ready = st.phase === 'ready'
 
   return (
-    <div className={`focus-run ${phase}`}>
+    <div className={`focus-run ${st.phase === 'focus' ? 'focus' : 'break'}`}>
       <div className="player-top">
         <button className="icon-btn glass" onClick={end} aria-label="End focus"><Icon name="x" /></button>
-        <div className="player-title">{phase === 'focus' ? `Focus · round ${round}` : 'Break'}</div>
+        <div className="player-title">{st.phase === 'focus' ? `Focus · round ${st.round}` : ready ? 'Ready when you are' : 'Break'}</div>
         <span style={{ width: 42 }} />
       </div>
       <div className="stage">
-        <Ring value={1 - left / total} size={280} stroke={14}>
-          <div className="focus-time">{mm}:{String(ss).padStart(2, '0')}</div>
-          <div className="focus-label">{phase === 'focus' ? config.label : 'Stretch, breathe, look away from screens'}</div>
+        <Ring value={ready ? 1 : 1 - left / total} size={280} stroke={14}>
+          <div className="focus-time">{ready ? '✓' : `${mm}:${String(ss).padStart(2, '0')}`}</div>
+          <div className="focus-label">{st.phase === 'focus' ? config.label : ready ? `${st.round} round${st.round > 1 ? 's' : ''} done` : 'Stretch, breathe, look away from screens'}</div>
         </Ring>
       </div>
-      {phase === 'focus' && config.block && blocker.enabled && isNative && <p className="focus-note">🛡️ Distracting apps are blocked until this round ends</p>}
+      {st.phase === 'focus' && blocking && <p className="focus-note">🛡️ Distracting apps are blocked until this round ends</p>}
+      {st.phase === 'focus' && isNative && !paused && <p className="focus-note">📵 You can lock your phone and put it away. It will ring when the round ends.</p>}
+      {paused && <p className="focus-note">Paused</p>}
       <div className="focus-controls">
-        <button className="ghost glass-btn" onClick={() => { if (phase === 'focus') early.current = true; setLeft(0) }}>{phase === 'focus' ? 'Finish round' : 'Skip break'}</button>
-        <button className="play-btn" onClick={() => setPaused(p => !p)} aria-label={paused ? 'Resume' : 'Pause'}><Icon name={paused ? 'play' : 'pause'} size={30} fill stroke={0} /></button>
+        {ready
+          ? <button className="primary big" onClick={startRound}><Icon name="play" size={18} fill stroke={0} /> Start round {st.round + 1}</button>
+          : <>
+            <button className="ghost glass-btn" onClick={finishEarly}>{st.phase === 'focus' ? 'Finish round' : 'Skip break'}</button>
+            <button className="play-btn" onClick={togglePause} aria-label={paused ? 'Resume' : 'Pause'}><Icon name={paused ? 'play' : 'pause'} size={30} fill stroke={0} /></button>
+          </>}
         <button className="ghost glass-btn" onClick={end}>Done</button>
       </div>
     </div>
@@ -141,7 +183,9 @@ export default function Focus({ startFocus }) {
           <div className="row-between"><div><strong>Block distracting apps</strong><div className="muted small">{blocker.enabled ? `${blocker.apps.length} apps from your app blocker` : 'Set up the app blocker in Settings first'}</div></div>
             <Toggle on={block && blocker.enabled} onChange={v => { setBlock(v); updateSettings({ focusBlock: v }) }} label="Block apps" /></div>
         )}
-        <button className="primary big" onClick={() => { updateSettings({ focusLen: fLen }); startFocus({ focus: fLen, brk: bLen, taskId, label, sound, block }) }}><Icon name="play" size={18} fill stroke={0} /> Start focus</button>
+        <div className="row-between"><div><strong>Keep screen on</strong><div className="muted small">{isNative ? 'Off is best: lock your phone and it rings when the round ends' : 'Keep this tab open; the bell rings at the end'}</div></div>
+          <Toggle on={!!settings.focusKeepAwake} onChange={v => updateSettings({ focusKeepAwake: v })} label="Keep screen on" /></div>
+        <button className="primary big" onClick={async () => { updateSettings({ focusLen: fLen }); if (isNative) await focusTimer.ensurePermission(); startFocus({ focus: fLen, brk: bLen, taskId, label, sound, block }) }}><Icon name="play" size={18} fill stroke={0} /> Start focus</button>
       </div>
 
       <h2 className="section">Focus stats</h2>
