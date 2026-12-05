@@ -15,6 +15,10 @@ React + Vite web app (installable PWA) that also ships as an **Android app** via
 - **Eisenhower matrix** with list view and due dates.
 - **Focus timer** (25/5, 50/10, 90/15 or custom), linked to tasks, with focus sounds. Rounds are logged to your day automatically. Lock your phone and put it away: on Android an exact alarm rings when each study round ends and again when the break ends, a lock-screen countdown shows the time left, and the session resumes correctly if the app was closed.
 
+**On-device AI coach** (Android, opt-in)
+- A private coach that runs **entirely on your phone**: [Qwen2.5-1.5B-Instruct](https://huggingface.co/litert-community/Qwen2.5-1.5B-Instruct) (Apache-2.0) on Google's [LiteRT-LM](https://ai.google.dev/edge/litert-lm/android). One-time 1.6 GB download from Settings → AI coach (Wi-Fi only by default), verified by SHA-256. Needs ~6 GB RAM (e.g. Pixel 8).
+- Chat with a coach that knows your habits, focus, mood, tasks and plans; habit ideas written for you; reflections on journal entries; a written weekly review. Nothing you write leaves the device.
+
 **Habits & insights**
 - Habits that **track themselves** (meditation, focus, journal, screen limit, phone-free nights, tasks, mood).
 - **Suggestions that learn from you, on device**: ~60 ideas ranked by a small Bayesian model (Thompson sampling) that learns from what you add, dismiss and actually keep, plus your phone use, mood tags, sleep, tasks and time of day. Dismiss any idea with ×; nothing leaves your phone. See `src/suggest.js`.

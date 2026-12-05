@@ -104,3 +104,28 @@ export async function setReminder(enabled, time) {
   })
   return true
 }
+
+// ---- on-device AI (LocalAIPlugin.java: Qwen2.5-1.5B via LiteRT-LM, downloaded on request) ----
+const LocalAI = isNative ? registerPlugin('LocalAI') : null
+let genSeq = 0
+export const localAI = {
+  available: isNative,
+  status: async () => (LocalAI ? await LocalAI.status().catch(() => ({ state: 'none', supported: false })) : { state: 'none', supported: false, web: true }),
+  download: wifiOnly => LocalAI.download({ wifiOnly }),
+  cancelDownload: () => safe(LocalAI?.cancelDownload()),
+  deleteModel: () => safe(LocalAI?.deleteModel()),
+  warmUp: () => safe(LocalAI?.warmUp()),
+  stop: () => safe(LocalAI?.stop()),
+  onStatus: async fn => (LocalAI ? LocalAI.addListener('aiStatus', fn) : { remove() {} }),
+  /** stream an answer: onDelta(textSoFar) is called as tokens arrive; resolves with the full text */
+  async generate({ system, history = [], prompt, temperature = 0.7, maxChars = 4000 }, onDelta) {
+    if (!LocalAI) throw new Error('On-device AI needs the Android app')
+    const id = `g${++genSeq}`
+    let text = ''
+    const sub = await LocalAI.addListener('aiToken', e => { if (e.id === id) { text += e.delta; onDelta?.(text) } })
+    try {
+      const r = await LocalAI.generate({ id, system, history, prompt, temperature, maxChars })
+      return r?.text ?? text
+    } finally { sub.remove() }
+  },
+}

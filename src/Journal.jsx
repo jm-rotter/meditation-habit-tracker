@@ -5,6 +5,26 @@ import { dayKey, parseKey } from './store.js'
 import { Empty, Sheet } from './ui.jsx'
 import { useUX } from './ux.jsx'
 import Icon from './Icon.jsx'
+import { prompts, useCoachAnswer, useLocalAI } from './ai.js'
+
+/** "Reflect with your coach": an on-device reflection on a saved entry, kept with the entry. */
+function Reflect({ entry }) {
+  const ai = useLocalAI()
+  const { updateJournal } = useData()
+  const { text, busy, run, stop } = useCoachAnswer()
+  const saved = entry.reflection
+  if (!ai.ready && !saved) return null
+  const go = () => run(() => prompts.reflect(entry, entry.mood ? MOODS[entry.mood - 1][1] : null))
+  const shown = busy || text ? text : saved
+  return (
+    <div className="ai-card">
+      <div className="row-between"><b><span className="ai-orb sm">✨</span> Coach's reflection</b>
+        {busy ? <button className="link" onClick={stop}>Stop</button> : ai.ready && <button className="link" onClick={go}>{shown ? 'Again' : 'Reflect'}</button>}</div>
+      {shown ? <p className="ai-text">{shown}{busy && <span className="caret" />}</p> : <p className="muted small">Get a gentle reflection and a follow-up question. Private, on this phone.</p>}
+      {!busy && text && text !== saved && <button className="link" onClick={() => updateJournal(entry.id, { reflection: text })}>Keep with this entry</button>}
+    </div>
+  )
+}
 
 export function JournalSheet({ entry, onClose }) {
   const { addJournal, updateJournal, removeJournal, moods } = useData()
@@ -23,7 +43,8 @@ export function JournalSheet({ entry, onClose }) {
           <button className="link" onClick={() => setPrompt(JOURNAL_PROMPTS[(JOURNAL_PROMPTS.indexOf(prompt) + 1) % JOURNAL_PROMPTS.length])}>Another prompt</button>
           <button className="link" onClick={() => setPrompt('')}> · Free write</button></div>
           : <button className="link" onClick={() => setPrompt(JOURNAL_PROMPTS[0])}>Use a prompt</button>}
-        <textarea className="journal-text" autoFocus value={text} onChange={e => setText(e.target.value)} placeholder="Write freely. Nobody else will read this." rows={10} />
+        {entry && <Reflect entry={entry} />}
+        <textarea className="journal-text" autoFocus={!entry} value={text} onChange={e => setText(e.target.value)} placeholder="Write freely. Nobody else will read this." rows={10} />
         <div className="btn-row">
           {entry && <button className="danger" onClick={async () => { if (await confirm({ title: 'Delete this entry?', danger: true, ok: 'Delete' })) { removeJournal(entry.id); onClose() } }}><Icon name="trash" size={18} /></button>}
           <button className="primary grow" onClick={save}>Save</button>

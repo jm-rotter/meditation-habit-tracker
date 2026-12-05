@@ -44,7 +44,7 @@ export function Ring({ value, size = 120, stroke = 10, children }) {
 export function Segmented({ options, value, onChange, render }) {
   return (
     <div className="segmented" role="tablist">
-      {options.map(o => <button key={String(o)} role="tab" aria-selected={value === o} className={value === o ? 'on' : ''} onClick={() => onChange(o)}>{render ? render(o) : o}</button>)}
+      {options.map(o => <button type="button" key={String(o)} role="tab" aria-selected={value === o} className={value === o ? 'on' : ''} onClick={() => onChange(o)}>{render ? render(o) : o}</button>)}
     </div>
   )
 }
@@ -55,7 +55,7 @@ export function Chips({ options, value, onChange, render }) {
   return (
     <div className="chips" role="tablist">
       {options.map(o => (
-        <button key={String(o)} role="tab" aria-selected={value === o} className={`chip ${value === o ? 'on' : ''}`} onClick={() => onChange(o)}>
+        <button type="button" key={String(o)} role="tab" aria-selected={value === o} className={`chip ${value === o ? 'on' : ''}`} onClick={() => onChange(o)}>
           {render ? render(o) : o}
         </button>
       ))}

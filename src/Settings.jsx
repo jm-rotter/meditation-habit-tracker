@@ -5,12 +5,15 @@ import { VOICES } from './audio.js'
 import { APK_URL, isNative, saveFile, setReminder } from './native.js'
 import Icon from './Icon.jsx'
 import { useUX } from './ux.jsx'
+import { AISetup } from './Coach.jsx'
+import { useLocalAI } from './ai.js'
 
 export default function Settings({ onClose, installPrompt, onInstall, openBlocker }) {
   const { settings, updateSettings, exportAll, importAll, resetAll, blocker } = useData()
   const { confirm, toast } = useUX()
   const file = useRef()
   const [msg, setMsg] = useState('')
+  const ai = useLocalAI()
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(''), 3000); return () => clearTimeout(t) }, [msg])
 
   const doExport = async () => {
@@ -31,6 +34,8 @@ export default function Settings({ onClose, installPrompt, onInstall, openBlocke
           <input type="range" min="1" max="60" value={settings.goal} onChange={e => updateSettings({ goal: +e.target.value })} /></label>
         <h3 className="label">Appearance</h3>
         <Chips options={['auto', 'dark', 'light']} value={settings.theme} onChange={v => updateSettings({ theme: v })} render={v => v[0].toUpperCase() + v.slice(1)} />
+        <h3 className="label">AI coach</h3>
+        <AISetup ai={ai} />
         <h3 className="label">Sound</h3>
         <div className="row-between"><strong>Bell at start &amp; end</strong><Toggle on={settings.bell} onChange={v => updateSettings({ bell: v })} label="Bell" /></div>
         <div className="row-between"><strong>Spoken guidance by default</strong><Toggle on={settings.voice} onChange={v => updateSettings({ voice: v })} label="Voice" /></div>

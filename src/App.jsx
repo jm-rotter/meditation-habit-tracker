@@ -12,12 +12,16 @@ import Complete from './Complete.jsx'
 import Onboarding from './Onboarding.jsx'
 import Sleep from './Sleep.jsx'
 import BlockerSetup from './Blocker.jsx'
+import Coach from './Coach.jsx'
 import { FocusRunner, loadFocusRun } from './Focus.jsx'
 import { ProgramSheet } from './Programs.jsx'
 import { BREATHING, sessionById } from './content.js'
 import { evaluateBadges } from './badges.js'
 import { blocker as nativeBlocker, initNative, isNative, setStatusBar, updateWidget } from './native.js'
 import { dayKey } from './store.js'
+import { isDue, weekStartOf } from './habitStats.js'
+import { listenHabitReminders, syncHabitReminders } from './habitReminders.js'
+import { useHabitToggle } from './habitToggle.js'
 import Icon from './Icon.jsx'
 import './index.css'
 
@@ -54,6 +58,7 @@ function useBadgeWatcher() {
 
 function Shell() {
   const data = useData()
+  const { toast } = useUX()
   const { settings, addSession, completeProgramDay, blocker, todayMinutes, todayFocus, streak, phone, habits, habitDone } = data
   const [tab, setTab] = useState('home')
   const [sub, setSub] = useState({})          // initial sub-view per tab (deep links)
@@ -65,6 +70,7 @@ function Shell() {
   const [program, setProgram] = useState(null)
   const [showSettings, setShowSettings] = useState(false)
   const [showBlocker, setShowBlocker] = useState(false)
+  const [coach, setCoach] = useState(false)
   const [installPrompt, setInstallPrompt] = useState(null)
   const tabRef = useRef(tab); tabRef.current = tab
 
@@ -84,6 +90,7 @@ function Shell() {
         else if (what === 'focus' || what === 'focusrun') { if (!loadFocusRun()) go('plan', 'Focus') }
         else if (what === 'sleep') setSleep(true)
         else if (what === 'blocker') setShowBlocker(true)
+        else if (what === 'coach') setCoach(true)
         else if (what === 'home') setTab('home')
       },
     }).then(c => { cleanup = c })
@@ -99,11 +106,32 @@ function Shell() {
   // keep native blocker config + widget in sync with app data
   useEffect(() => { if (isNative) nativeBlocker.configure(blocker) }, [blocker])
   const phoneToday = phone.days[dayKey()]
-  const habitsDone = habits.filter(h => habitDone(h, dayKey())).length
+  const dueToday = habits.filter(h => isDue(h, dayKey(), k => habitDone(h, k), { weekStart: weekStartOf(settings) }))
+  const habitsDone = dueToday.filter(h => habitDone(h, dayKey())).length
   useEffect(() => {
     if (!isNative) return
-    updateWidget({ minutes: Math.round(todayMinutes), goal: settings.goal, streak, focus: Math.round(todayFocus), screenMs: phoneToday?.totalMs || 0, habitsDone, habitsTotal: habits.length })
-  }, [todayMinutes, settings.goal, streak, todayFocus, phoneToday?.totalMs, habitsDone, habits.length])
+    updateWidget({ minutes: Math.round(todayMinutes), goal: settings.goal, streak, focus: Math.round(todayFocus), screenMs: phoneToday?.totalMs || 0, habitsDone, habitsTotal: dueToday.length })
+  }, [todayMinutes, settings.goal, streak, todayFocus, phoneToday?.totalMs, habitsDone, dueToday.length])
+
+  // per-habit reminders: reschedule when anything that shapes them changes; Done action ticks the habit
+  const reminderSig = JSON.stringify(habits.map(h => [h.id, h.remind, h.schedule, h.name, h.icon]))
+  useEffect(() => { if (isNative) syncHabitReminders(habits) }, [reminderSig]) // eslint-disable-line react-hooks/exhaustive-deps
+  const toggleHabitUI = useHabitToggle()
+  const reminderRef = useRef(null)
+  useEffect(() => { reminderRef.current = { habits, habitDone, toggleHabitUI, toast } })
+  useEffect(() => {
+    let off = () => {}, dead = false
+    listenHabitReminders({
+      onDone: id => {
+        const { habits, habitDone, toggleHabitUI, toast } = reminderRef.current, h = habits.find(x => x.id === id)
+        if (!h || habitDone(h, dayKey())) return
+        toggleHabitUI(h)
+        toast(`${h.name} done`, { icon: h.icon })
+      },
+      onTap: () => go('routine'),
+    }).then(f => { if (dead) f(); else off = f })
+    return () => { dead = true; off() }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const install = async () => { installPrompt.prompt(); await installPrompt.userChoice; setInstallPrompt(null) }
   const startProgramDay = (p, i) => {
@@ -127,7 +155,7 @@ function Shell() {
   if (result) return <Complete result={result} item={result.item} onDone={() => { setResult(null); setTab('home') }} />
 
   const screens = {
-    home: <Home start={setPick} go={go} openSettings={() => setShowSettings(true)} openProgram={setProgram} openSleep={() => setSleep(true)} startFocus={setFocusRun} breathe={breathe} />,
+    home: <Home start={setPick} go={go} openSettings={() => setShowSettings(true)} openProgram={setProgram} openSleep={() => setSleep(true)} startFocus={setFocusRun} breathe={breathe} openCoach={() => setCoach(true)} />,
     meditate: <Meditate start={setPick} openProgram={setProgram} openSleep={() => setSleep(true)} />,
     plan: <Plan startFocus={setFocusRun} initial={sub.plan} key={'plan' + (sub.plan || '')} />,
     routine: <Routine />,
@@ -147,6 +175,7 @@ function Shell() {
       {program && <ProgramSheet program={program} onClose={() => setProgram(null)} onStart={startProgramDay} />}
       {showSettings && <Settings onClose={() => setShowSettings(false)} installPrompt={installPrompt} onInstall={install} openBlocker={() => { setShowSettings(false); setShowBlocker(true) }} />}
       {showBlocker && <BlockerSetup onClose={() => setShowBlocker(false)} />}
+      {coach && <Coach onClose={() => setCoach(false)} />}
     </div>
   )
 }

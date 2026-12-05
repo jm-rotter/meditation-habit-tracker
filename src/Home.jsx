@@ -7,18 +7,22 @@ import { Rings, grad } from './ui.jsx'
 import { haptic } from './ux.jsx'
 import { programProgress, ProgramCard } from './Programs.jsx'
 import Icon from './Icon.jsx'
-import { APK_URL, isAndroidWeb } from './native.js'
+import { APK_URL, isAndroidWeb, isNative } from './native.js'
+import { isDue, weekStartOf } from './habitStats.js'
+import { useHabitToggle } from './habitToggle.js'
 
 const FOCUS_TARGET = 50
 const C_MIND = '#5eead4', C_FOCUS = '#ffd166', C_HABIT = '#c4a6ff'
 
-export default function Home({ start, go, openSettings, openProgram, openSleep, startFocus, breathe }) {
-  const { settings, updateSettings, todayMinutes, todayFocus, streak, moods, moodTags, setMood, toggleMoodTag, tasks, toggleTask, habits, toggleHabit, habitDone, programs, plans, phone } = useData()
+export default function Home({ start, go, openSettings, openProgram, openSleep, startFocus, breathe, openCoach }) {
+  const { settings, updateSettings, todayMinutes, todayFocus, streak, moods, moodTags, setMood, toggleMoodTag, tasks, toggleTask, habits, habitDone, programs, plans, phone } = useData()
   const today = dayKey()
   const h = new Date().getHours()
   const rec = MEDITATIONS.find(m => m.id === (h < 11 ? 'morning' : h >= 21 ? 'sleep' : h < 14 ? 'focus-reset' : h < 18 ? 'basics' : 'stress'))
   const [q, by] = quoteOfDay()
-  const doneHabits = habits.filter(x => habitDone(x, today)).length
+  const toggleHabit = useHabitToggle()
+  const dueHabits = habits.filter(x => isDue(x, today, k => habitDone(x, k), { weekStart: weekStartOf(settings) }))
+  const doneHabits = dueHabits.filter(x => habitDone(x, today)).length
   const active = PROGRAMS.map(p => ({ p, pr: programProgress(programs, p) })).filter(x => x.pr.n > 0 && !x.pr.finished)
   const program = active[0]?.p || (!Object.keys(programs).length ? PROGRAMS[0] : null)
   const now = Date.now()
@@ -49,11 +53,11 @@ export default function Home({ start, go, openSettings, openProgram, openSleep, 
       )}
 
       <div className="card today-card">
-        <Rings rings={[{ value: todayMinutes / settings.goal, color: C_MIND }, { value: todayFocus / FOCUS_TARGET, color: C_FOCUS }, { value: habits.length ? doneHabits / habits.length : 0, color: C_HABIT }]} />
+        <Rings rings={[{ value: todayMinutes / settings.goal, color: C_MIND }, { value: todayFocus / FOCUS_TARGET, color: C_FOCUS }, { value: dueHabits.length ? doneHabits / dueHabits.length : 0, color: C_HABIT }]} />
         <div className="today-legend">
           <div><i style={{ background: C_MIND }} /><span>Mind</span><b>{Math.round(todayMinutes)}<small>/{settings.goal}m</small></b></div>
           <div><i style={{ background: C_FOCUS }} /><span>Focus</span><b>{Math.round(todayFocus)}<small>/{FOCUS_TARGET}m</small></b></div>
-          <div><i style={{ background: C_HABIT }} /><span>Habits</span><b>{doneHabits}<small>/{habits.length}</small></b></div>
+          <div><i style={{ background: C_HABIT }} /><span>Habits</span><b>{doneHabits}<small>/{dueHabits.length}</small></b></div>
           <div className="today-chips">
             <span className="pill"><Icon name="flame" size={14} fill /> {streak}d</span>
             {screen != null && <span className="pill alt" onClick={() => go('insights', 'Phone')}>📱 {fmtDur(screen)}</span>}
@@ -67,6 +71,12 @@ export default function Home({ start, go, openSettings, openProgram, openSleep, 
         <button className="quick-tile" onClick={openSleep}><span>🌙</span><small>Sleep</small></button>
         <button className="quick-tile" onClick={() => go('routine')}><span>✍️</span><small>Routine</small></button>
       </div>
+
+      {isNative && <button className="card coach-card home-coach" onClick={openCoach}>
+        <span className="ai-orb">✨</span>
+        <div className="grow"><b>Ask your coach</b><div className="muted small">Private AI that knows your habits and runs on your phone</div></div>
+        <Icon name="chevron" />
+      </button>}
 
       <button className="feature" style={{ background: grad(rec.hue) }} onClick={() => start({ ...rec, kind: 'guided' })}>
         <span className="med-tag">Suggested for now · {rec.durations[0]}–{rec.durations[rec.durations.length - 1]} min</span>
@@ -106,12 +116,13 @@ export default function Home({ start, go, openSettings, openProgram, openSleep, 
         </div>
       </>}
 
-      <div className="section-row"><h2 className="section">Habits {habits.length > 0 && <small className="muted">{doneHabits}/{habits.length}</small>}</h2><button className="link" onClick={() => go('routine')}>All</button></div>
+      <div className="section-row"><h2 className="section">Habits {dueHabits.length > 0 && <small className="muted">{doneHabits}/{dueHabits.length}</small>}</h2><button className="link" onClick={() => go('routine')}>All</button></div>
       <div className="card list-card">
         {habits.length === 0 && <button className="row-item link-row" onClick={() => go('routine')}><span className="grow muted">Get habit ideas based on your data</span><Icon name="chevron" /></button>}
-        {habits.slice(0, 5).map(x => (
+        {habits.length > 0 && !dueHabits.length && <div className="row-item"><span className="grow muted">Nothing due today. Enjoy the breather 🌿</span></div>}
+        {dueHabits.slice(0, 5).map(x => (
           <div key={x.id} className="row-item">
-            <button className={`check ${habitDone(x, today) ? 'on' : ''}`} style={{ '--c': x.color }} onClick={() => { if (!habitDone(x, today)) { toggleHabit(x.id); haptic(20) } }} aria-label={`Toggle ${x.name}`}>{habitDone(x, today) && <Icon name="check" size={16} stroke={3} />}</button>
+            <button className={`check ${habitDone(x, today) ? 'on' : ''}`} style={{ '--c': x.color }} onClick={() => { if (!habitDone(x, today)) toggleHabit(x) }} aria-label={`Toggle ${x.name}`}>{habitDone(x, today) && <Icon name="check" size={16} stroke={3} />}</button>
             <span className="grow">{x.icon} {x.name}</span>{x.auto && <span className="tag auto">auto</span>}
           </div>
         ))}

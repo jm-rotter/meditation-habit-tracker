@@ -1,30 +1,45 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { HABIT_COLORS, HABIT_ICONS } from './content.js'
 import { useData } from './data.jsx'
-import { bestStreak, dayKey, lastDays, parseKey, streakOf } from './store.js'
+import { addDays, dayKey, lastDays, parseKey } from './store.js'
 import { analyze } from './phone.js'
 import { AUTO_TYPES } from './habitAuto.js'
 import { learnModel, suggestHabits, topInterests } from './suggest.js'
 import { weekTotals, autoBlocks } from './timelog.js'
-import { Chips, Empty, Segmented, Sheet } from './ui.jsx'
+import { Chips, Empty, Segmented, Sheet, Toggle } from './ui.jsx'
 import { useUX } from './ux.jsx'
 import DayLog from './DayLog.jsx'
 import Journal from './Journal.jsx'
 import Icon from './Icon.jsx'
+import AIIdeas from './AIIdeas.jsx'
+import { WEEKDAYS, habitStats, isScheduled, scheduleLabel, scheduleOf, weekProgress, weekStartOf } from './habitStats.js'
+import { ensureReminderPermission } from './habitReminders.js'
+import { useHabitToggle } from './habitToggle.js'
+import { isNative } from './native.js'
 
 function HabitSheet({ habit, onClose }) {
-  const { addHabit, updateHabit, removeHabit } = useData()
-  const { confirm } = useUX()
+  const { addHabit, updateHabit, removeHabit, settings } = useData()
+  const { confirm, toast } = useUX()
   const [name, setName] = useState(habit?.name || '')
   const [icon, setIcon] = useState(habit?.icon || '🌿')
   const [color, setColor] = useState(habit?.color || HABIT_COLORS[0])
   const [auto, setAuto] = useState(habit?.auto || '')
-  const save = e => {
+  const s0 = scheduleOf(habit)
+  const [type, setType] = useState(s0.type)
+  const [days, setDays] = useState(s0.days || [1, 3, 5])
+  const [count, setCount] = useState(s0.count || 3)
+  const [remind, setRemind] = useState(habit?.remind || '')
+  const ws = weekStartOf(settings)
+  const order = Array.from({ length: 7 }, (_, i) => (i + ws) % 7)
+  const toggleDay = d => setDays(l => (l.includes(d) ? (l.length > 1 ? l.filter(x => x !== d) : l) : [...l, d].sort()))
+  const save = async e => {
     e.preventDefault()
     if (!name.trim()) return
-    const data = { name: name.trim(), icon, color, auto: auto || null }
+    const schedule = type === 'days' ? { type, days } : type === 'weekly' ? { type, count } : { type: 'daily' }
+    const data = { name: name.trim(), icon, color, auto: auto || null, schedule, remind: remind || null }
     habit ? updateHabit(habit.id, data) : addHabit(data)
     onClose()
+    if (remind && remind !== habit?.remind && !(await ensureReminderPermission())) toast('Notifications are off. Allow them in system settings to get reminders.', { icon: '🔕', ms: 4500 })
   }
   return (
     <Sheet title={habit ? 'Edit habit' : 'New habit'} onClose={onClose}>
@@ -34,6 +49,25 @@ function HabitSheet({ habit, onClose }) {
         <div className="swatches">{HABIT_ICONS.map(i => <button type="button" key={i} className={`sw ${icon === i ? 'on' : ''}`} onClick={() => setIcon(i)}>{i}</button>)}</div>
         <h3 className="label">Colour</h3>
         <div className="swatches">{HABIT_COLORS.map(c => <button type="button" key={c} aria-label={c} className={`sw dot ${color === c ? 'on' : ''}`} style={{ background: c }} onClick={() => setColor(c)} />)}</div>
+        <h3 className="label">Schedule</h3>
+        <Segmented options={['daily', 'days', 'weekly']} value={type} onChange={setType} render={t => ({ daily: 'Every day', days: 'Days', weekly: 'Times a week' })[t]} />
+        {type === 'days' && <div className="weekday-pick" style={{ '--c': color }}>
+          {order.map(d => <button type="button" key={d} className={days.includes(d) ? 'on' : ''} aria-pressed={days.includes(d)} aria-label={WEEKDAYS[d]} onClick={() => toggleDay(d)}>{WEEKDAYS[d].slice(0, 2)}</button>)}
+        </div>}
+        {type === 'weekly' && <div className="stepper">
+          <button type="button" className="icon-btn" disabled={count <= 1} onClick={() => setCount(c => c - 1)} aria-label="Fewer times">−</button>
+          <b>{count}×</b><span className="muted">a week</span>
+          <button type="button" className="icon-btn" disabled={count >= 6} onClick={() => setCount(c => c + 1)} aria-label="More times"><Icon name="plus" size={18} stroke={2.4} /></button>
+        </div>}
+        {isNative && <>
+          <h3 className="label">Reminder</h3>
+          <div className="remind-row">
+            <span className="grow">{remind ? 'Remind me at' : 'No reminder'}</span>
+            {remind && <input type="time" value={remind} onChange={e => setRemind(e.target.value)} aria-label="Reminder time" />}
+            <Toggle on={!!remind} onChange={on => setRemind(on ? habit?.remind || '20:00' : '')} label="Reminder" />
+          </div>
+          {remind && <p className="muted small">{type === 'days' ? 'On your chosen days' : 'Every day'}, with a Done button right in the notification.</p>}
+        </>}
         <h3 className="label">Tracking</h3>
         <Chips options={['', ...Object.keys(AUTO_TYPES)]} value={auto} onChange={setAuto} render={k => (k ? AUTO_TYPES[k].label : 'Manual')} />
         <p className="muted small">{auto ? AUTO_TYPES[auto].hint + '. You can still tick it by hand.' : 'You tick it off yourself.'}</p>
@@ -93,36 +127,106 @@ function Suggestions() {
   )
 }
 
+const shortDate = k => parseKey(k).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+
+/** GitHub-style year: 53 week columns × 7 weekday rows, scrolled to today */
+function Heatmap({ h, done, onToggle, weekStart }) {
+  const ref = useRef(null)
+  const today = dayKey(), t = parseKey(today)
+  const start = addDays(t, -((t.getDay() - weekStart + 7) % 7) - 52 * 7)
+  const cols = Array.from({ length: 53 }, (_, c) => Array.from({ length: 7 }, (_, r) => dayKey(addDays(start, c * 7 + r))))
+  const order = cols[0].map(k => parseKey(k).getDay())
+  const year = cols.flat().filter(k => k <= today && done(k)).length
+  useEffect(() => { const el = ref.current; if (el) el.scrollLeft = el.scrollWidth }, [])
+  return (
+    <div className="heatmap" style={{ '--c': h.color }}>
+      <div className="hm-wrap">
+        <div className="hm-days" aria-hidden="true"><span />{order.map(d => <span key={d}>{[1, 3, 5].includes(d) ? WEEKDAYS[d] : ''}</span>)}</div>
+        <div className="hm-scroll" ref={ref}>
+          <div className="hm-grid">
+            {cols.map(col => {
+              const first = col.find(k => k.endsWith('-01'))
+              return [
+                <span key={col[0] + 'm'} className="hm-month">{first ? parseKey(first).toLocaleDateString(undefined, { month: 'short' }) : ''}</span>,
+                ...col.map(k => (k > today
+                  ? <span key={k} className="hm-cell future" />
+                  : <button key={k} className={`hm-cell ${done(k) ? 'on' : ''} ${isScheduled(h, k) ? '' : 'off'} ${k === today ? 'today' : ''}`}
+                    onClick={() => onToggle(k)} aria-label={`${shortDate(k)}: ${done(k) ? 'done' : 'not done'}`} />)),
+              ]
+            })}
+          </div>
+        </div>
+      </div>
+      <p className="muted small hm-foot"><span>{year} completion{year === 1 ? '' : 's'} in the last year</span><span>Tap a day to change it</span></p>
+    </div>
+  )
+}
+
+function HabitDetail({ habit: h, onClose, onEdit }) {
+  const { habitDone, settings } = useData()
+  const toggle = useHabitToggle()
+  const weekStart = weekStartOf(settings)
+  const done = k => habitDone(h, k)
+  const st = habitStats(h, done, { weekStart })
+  const max = Math.max(1, ...st.byWeekday)
+  const order = Array.from({ length: 7 }, (_, i) => (i + weekStart) % 7)
+  return (
+    <Sheet title="Habit details" onClose={onClose}>
+      <div className="hd-head" style={{ '--c': h.color }}>
+        <span className="hd-icon">{h.icon}</span>
+        <div className="grow"><h2 className="serif">{h.name}</h2>
+          <p className="muted small">{scheduleLabel(h)}{isNative && h.remind ? ` · ⏰ ${h.remind}` : ''}{h.auto ? ' · auto-tracked' : ''}</p></div>
+      </div>
+      <Heatmap h={h} done={done} onToggle={k => toggle(h, k)} weekStart={weekStart} />
+      <div className="hd-stats" style={{ '--c': h.color }}>
+        <div className="card stat-tile"><b><Icon name="flame" size={18} fill /> {st.streak}</b><span>{st.unit} streak</span></div>
+        <div className="card stat-tile"><b>{st.best}</b><span>best {st.unit} streak</span></div>
+        <div className="card stat-tile"><b>{st.total}</b><span>total check-ins</span></div>
+        <div className="card stat-tile"><b>{st.rate}%</b><span>last 30 days</span></div>
+        <div className="card stat-tile wide">
+          <div><b>{st.bestWeekday == null ? '–' : WEEKDAYS[st.bestWeekday]}</b><span>best weekday</span></div>
+          <div className="hd-bars" aria-hidden="true">{order.map(d => <i key={d} className={d === st.bestWeekday ? 'top' : ''}><em style={{ height: `${(st.byWeekday[d] / max) * 100}%` }} /><small>{WEEKDAYS[d][0]}</small></i>)}</div>
+        </div>
+      </div>
+      <button className="ghost hd-edit" onClick={onEdit}><Icon name="edit" size={18} /> Edit habit</button>
+    </Sheet>
+  )
+}
+
 function HabitList() {
-  const { habits, toggleHabit, habitDone } = useData()
+  const { habits, habitDone, settings } = useData()
+  const toggle = useHabitToggle()
   const [sheet, setSheet] = useState(null)
+  const [open, setOpen] = useState(null)
   const week = lastDays(7)
   const today = dayKey()
-  const created = h => h.created || today
-  const tap = (h, k) => { if (!habitDone(h, k)) toggleHabit(h.id, k); else if (!h.auto || h.done[k]) toggleHabit(h.id, k) }
+  const weekStart = weekStartOf(settings)
+  const detail = habits.find(h => h.id === open)
 
   return (
     <div>
+      <AIIdeas />
       <Suggestions />
       {habits.length === 0 && <Empty emoji="🌱" title="Plant your first habit" text="Pick a suggestion above or add your own. Consistency beats intensity." />}
       <div className="habit-list">
         {habits.map(h => {
           const done = k => habitDone(h, k)
-          const streak = streakOf(done)
-          const days30 = lastDays(30).filter(k => k >= created(h))
-          const pct = days30.length ? Math.round((days30.filter(done).length / days30.length) * 100) : 0
-          const keys = lastDays(60).filter(done)
+          const s = scheduleOf(h), st = habitStats(h, done, { weekStart })
+          const wp = s.type === 'weekly' && weekProgress(h, done, { weekStart })
+          const units = `${st.unit}${st.streak === 1 ? '' : 's'}`
           return (
             <div key={h.id} className="card habit" style={{ '--c': h.color }}>
               <div className="habit-top">
-                <button className="habit-icon" onClick={() => setSheet(h)} aria-label={`Edit ${h.name}`}>{h.icon}</button>
-                <div className="grow"><div className="habit-name">{h.name} {h.auto && <span className="tag auto">auto</span>}</div>
-                  <div className="muted small"><Icon name="flame" size={13} fill /> {streak} day{streak === 1 ? '' : 's'} · best {bestStreak(keys)} · {pct}% (30d)</div></div>
-                <button className={`check lg ${done(today) ? 'on' : ''}`} onClick={() => tap(h, today)} aria-label={`Toggle ${h.name} today`}>{done(today) && <Icon name="check" size={20} stroke={3} />}</button>
+                <button className="habit-main" onClick={() => setOpen(h.id)} aria-label={`Open ${h.name}`}>
+                  <span className="habit-icon">{h.icon}</span>
+                  <span className="grow"><span className="habit-name">{h.name} {h.auto && <span className="tag auto">auto</span>}</span>
+                    <span className="muted small"><Icon name="flame" size={13} fill /> {st.streak} {units} · {wp ? `${wp.count}/week · ${wp.done} this week` : `${s.type === 'days' ? scheduleLabel(h) : `best ${st.best}`} · ${st.rate}% (30d)`}</span></span>
+                </button>
+                <button className={`check lg ${done(today) ? 'on' : ''}`} onClick={() => toggle(h, today)} aria-label={`Toggle ${h.name} today`}>{done(today) && <Icon name="check" size={20} stroke={3} />}</button>
               </div>
               <div className="week">
                 {week.map(k => (
-                  <button key={k} className={`day ${done(k) ? 'on' : ''} ${k === today ? 'today' : ''}`} onClick={() => tap(h, k)} aria-label={`${k} ${done(k) ? 'done' : 'not done'}`}>
+                  <button key={k} className={`day ${done(k) ? 'on' : ''} ${k === today ? 'today' : ''} ${isScheduled(h, k) ? '' : 'off'}`} onClick={() => toggle(h, k)} aria-label={`${k} ${done(k) ? 'done' : 'not done'}`}>
                     <small>{parseKey(k).toLocaleDateString(undefined, { weekday: 'narrow' })}</small><i />
                   </button>
                 ))}
@@ -132,6 +236,7 @@ function HabitList() {
         })}
       </div>
       <button className="fab" onClick={() => setSheet({})} aria-label="Add habit"><Icon name="plus" size={28} stroke={2.4} /></button>
+      {detail && <HabitDetail habit={detail} onClose={() => setOpen(null)} onEdit={() => { setOpen(null); setSheet(detail) }} />}
       {sheet && <HabitSheet habit={sheet.id ? sheet : null} onClose={() => setSheet(null)} />}
     </div>
   )

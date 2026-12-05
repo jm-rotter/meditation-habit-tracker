@@ -8,6 +8,21 @@ import { addDays, dayKey, parseKey } from './store.js'
 import { MOODS } from './content.js'
 import { isNative, shareText } from './native.js'
 import Icon from './Icon.jsx'
+import { prompts, useCoachAnswer, useLocalAI } from './ai.js'
+
+/** the coach's written take on the week (on-device) */
+function CoachTake({ summary }) {
+  const ai = useLocalAI()
+  const { text, busy, run, stop } = useCoachAnswer()
+  if (!ai.ready) return null
+  return (
+    <div className="card ai-card">
+      <div className="row-between"><b><span className="ai-orb sm">✨</span> Coach's take</b>
+        {busy ? <button className="link" onClick={stop}>Stop</button> : <button className="link" onClick={() => run(d => prompts.weekly(d, summary))}>{text ? 'Again' : 'Write my review'}</button>}</div>
+      {text ? <p className="ai-text">{text}{busy && <span className="caret" />}</p> : <p className="muted small">A short, personal read of your week with one experiment to try next.</p>}
+    </div>
+  )
+}
 
 const keysFor = (endOffset) => Array.from({ length: 7 }, (_, i) => dayKey(addDays(new Date(), i - 6 - endOffset)))
 const sumOver = (keys, map) => keys.reduce((s, k) => s + (map[k] || 0), 0)
@@ -79,6 +94,8 @@ export default function Weekly() {
       {timeTop.length > 0 && <><h2 className="section">Where your week went</h2>
         <div className="card"><div className="stack">{timeTop.map(([c, ms]) => <i key={c} style={{ width: `${(ms / timeTotal) * 100}%`, background: TIME_CATS[c]?.color }} />)}</div>
           <div className="cat-list">{timeTop.map(([c, ms]) => <div key={c} className="cat-row"><i style={{ background: TIME_CATS[c]?.color }} /><span className="grow">{TIME_CATS[c]?.icon} {c}</span><b>{fmtDur(ms)}</b></div>)}</div></div></>}
+
+      <CoachTake summary={summary} />
 
       <h2 className="section">Highlights</h2>
       <div className="insights">
