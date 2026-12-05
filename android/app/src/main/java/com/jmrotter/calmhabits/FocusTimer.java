@@ -7,6 +7,7 @@ import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.media.AudioAttributes;
 import android.media.RingtoneManager;
 import android.net.Uri;
@@ -49,18 +50,49 @@ public class FocusTimer extends BroadcastReceiver {
         return PendingIntent.getActivity(c, 20, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    private static PendingIntent alarmIntent(Context c, Intent extras) {
+    private static final int RC_FOCUS = 21, RC_BREAK = 22;
+    private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("focus_timer", Context.MODE_PRIVATE); }
+
+    /** Focus and break use separate alarms, so scheduling a break never overwrites a pending "round done" alarm. */
+    private static PendingIntent alarmIntent(Context c, String phase, Intent extras) {
         Intent i = new Intent(c, FocusTimer.class);
         if (extras != null) i.putExtras(extras);
-        return PendingIntent.getBroadcast(c, 21, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        int rc = "break".equals(phase) ? RC_BREAK : RC_FOCUS;
+        return PendingIntent.getBroadcast(c, rc, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    /** Show the countdown and set an exact alarm for endAt. phase = "focus" | "break". */
-    static void schedule(Context c, long endAt, String phase, String label, int round, int breakMin) {
+    private static void setAlarm(Context c, long at, PendingIntent pi) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+        else am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+    }
+
+    /** Show the countdown and set an exact alarm for endAt. phase = "focus" | "break". Safe to call repeatedly. */
+    static synchronized void schedule(Context c, long endAt, String phase, String label, int round, int breakMin) {
         channels(c);
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        nm.cancel(ID_DONE);
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        SharedPreferences p = prefs(c);
         boolean focus = "focus".equals(phase);
+        long now = System.currentTimeMillis();
+
+        if (focus) {
+            if (endAt != p.getLong("focusEndAt", 0)) nm.cancel(ID_DONE); // a new round: clear the old "done" message
+            p.edit().putLong("focusEndAt", endAt).putString("focusLabel", label).putInt("focusRound", round).putInt("focusBreak", breakMin)
+                    .putLong("breakEndAt", 0).apply();
+            am.cancel(alarmIntent(c, "break", null));
+        } else {
+            // The app moved on to the break. If the focus round really ran out (rather than being finished
+            // early in the app) and its alarm has not rung yet, announce it now instead of losing it.
+            long fEnd = p.getLong("focusEndAt", 0);
+            if (fEnd > 0 && fEnd <= now + 2000 && !notified(c, "focus", fEnd))
+                notifyDone(c, "focus", p.getInt("focusRound", round), p.getInt("focusBreak", 0), fEnd);
+            am.cancel(alarmIntent(c, "focus", null));
+            p.edit().putLong("focusEndAt", 0).putLong("breakEndAt", endAt).putInt("focusRound", round).apply();
+        }
+
+        if (endAt <= now && notified(c, phase, endAt)) return; // already rang for this ending
+
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_RUN)
                 .setSmallIcon(R.drawable.ic_stat_calm)
                 .setContentTitle(focus ? "Focus · round " + round : "Break")
@@ -75,32 +107,38 @@ public class FocusTimer extends BroadcastReceiver {
         Intent extras = new Intent();
         extras.putExtra("phase", phase); extras.putExtra("label", label);
         extras.putExtra("round", round); extras.putExtra("breakMin", breakMin); extras.putExtra("endAt", endAt);
-        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
-        PendingIntent pi = alarmIntent(c, extras);
-        if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAt, pi);
-        else am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAt, pi);
+        setAlarm(c, endAt, alarmIntent(c, phase, extras));
     }
 
-    static void cancel(Context c) {
+    static synchronized void cancel(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
-        am.cancel(alarmIntent(c, null));
+        am.cancel(alarmIntent(c, "focus", null));
+        am.cancel(alarmIntent(c, "break", null));
+        SharedPreferences p = prefs(c);
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         nm.cancel(ID_RUN);
-        nm.cancel(ID_DONE);
+        // The app may notice a phase ending a moment before the alarm does. If so, ring now
+        // instead of silently dropping the alarm.
+        long now = System.currentTimeMillis(), fEnd = p.getLong("focusEndAt", 0), bEnd = p.getLong("breakEndAt", 0);
+        boolean rang = false;
+        if (fEnd > 0 && fEnd <= now + 2000) { notifyDone(c, "focus", p.getInt("focusRound", 1), 0, fEnd); rang = true; }
+        else if (bEnd > 0 && bEnd <= now + 2000) { notifyDone(c, "break", p.getInt("focusRound", 1), 0, bEnd); rang = true; }
+        p.edit().putLong("focusEndAt", 0).putLong("breakEndAt", 0).apply();
+        if (!rang) nm.cancel(ID_DONE);
     }
 
-    @Override
-    public void onReceive(Context c, Intent i) {
-        channels(c);
-        String phase = i.getStringExtra("phase");
-        String label = i.getStringExtra("label");
-        int round = i.getIntExtra("round", 1), breakMin = i.getIntExtra("breakMin", 0);
-        long endAt = i.getLongExtra("endAt", System.currentTimeMillis());
-        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        nm.cancel(ID_RUN);
+    private static boolean notified(Context c, String phase, long endAt) {
+        return (phase + ":" + endAt).equals(prefs(c).getString("lastNotified", ""));
+    }
+
+    /** Ring + vibrate once for the end of a focus round or a break. */
+    private static void notifyDone(Context c, String phase, int round, int breakMin, long endAt) {
+        if (notified(c, phase, endAt)) return;
+        prefs(c).edit().putString("lastNotified", phase + ":" + endAt).apply();
         boolean focus = "focus".equals(phase);
-        String title = focus ? "Round " + round + " done 🎯" : "Break over";
-        String text = focus ? (breakMin > 0 ? "Nice work. Take a " + breakMin + " min break." : "Nice work.") : "Open Calm Habits to start round " + (round + 1) + ".";
+        String title = focus ? "Focus round " + round + " done 🎯" : "Break over";
+        String text = focus ? (breakMin > 0 ? "Study session finished. Take a " + breakMin + " min break." : "Study session finished. Nice work.")
+                : "Open Calm Habits to start round " + (round + 1) + ".";
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_DONE)
                 .setSmallIcon(R.drawable.ic_stat_calm)
                 .setContentTitle(title).setContentText(text)
@@ -109,14 +147,31 @@ public class FocusTimer extends BroadcastReceiver {
                 .setVibrate(new long[]{0, 400, 200, 400})
                 .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
                 .setAutoCancel(true).setContentIntent(openApp(c));
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         try { nm.notify(ID_DONE, b.build()); } catch (SecurityException ignored) {}
-        // chain the break countdown so it runs even if the app is closed
-        if (focus && breakMin > 0) {
+    }
+
+    @Override
+    public void onReceive(Context c, Intent i) {
+        synchronized (FocusTimer.class) {
+            channels(c);
+            String phase = i.getStringExtra("phase");
+            if (phase == null) return;
+            String label = i.getStringExtra("label");
+            int round = i.getIntExtra("round", 1), breakMin = i.getIntExtra("breakMin", 0);
+            long endAt = i.getLongExtra("endAt", System.currentTimeMillis());
+            SharedPreferences p = prefs(c);
+            boolean focus = "focus".equals(phase);
+            // ignore an alarm that no longer matches the session (ended or rescheduled in the app)
+            if (endAt != p.getLong(focus ? "focusEndAt" : "breakEndAt", 0)) return;
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            nm.cancel(ID_RUN);
+            notifyDone(c, phase, round, breakMin, endAt);
+            if (!focus) { p.edit().putLong("breakEndAt", 0).apply(); return; }
+            // chain the break countdown so it runs even if the app is closed
             long breakEnd = endAt + breakMin * 60_000L;
-            if (breakEnd > System.currentTimeMillis()) {
-                schedule(c, breakEnd, "break", label, round, 0);
-                try { nm.notify(ID_DONE, b.build()); } catch (SecurityException ignored) {} // schedule() cleared it
-            }
+            if (breakMin > 0 && breakEnd > System.currentTimeMillis()) schedule(c, breakEnd, "break", label, round, 0);
+            else p.edit().putLong("focusEndAt", 0).apply();
         }
     }
 }

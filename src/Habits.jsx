@@ -3,7 +3,8 @@ import { HABIT_COLORS, HABIT_ICONS } from './content.js'
 import { useData } from './data.jsx'
 import { bestStreak, dayKey, lastDays, parseKey, streakOf } from './store.js'
 import { analyze } from './phone.js'
-import { AUTO_TYPES, suggestHabits } from './habitAuto.js'
+import { AUTO_TYPES } from './habitAuto.js'
+import { learnModel, suggestHabits, topInterests } from './suggest.js'
 import { weekTotals, autoBlocks } from './timelog.js'
 import { Chips, Empty, Segmented, Sheet } from './ui.jsx'
 import { useUX } from './ux.jsx'
@@ -45,26 +46,48 @@ function HabitSheet({ habit, onClose }) {
   )
 }
 
+const PAGE = 6
 function Suggestions() {
   const d = useData()
-  const { habits, addHabit, updateSettings } = d
+  const { habits, addHabit, updateSettings, suggestFeedback, restoreSuggestions, habitDone } = d
+  const { toast } = useUX()
+  const [round, setRound] = useState(0)
+  const [page, setPage] = useState(0)
   const A = useMemo(() => analyze({ phoneDays: d.phone.days, apps: d.phone.apps, overrides: d.phone.overrides, n: 7, sessionMinutes: d.minutesByDay, moods: d.moods, screenGoalMin: d.settings.screenGoal }), [d.phone, d.minutesByDay, d.moods, d.settings.screenGoal])
-  const ideas = useMemo(() => suggestHabits({ habits, A, sessions: d.sessions, moods: d.moods, tasks: d.tasks, timeWeek: weekTotals([...d.time, ...autoBlocks(d.sessions)]), settings: d.settings }),
-    [habits, A, d.sessions, d.moods, d.tasks, d.time, d.settings])
-  if (!ideas.length) return null
-  const add = s => { addHabit({ name: s.name, icon: s.icon, color: s.color, auto: s.auto || null }); if (s.setGoal) updateSettings({ screenGoal: s.setGoal }) }
+  const ideas = useMemo(() => suggestHabits({ habits, habitDone, A, sessions: d.sessions, moods: d.moods, moodTags: d.moodTags, tasks: d.tasks, focus: d.focus, journal: d.journal,
+    timeWeek: weekTotals([...d.time, ...autoBlocks(d.sessions)]), settings: d.settings, learn: d.suggest, seed: `${dayKey()}:${round}` }),
+  [habits, A, d.sessions, d.moods, d.moodTags, d.tasks, d.focus, d.journal, d.time, d.settings, d.suggest, round]) // eslint-disable-line react-hooks/exhaustive-deps
+  const tuned = useMemo(() => topInterests(learnModel({ habits, habitDone, learn: d.suggest })), [habits, d.suggest]) // eslint-disable-line react-hooks/exhaustive-deps
+  const hiddenCount = Object.keys(d.suggest?.hidden || {}).length
+  const pages = Math.max(1, Math.ceil(ideas.length / PAGE))
+  const shown = ideas.slice((page % pages) * PAGE, (page % pages) * PAGE + PAGE)
+  if (!ideas.length && !hiddenCount) return null
+  const add = s => {
+    const h = addHabit({ name: s.name, icon: s.icon, color: s.color, auto: s.auto || null, suggestKey: s.key })
+    suggestFeedback('add', s.key, h.id)
+    if (s.setGoal) updateSettings({ screenGoal: s.setGoal })
+  }
+  const dismiss = s => { suggestFeedback('dismiss', s.key); toast('Got it. You won’t see that one again.', { icon: '👋' }) }
+  const more = () => { if (page + 1 >= pages) { setPage(0); setRound(r => r + 1) } else setPage(p => p + 1) }
   return (
     <div className="suggest">
       <div className="section-row"><h2 className="section"><Icon name="sparkle" size={18} /> Suggested for you</h2>
-        {ideas.length > 1 && <button className="link" onClick={() => ideas.slice(0, 3).forEach(add)}>Add top 3</button>}</div>
-      <div className="hscroll">
-        {ideas.map(s => (
+        {shown.length > 1 && <button className="link" onClick={() => shown.slice(0, 3).forEach(add)}>Add top 3</button>}</div>
+      {tuned.length > 0 && <p className="muted small suggest-tuned">Tuned to you on this device: {tuned.join(' · ')}</p>}
+      {shown.length > 0 && <div className="hscroll">
+        {shown.map(s => (
           <div key={s.key} className="card idea" style={{ '--c': s.color }}>
-            <div className="idea-top"><span className="habit-icon">{s.icon}</span>{s.auto && <span className="tag auto">auto-tracked</span>}</div>
+            <div className="idea-top"><span className="habit-icon">{s.icon}</span>
+              <span className="idea-tags">{s.auto && <span className="tag auto">auto-tracked</span>}
+                <button className="icon-btn idea-x" onClick={() => dismiss(s)} aria-label={`Don’t suggest ${s.name}`}><Icon name="x" size={16} /></button></span></div>
             <b>{s.name}</b><p className="muted small">{s.why}</p>
             <button className="ghost" onClick={() => add(s)}><Icon name="plus" size={16} stroke={2.4} /> Add</button>
           </div>
         ))}
+      </div>}
+      <div className="suggest-foot">
+        {ideas.length > 0 && <button className="link" onClick={more}>↻ More ideas</button>}
+        {hiddenCount > 0 && <button className="link muted" onClick={() => { restoreSuggestions(); toast(`Restored ${hiddenCount} hidden suggestion${hiddenCount > 1 ? 's' : ''}`) }}>{hiddenCount} hidden · restore</button>}
       </div>
     </div>
   )

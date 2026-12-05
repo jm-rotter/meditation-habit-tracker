@@ -13,10 +13,11 @@ React + Vite web app (installable PWA) that also ships as an **Android app** via
 **Focus & planning**
 - **Today planner**: a timeline of planned blocks next to what you actually did, with one-tap scheduling of important tasks.
 - **Eisenhower matrix** with list view and due dates.
-- **Focus timer** (25/5, 50/10, 90/15 or custom), linked to tasks, with focus sounds. Rounds are logged to your day automatically. Lock your phone and put it away: on Android an exact alarm rings at the end of each round and break, a lock-screen countdown shows the time left, and the session resumes correctly if the app was closed.
+- **Focus timer** (25/5, 50/10, 90/15 or custom), linked to tasks, with focus sounds. Rounds are logged to your day automatically. Lock your phone and put it away: on Android an exact alarm rings when each study round ends and again when the break ends, a lock-screen countdown shows the time left, and the session resumes correctly if the app was closed.
 
 **Habits & insights**
-- Habits that **track themselves** (meditation, focus, journal, screen limit, phone-free nights, tasks, mood), auto-suggested from your data.
+- Habits that **track themselves** (meditation, focus, journal, screen limit, phone-free nights, tasks, mood).
+- **Suggestions that learn from you, on device**: ~60 ideas ranked by a small Bayesian model (Thompson sampling) that learns from what you add, dismiss and actually keep, plus your phone use, mood tags, sleep, tasks and time of day. Dismiss any idea with ×; nothing leaves your phone. See `src/suggest.js`.
 - Day log, weekly review (with highlights and ideas for next week; shareable), 24 achievements, and activity rings on Home.
 - **Phone insights** (Android): screen time, categories, top apps, pickups, late-night use, trends and plain-language findings. Read on-device; nothing is uploaded.
 

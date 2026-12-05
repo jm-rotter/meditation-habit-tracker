@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useData } from './data.jsx'
 import { analyze, fmtDur } from './phone.js'
 import { evaluateBadges } from './badges.js'
-import { suggestHabits } from './habitAuto.js'
+import { suggestHabits } from './suggest.js'
 import { autoBlocks, segmentsForDay, totalsOf, TIME_CATS } from './timelog.js'
 import { addDays, dayKey, parseKey } from './store.js'
 import { MOODS } from './content.js'
@@ -40,7 +40,7 @@ export default function Weekly() {
     const bestDay = cur.reduce((b, k) => ((d.minutesByDay[k] || 0) + (d.focusByDay[k] || 0) > (b ? (d.minutesByDay[b] || 0) + (d.focusByDay[b] || 0) : -1) ? k : b), null)
     const newBadges = evaluateBadges(d).filter(b => b.at && cur.includes(b.at))
     const journal = d.journal.filter(j => cur.includes(j.date)).length
-    const ideas = suggestHabits({ habits: d.habits, A, sessions: d.sessions, moods: d.moods, tasks: d.tasks, timeWeek: cur.map(k => ({ key: k, totals: totalsOf(segmentsForDay(allBlocks, k)) })), settings: d.settings }).slice(0, 3)
+    const ideas = suggestHabits({ habits: d.habits, habitDone: d.habitDone, A, sessions: d.sessions, moods: d.moods, moodTags: d.moodTags, tasks: d.tasks, focus: d.focus, journal: d.journal, learn: d.suggest, timeWeek: cur.map(k => ({ key: k, totals: totalsOf(segmentsForDay(allBlocks, k)) })), settings: d.settings }).slice(0, 3)
     const daysMeditated = cur.filter(k => d.minutesByDay[k] > 0).length
     return { med, medP, foc, focP, tasks, tasksP, mood, moodP, habitRate, habitRateP, A, timeTotals, bestDay, newBadges, journal, ideas, daysMeditated }
   }, [d]) // eslint-disable-line react-hooks/exhaustive-deps
