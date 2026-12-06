@@ -438,6 +438,11 @@ public class PhoneUsagePlugin extends Plugin {
                 .putInt("habitsTotal", call.getInt("habitsTotal", 0))
                 .putString("next", call.getString("next", ""))
                 .putInt("tasksLeft", call.getInt("tasksLeft", 0))
+                .putString("nextAt", call.getString("nextAt", ""))
+                .putLong("nextEnd", call.getData().optLong("nextEnd", 0))
+                .putString("goalsLine", call.getString("goalsLine", ""))
+                .putString("sleepLine", call.getString("sleepLine", ""))
+                .putString("habitsList", call.getString("habitsList", ""))
                 .apply();
         executor.execute(() -> { try { CalmWidgetProvider.refreshAll(c); } catch (Exception ignored) {} });
         call.resolve();
