@@ -1,4 +1,4 @@
-import { upNext, focusByTask, toggleSub } from '../src/focusPick.js'
+import { upNext, toggleSub } from '../src/focusPick.js'
 
 const TODAY = '2026-12-06'
 let pass = 0, fail = 0
@@ -12,8 +12,6 @@ const ids = r => ({ cont: r.cont?.id ?? null, picks: r.picks.map(t => t.id) })
 // empty data never crashes
 eq('empty', ids(upNext([], [], TODAY)), { cont: null, picks: [] })
 eq('undefined args', ids(upNext(undefined, undefined, TODAY)), { cont: null, picks: [] })
-eq('empty stats', focusByTask([], []), [])
-eq('undefined stats', focusByTask(), [])
 
 const tasks = [
   { id: 'a', title: 'Late report', due: '2026-12-04', done: false, created: 1 },
@@ -33,19 +31,14 @@ eq('all done', ids(upNext(tasks.map(t => ({ ...t, done: true })), [], TODAY)), {
 
 // continue the last focused task when it's still open, and don't repeat it in picks
 const f = (ts, taskId, label = 'x', minutes = 25) => ({ id: String(ts), ts, taskId, label, minutes })
-eq('continue last', ids(upNext(tasks, [f(1, 'e'), f(2, 'b')], TODAY)), { cont: 'b', picks: ['a', 'c', 'e', 'f'] })
-eq('continue by ts not order', ids(upNext(tasks, [f(5, 'e'), f(2, 'b')], TODAY)), { cont: 'e', picks: ['a', 'b', 'c', 'f'] })
+eq('continue last', ids(upNext(tasks, [f(1, 'e'), f(2, 'b')], TODAY)), { cont: 'b', picks: ['a', 'c', 'e'] })
+eq('n=3 counts the continue row', ids(upNext(tasks, [f(2, 'b')], TODAY, 3)), { cont: 'b', picks: ['a', 'c'] })
+eq('n=3 without continue', ids(upNext(tasks, [], TODAY, 3)), { cont: null, picks: ['a', 'b', 'c'] })
+eq('continue by ts not order', ids(upNext(tasks, [f(5, 'e'), f(2, 'b')], TODAY)), { cont: 'e', picks: ['a', 'b', 'c'] })
 eq('last without task skipped', ids(upNext(tasks, [f(1, 'c'), f(2, null)], TODAY)).cont, 'c')
 eq('last task done -> no continue', ids(upNext(tasks, [f(1, 'b'), f(2, 'd')], TODAY)).cont, null)
 eq('last task deleted -> no continue', ids(upNext(tasks, [f(1, 'zzz')], TODAY)).cont, null)
 eq('no ts uses array order', ids(upNext(tasks, [{ taskId: 'e', minutes: 5 }, { taskId: 'c', minutes: 5 }], TODAY)).cont, 'c')
-
-// stats: grouped by task id, current title wins, so renames don't split stats
-const focus = [f(1, 'a', 'Old name', 25), f(2, 'a', 'Late report', 25), f(3, null, 'Deep work', 30), f(4, null, 'Deep work', 10), f(5, 'gone', 'Deleted task', 15)]
-eq('rename grouping', focusByTask(focus, tasks), [['Late report', 50], ['Deep work', 40], ['Deleted task', 15]])
-eq('label not merged with same-named task', focusByTask([f(1, 'a', 'Late report', 10), f(2, null, 'Late report', 5)], tasks), [['Late report', 10], ['Late report', 5]])
-eq('untitled', focusByTask([{ minutes: 3 }], []), [['Untitled', 3]])
-eq('top 5', focusByTask([1, 2, 3, 4, 5, 6].map(i => f(i, null, `L${i}`, i)), []).map(x => x[0]), ['L6', 'L5', 'L4', 'L3', 'L2'])
 
 // subtask toggling
 const subs = [{ id: 's1', title: 'Outline', done: true }, { id: 's2', title: 'Draft', done: false }]
