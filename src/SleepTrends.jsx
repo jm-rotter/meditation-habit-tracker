@@ -5,10 +5,13 @@ import { Sheet } from './ui.jsx'
 import { MOODS } from './content.js'
 import { addDays, dayKey, parseKey } from './store.js'
 import { trends, fmtSleep, fmtTime } from './sleepLog.js'
+import { consistency } from './bedtimeStats.js'
 import { SleepTimes } from './SleepCheckin.jsx'
 
 const H = 3600000
 const clock = m => fmtTime(new Date(2000, 0, 1, Math.floor(m / 60), m % 60).getTime())
+const week14 = (sleep, today) => Array.from({ length: 14 }, (_, i) => sleep?.[dayKey(addDays(parseKey(today), -i))]).filter(Boolean)
+const clock24 = hm => { const [h, m] = hm.split(':').map(Number); return clock(h * 60 + m) }
 const moodName = v => MOODS[Math.min(4, Math.max(0, Math.round(v) - 1))][1].toLowerCase()
 
 /** Insights: how you've been sleeping, how steady your bedtime is, and what goes with longer nights. */
@@ -20,13 +23,14 @@ export default function SleepTrends() {
   const target = settings.sleepTarget || 8
   const t = trends(sleep, { today, target, moods, focusByDay })
   const week = Array.from({ length: 7 }, (_, i) => dayKey(addDays(parseKey(today), i - 6)))
+  const bedC = consistency(week14(sleep, today))
   const long = `${fmtSleep(t.threshold)}+`
 
   const save = (k, r) => {
     const was = sleep[k]
     setSleepEntry(k, { bed: r.bed, wake: r.wake, ms: r.ms, source: 'manual', confirmed: true })
     setLogDay(null)
-    toast(`Logged ${fmtSleep(r.ms)} of sleep`, { icon: '🌙', action: { label: 'Undo', onClick: () => setSleepEntry(k, was || null) } })
+    toast(was ? `Updated to ${fmtSleep(r.ms)} of sleep` : `Logged ${fmtSleep(r.ms)} of sleep`, { icon: '🌙', action: { label: 'Undo', onClick: () => setSleepEntry(k, was || null) } })
   }
 
   return (
@@ -57,7 +61,7 @@ export default function SleepTrends() {
             <div className="stats two sleep-stats">
               <div className="stat-tile"><b>{t.avg7 ? fmtSleep(t.avg7) : '–'}</b><span>7-day average</span></div>
               <div className="stat-tile"><b>{fmtSleep(t.avg30)}</b><span>30-day average</span></div>
-              <div className="stat-tile"><b>{t.bedAvg == null ? '–' : clock(t.bedAvg)}</b><span>{t.spread == null ? 'usual bedtime' : `usual bedtime, give or take ${t.spread}m`}</span></div>
+              <div className="stat-tile"><b>{bedC ? clock24(bedC.typical) : '–'}</b><span>{bedC ? `bedtime · ${bedC.label}, give or take ${bedC.spreadMin}m` : 'Log a few more nights to see how steady your bedtime is'}</span></div>
               <div className="stat-tile"><b>{t.debt > 0 ? fmtSleep(t.debt) : 'None'}</b><span>{t.debt > 0 ? 'short of your goal this week' : 'sleep debt this week'}</span></div>
             </div>
             {(t.mood || t.focus) && <div className="sleep-links">
@@ -76,7 +80,7 @@ export default function SleepTrends() {
           </div>}
       {logDay && (
         <Sheet title={logDay === today ? 'Last night' : `Night before ${parseKey(logDay).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}`} onClose={() => setLogDay(null)}>
-          <SleepTimes key={logDay} day={logDay} initial={sleep[logDay]?.bed ? sleep[logDay] : null} onSave={r => save(logDay, r)} />
+          <SleepTimes key={logDay} day={logDay} initial={sleep[logDay]?.bed ? sleep[logDay] : null} saveLabel={sleep[logDay] ? 'Update' : 'Save'} onSave={r => save(logDay, r)} />
           {sleep[logDay] && <button type="button" className="link sleep-clear" onClick={() => { const was = sleep[logDay], k = logDay; setSleepEntry(k, null); setLogDay(null); toast('Night removed', { action: { label: 'Undo', onClick: () => setSleepEntry(k, was) } }) }}>Remove this night</button>}
         </Sheet>
       )}

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useData } from './data.jsx'
 import { useUX, haptic } from './ux.jsx'
-import { MOODS } from './content.js'
 import { addDays, dayKey, parseKey } from './store.js'
 import { estimate, fromClock, clockOf, fmtSleep, fmtTime, needsCheckin } from './sleepLog.js'
 import Icon from './Icon.jsx'
@@ -28,14 +27,13 @@ export function SleepTimes({ day, initial, onSave, onCancel, saveLabel = 'Save' 
 
 /** Morning check-in on Today: confirm the phone's estimate in one tap, adjust it, or enter it by hand. */
 export default function SleepCheckin() {
-  const { sleep, phone, settings, updateSettings, setSleepEntry, moods, setMood } = useData()
+  const { sleep, phone, settings, updateSettings, setSleepEntry } = useData()
   const { toast } = useUX()
   const [adjust, setAdjust] = useState(false)
   const today = dayKey()
   if (!needsCheckin(sleep, today, new Date().getHours(), settings.sleepSkip)) return null
   const prev = dayKey(addDays(parseKey(today), -1))
   const est = estimate(phone?.days?.[prev], phone?.days?.[today])
-  const mood = moods[today]
 
   const save = (r, source) => {
     setSleepEntry(today, { bed: r.bed, wake: r.wake, ms: r.ms, source, confirmed: true })
@@ -65,12 +63,6 @@ export default function SleepCheckin() {
             <button type="button" className="ghost small-btn grow" onClick={() => setAdjust(true)}>Adjust</button>
           </div>
         : <SleepTimes day={today} initial={est} onSave={r => save(r, 'manual')} onCancel={est ? () => setAdjust(false) : null} />}
-      <div className="sleep-mood">
-        <span className="muted small">Mood</span>
-        {MOODS.map(([e, l], i) => (
-          <button key={l} type="button" className={`sleep-mood-btn ${mood === i + 1 ? 'on' : ''}`} onClick={() => { setMood(i + 1); haptic() }} aria-label={`Mood: ${l}`} aria-pressed={mood === i + 1}>{e}</button>
-        ))}
-      </div>
     </div>
   )
 }
