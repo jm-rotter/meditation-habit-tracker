@@ -40,6 +40,7 @@ const STORES = {
   suggest: ['ch.suggest', { events: [], hidden: {} }],
   adapt: ['ch.adapt', { dismissed: {}, log: [] }],
   sleep: ['ch.sleep', {}], // feature: q-sleep · { [wakeDayKey]: { bed, wake, ms, source, confirmed } }
+  goals: ['ch.goals', []], // feature: q-goals · { id, text, rule (goalParse.js), created, paused?, habitId? }
 }
 
 const listOps = set => ({
@@ -55,8 +56,8 @@ export function DataProvider({ children }) {
     const [v, set] = useStored(key, def)
     st[name] = v; st['set' + name[0].toUpperCase() + name.slice(1)] = set
   }
-  const { settings, sessions, moods, moodTags, habits, tasks, time, phone, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt, sleep } = st
-  const { setSettings, setSessions, setMoods, setMoodTags, setHabits, setTasks, setTime, setPhone, setFocus, setPlans, setJournal, setPrograms, setBadges, setBlocker, setMix, setSuggest, setAdapt, setSleep } = st
+  const { settings, sessions, moods, moodTags, habits, tasks, time, phone, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals } = st
+  const { setSettings, setSessions, setMoods, setMoodTags, setHabits, setTasks, setTime, setPhone, setFocus, setPlans, setJournal, setPrograms, setBadges, setBlocker, setMix, setSuggest, setAdapt, setSleep, setGoals } = st
 
   const value = useMemo(() => {
     const minutesByDay = {}
@@ -70,6 +71,7 @@ export function DataProvider({ children }) {
       blocker: { ...DEFAULT_BLOCKER, ...blocker },
       sessions, moods, moodTags, habits, tasks, minutesByDay, focusByDay, phone, time, focus, plans, journal, programs, badges, mix, suggest, adapt,
       sleep,
+      goals: Array.isArray(goals) ? goals : [],
       habitDone: (h, date) => {
         if (h.done[date]) return true
         const d = phone.days[date], goal = settings.screenGoal
@@ -180,6 +182,11 @@ export function DataProvider({ children }) {
         for (const [k, v] of Object.entries(r.apps)) apps[k] = { ...apps[k], ...v, icon: v.icon || apps[k]?.icon }
         return { ...p, days, apps, syncedAt: r.generatedAt }
       }),
+      // feature: q-goals. removeGoal returns { goal, index } for Undo via restoreGoal
+      addGoal: g => { const item = { id: uid(), created: Date.now(), ...g }; setGoals(l => [...(l || []), item]); return item },
+      updateGoal: (id, p) => setGoals(l => (l || []).map(x => (x.id === id ? { ...x, ...p } : x))),
+      removeGoal: id => { const index = goals.findIndex(x => x.id === id); setGoals(l => (l || []).filter(x => x.id !== id)); return { goal: goals[index], index } },
+      restoreGoal: ({ goal, index }) => goal && setGoals(l => { const n = (l || []).filter(x => x.id !== goal.id); n.splice(Math.max(0, index), 0, goal); return n }),
       setAppCategory: (pkg, cat) => setPhone(p => ({ ...p, overrides: { ...p.overrides, [pkg]: cat } })),
       exportAll: () => JSON.stringify({ version: 2, ...Object.fromEntries(Object.keys(STORES).map(k => [k, st[k]])) }, null, 2),
       importAll: json => {
