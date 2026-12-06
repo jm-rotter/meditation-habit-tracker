@@ -24,6 +24,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -42,6 +43,9 @@ public class PhoneUsagePlugin extends Plugin {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private static final long HOUR = 3600_000L;
     private static final long MICRO_SESSION_MS = 30_000L;
+    private static final long APP_HOURLY_MIN_MS = 60_000L;   // per-app hourly only for apps used over 1 min that day
+    private static final long SCREEN_OFF_MIN_MS = 20 * 60_000L; // overnight gaps: screen off for 20 min or more
+    private static final int SCREEN_OFF_MAX = 50;             // per day
 
     // UsageEvents.Event ids (several are not exposed as public constants on every API level)
     private static final int EV_RESUMED = 1;          // ACTIVITY_RESUMED / MOVE_TO_FOREGROUND
@@ -111,6 +115,9 @@ public class PhoneUsagePlugin extends Plugin {
         final long[] hourly = new long[24];
         final Map<String, Long> apps = new HashMap<>();
         final Map<String, Integer> launches = new HashMap<>();
+        final Map<String, Long> firstUse = new HashMap<>();     // package -> first foreground ms this day
+        final Map<String, long[]> appHourly = new HashMap<>();  // package -> 24 hourly ms buckets
+        final ArrayList<long[]> screenOff = new ArrayList<>();  // [start, end] gaps, see addScreenOff
     }
 
     private JSObject compute(int numDays, boolean wantIcons) {
@@ -137,6 +144,7 @@ public class PhoneUsagePlugin extends Plugin {
         Map<String, Long> open = new HashMap<>();   // package -> resume timestamp
         String lastFg = null;
         long screenOnAt = -1;
+        long screenOffAt = -1;
         long earliestSeen = Long.MAX_VALUE;
 
         while (events.hasNextEvent()) {
@@ -159,6 +167,8 @@ public class PhoneUsagePlugin extends Plugin {
                     if (s != null) addInterval(buckets, dayStarts, pkg, s, t);
                     break;
                 case EV_SCREEN_ON:
+                    if (screenOffAt > 0) addScreenOff(buckets, dayStarts, screenOffAt, t);
+                    screenOffAt = -1;
                     screenOnAt = t;
                     Day dOn = bucketFor(buckets, dayStarts, t);
                     if (dOn != null) { dOn.screenOns++; if (dOn.firstOn < 0) dOn.firstOn = t; }
@@ -177,8 +187,11 @@ public class PhoneUsagePlugin extends Plugin {
                         }
                     }
                     screenOnAt = -1;
+                    if (screenOffAt < 0) screenOffAt = t; // repeated OFFs: the gap began at the first one
                     break;
                 case EV_KEYGUARD_HIDDEN:
+                    // an unlock means the screen is on, even if the SCREEN_INTERACTIVE event was lost
+                    if (screenOffAt > 0) { addScreenOff(buckets, dayStarts, screenOffAt, t); screenOffAt = -1; }
                     Day dK = bucketFor(buckets, dayStarts, t);
                     if (dK != null) dK.unlocks++;
                     break;
@@ -210,6 +223,10 @@ public class PhoneUsagePlugin extends Plugin {
             o.put("lastOff", b.lastOff);
             JSArray h = new JSArray(); for (long v : b.hourly) h.put(v);
             o.put("hourly", h);
+            JSArray off = new JSArray();
+            java.util.Collections.sort(b.screenOff, (x, y) -> Long.compare(x[0], y[0]));
+            for (long[] g : b.screenOff) { JSArray p = new JSArray(); p.put(g[0]); p.put(g[1]); off.put(p); }
+            o.put("screenOff", off);
             JSObject apps = new JSObject();
             for (Map.Entry<String, Long> en : b.apps.entrySet()) {
                 if (en.getValue() < 1000) continue;
@@ -217,6 +234,13 @@ public class PhoneUsagePlugin extends Plugin {
                 a.put("ms", en.getValue());
                 Integer l = b.launches.get(en.getKey());
                 a.put("launches", l == null ? 0 : l);
+                Long fu = b.firstUse.get(en.getKey());
+                a.put("firstUse", fu == null ? -1 : fu);
+                long[] ah = b.appHourly.get(en.getKey());
+                if (ah != null && en.getValue() >= APP_HOURLY_MIN_MS) {
+                    JSArray ahj = new JSArray(); for (long v : ah) ahj.put(v);
+                    a.put("hourly", ahj);
+                }
                 apps.put(en.getKey(), a);
                 totals.merge(en.getKey(), en.getValue(), Long::sum);
             }
@@ -280,9 +304,42 @@ public class PhoneUsagePlugin extends Plugin {
                 b.hourly[hour] += len;
                 if (hour < 5) b.night += len; // 00:00-05:00
                 b.apps.merge(pkg, len, Long::sum);
+                b.firstUse.merge(pkg, t, Math::min);
+                long[] ah = b.appHourly.get(pkg);
+                if (ah == null) { ah = new long[24]; b.appHourly.put(pkg, ah); }
+                ah[hour] += len;
             }
             t = next;
         }
+    }
+
+    /**
+     * Records a screen-off gap [from,to) in the day it started, if it lasted 20 min or more and overlaps
+     * that day's night window (before 12:00, or from 18:00 on, which runs into the next morning).
+     * Keeps the longest SCREEN_OFF_MAX per day.
+     */
+    private static void addScreenOff(Day[] buckets, long[] dayStarts, long from, long to) {
+        if (to - from < SCREEN_OFF_MIN_MS) return;
+        Day b = bucketFor(buckets, dayStarts, from);
+        if (b == null) return;
+        Calendar c = Calendar.getInstance(); c.setTimeInMillis(from);
+        c.set(Calendar.HOUR_OF_DAY, 12); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
+        long noon = c.getTimeInMillis();
+        c.set(Calendar.HOUR_OF_DAY, 18);
+        long evening = c.getTimeInMillis();
+        if (from >= noon && to <= evening) return; // an afternoon gap, not part of a night
+        long len = to - from;
+        if (b.screenOff.size() >= SCREEN_OFF_MAX) {
+            int min = 0;
+            for (int i = 1; i < b.screenOff.size(); i++) {
+                long[] g = b.screenOff.get(i), m = b.screenOff.get(min);
+                if (g[1] - g[0] < m[1] - m[0]) min = i;
+            }
+            long[] m = b.screenOff.get(min);
+            if (m[1] - m[0] >= len) return;
+            b.screenOff.remove(min);
+        }
+        b.screenOff.add(new long[]{from, to});
     }
 
     // ---------------- app list (for the blocker picker) ----------------

@@ -13,7 +13,8 @@ import Icon from './Icon.jsx'
 import AIIdeas from './AIIdeas.jsx'
 import { WEEKDAYS, habitStats, isDue, isScheduled, isSkipped, scheduleLabel, scheduleOf, weekProgress, weekStartOf } from './habitStats.js'
 import { ensureReminderPermission } from './habitReminders.js'
-import { useHabitToggle } from './habitToggle.js'
+import { useHabitStep, useHabitToggle } from './habitToggle.js'
+import { COUNT_MAX, GOAL_MAX, GOAL_MIN, UNIT_MAX, countOn, goalOf } from './habitAmount.js'
 import { isNative } from './native.js'
 
 function HabitSheet({ habit, onClose }) {
@@ -28,6 +29,10 @@ function HabitSheet({ habit, onClose }) {
   const [days, setDays] = useState(s0.days || [1, 3, 5])
   const [count, setCount] = useState(s0.count || 3)
   const [remind, setRemind] = useState(habit?.remind || '')
+  const g0 = goalOf(habit)
+  const [amt, setAmt] = useState(!!g0)
+  const [goalN, setGoalN] = useState(g0?.n || habit?.goal?.n || 8)
+  const [unit, setUnit] = useState(g0?.unit || habit?.goal?.unit || '')
   const ws = weekStartOf(settings)
   const order = Array.from({ length: 7 }, (_, i) => (i + ws) % 7)
   const toggleDay = d => setDays(l => (l.includes(d) ? (l.length > 1 ? l.filter(x => x !== d) : l) : [...l, d].sort()))
@@ -35,7 +40,8 @@ function HabitSheet({ habit, onClose }) {
     e.preventDefault()
     if (!name.trim()) return
     const schedule = type === 'days' ? { type, days } : type === 'weekly' ? { type, count } : { type: 'daily' }
-    const data = { name: name.trim(), icon, color, auto: auto || null, schedule, remind: remind || null }
+    const goal = amt && !auto ? { n: goalN, unit: unit.trim() || 'times' } : null // counts are kept either way
+    const data = { name: name.trim(), icon, color, auto: auto || null, schedule, remind: remind || null, ...(goal || habit?.goal ? { goal } : {}) }
     habit ? updateHabit(habit.id, data) : addHabit(data)
     onClose()
     if (remind && remind !== habit?.remind && !(await ensureReminderPermission())) toast('Notifications are off. Allow them in system settings to get reminders.', { icon: '🔕', ms: 4500 })
@@ -58,6 +64,22 @@ function HabitSheet({ habit, onClose }) {
           <b>{count}×</b><span className="muted">a week</span>
           <button type="button" className="icon-btn" disabled={count >= 6} onClick={() => setCount(c => c + 1)} aria-label="More times"><Icon name="plus" size={18} stroke={2.4} /></button>
         </div>}
+        {!auto && <>
+          <h3 className="label">Daily amount</h3>
+          <div className="remind-row">
+            <span className="grow">Count an amount<span className="muted small block">{amt ? 'Tap once per step. Done when you reach the goal.' : 'e.g. 8 glasses of water, 20 pages'}</span></span>
+            <Toggle on={amt} onChange={setAmt} label="Count an amount" />
+          </div>
+          {amt && <div className="amt-goal">
+            <span className="muted small">Goal per day</span>
+            <div className="stepper">
+              <button type="button" className="icon-btn" disabled={goalN <= GOAL_MIN} onClick={() => setGoalN(n => Math.max(GOAL_MIN, n - 1))} aria-label="Smaller goal">−</button>
+              <b aria-live="polite">{goalN}</b>
+              <button type="button" className="icon-btn" disabled={goalN >= GOAL_MAX} onClick={() => setGoalN(n => Math.min(GOAL_MAX, n + 1))} aria-label="Bigger goal"><Icon name="plus" size={18} stroke={2.4} /></button>
+            </div>
+            <input className="amt-unit" value={unit} onChange={e => setUnit(e.target.value)} maxLength={UNIT_MAX} placeholder="times" aria-label="Unit" />
+          </div>}
+        </>}
         {isNative && <>
           <h3 className="label">Reminder</h3>
           <div className="remind-row">
@@ -132,6 +154,9 @@ const REST_CAP = 4
 const restsIn30 = (h, done) => lastDays(30).filter(k => isSkipped(h, k) && !done(k) && isScheduled(h, k)).length
 const dayState = (h, k, done) => (done(k) ? 'done' : isSkipped(h, k) ? 'rest day' : 'not done')
 const restCls = (h, k, done) => (isSkipped(h, k) && !done(k) ? 'skip' : '')
+/** amount habits: a day with some steps but short of the goal */
+const partCls = (h, k, done) => (!done(k) && h.counts?.[k] > 0 && goalOf(h) ? 'part' : '')
+const amtState = (h, k, done) => { const g = goalOf(h); return g && !done(k) && h.counts?.[k] > 0 ? `${h.counts[k]} of ${g.n} ${g.unit}` : dayState(h, k, done) }
 
 /** GitHub-style year: 53 week columns × 7 weekday rows, scrolled to today */
 function Heatmap({ h, done, onToggle, weekStart }) {
@@ -154,14 +179,14 @@ function Heatmap({ h, done, onToggle, weekStart }) {
                 <span key={col[0] + 'm'} className="hm-month">{first ? parseKey(first).toLocaleDateString(undefined, { month: 'short' }) : ''}</span>,
                 ...col.map(k => (k > today
                   ? <span key={k} className="hm-cell future" />
-                  : <button key={k} className={`hm-cell ${done(k) ? 'on' : ''} ${restCls(h, k, done)} ${isScheduled(h, k) ? '' : 'off'} ${k === today ? 'today' : ''}`}
-                    onClick={() => onToggle(k)} aria-label={`${shortDate(k)}: ${dayState(h, k, done)}`} />)),
+                  : <button key={k} className={`hm-cell ${done(k) ? 'on' : ''} ${partCls(h, k, done)} ${restCls(h, k, done)} ${isScheduled(h, k) ? '' : 'off'} ${k === today ? 'today' : ''}`}
+                    onClick={() => onToggle(k)} aria-label={`${shortDate(k)}: ${amtState(h, k, done)}`} />)),
               ]
             })}
           </div>
         </div>
       </div>
-      <p className="muted small hm-foot"><span>{year} completion{year === 1 ? '' : 's'} in the last year</span><span>Tap a day to change it</span></p>
+      <p className="muted small hm-foot"><span>{year} completion{year === 1 ? '' : 's'} in the last year</span><span>{goalOf(h) ? 'Tap a day: done or clear' : 'Tap a day to change it'}</span></p>
     </div>
   )
 }
@@ -169,9 +194,10 @@ function Heatmap({ h, done, onToggle, weekStart }) {
 function HabitDetail({ habit: h, onClose, onEdit }) {
   const { habitDone, settings, updateHabit } = useData()
   const { toast } = useUX()
-  const toggle = useHabitToggle()
+  const toggle = useHabitToggle(), step = useHabitStep()
   const weekStart = weekStartOf(settings)
   const done = k => habitDone(h, k)
+  const g = goalOf(h), x = g && countOn(h, dayKey())
   const st = habitStats(h, done, { weekStart })
   const max = Math.max(1, ...st.byWeekday)
   const order = Array.from({ length: 7 }, (_, i) => (i + weekStart) % 7)
@@ -189,8 +215,17 @@ function HabitDetail({ habit: h, onClose, onEdit }) {
       <div className="hd-head" style={{ '--c': h.color }}>
         <span className="hd-icon">{h.icon}</span>
         <div className="grow"><h2 className="serif">{h.name}</h2>
-          <p className="muted small">{scheduleLabel(h)}{isNative && h.remind ? ` · ⏰ ${h.remind}` : ''}{h.auto ? ' · auto-tracked' : ''}</p></div>
+          <p className="muted small">{scheduleLabel(h)}{g ? ` · ${g.n} ${g.unit} a day` : ''}{isNative && h.remind ? ` · ⏰ ${h.remind}` : ''}{h.auto ? ' · auto-tracked' : ''}</p></div>
       </div>
+      {g && <div className="amt-today card" style={{ '--c': h.color }}>
+        <span className="grow"><b>Today</b><span className="muted small block">{x >= g.n ? 'Goal reached ✓' : `${g.n - x} to go`}</span></span>
+        <div className="stepper">
+          <button type="button" className="icon-btn" disabled={x <= 0} onClick={() => step(h, -1)} aria-label={`One less ${g.unit}`}>−</button>
+          <b aria-live="polite"><span className="amt-big">{x}/{g.n}</span> <small className="muted">{g.unit}</small></b>
+          <button type="button" className="icon-btn" disabled={x >= COUNT_MAX} onClick={() => step(h, 1)} aria-label={`One more ${g.unit}`}><Icon name="plus" size={18} stroke={2.4} /></button>
+        </div>
+        <div className="amt-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (x / g.n) * 100)}%` }} /></div>
+      </div>}
       <Heatmap h={h} done={done} onToggle={k => toggle(h, k)} weekStart={weekStart} />
       <div className="hd-stats" style={{ '--c': h.color }}>
         <div className="card stat-tile"><b><Icon name="flame" size={18} fill /> {st.streak}</b><span>{st.unit} streak</span></div>
@@ -213,7 +248,7 @@ function HabitDetail({ habit: h, onClose, onEdit }) {
 
 function HabitList() {
   const { habits, habitDone, settings } = useData()
-  const toggle = useHabitToggle()
+  const toggle = useHabitToggle(), step = useHabitStep()
   const [sheet, setSheet] = useState(null)
   const [open, setOpen] = useState(null)
   const week = lastDays(7)
@@ -232,19 +267,22 @@ function HabitList() {
           const s = scheduleOf(h), st = habitStats(h, done, { weekStart })
           const wp = s.type === 'weekly' && weekProgress(h, done, { weekStart })
           const units = `${st.unit}${st.streak === 1 ? '' : 's'}`, rests = restsIn30(h, done)
+          const g = goalOf(h), x = g && countOn(h, today)
           return (
             <div key={h.id} className="card habit" style={{ '--c': h.color }}>
               <div className="habit-top">
                 <button className="habit-main" onClick={() => setOpen(h.id)} aria-label={`Open ${h.name}`}>
                   <span className="habit-icon">{h.icon}</span>
                   <span className="grow"><span className="habit-name">{h.name} {h.auto && <span className="tag auto">auto</span>}</span>
-                    <span className="muted small"><Icon name="flame" size={13} fill /> {st.streak} {units} · {wp ? `${wp.count}/week · ${wp.done} this week` : `${s.type === 'days' ? scheduleLabel(h) : `best ${st.best}`} · ${st.rate}% (30d)`}{rests ? ` · ${rests} rest` : ''}</span></span>
+                    <span className="muted small"><Icon name="flame" size={13} fill /> {st.streak} {units} · {g ? `${x}/${g.n} ${g.unit} today · ${wp ? `${wp.done}/${wp.count} this week` : `${st.rate}% (30d)`}` : wp ? `${wp.count}/week · ${wp.done} this week` : `${s.type === 'days' ? scheduleLabel(h) : `best ${st.best}`} · ${st.rate}% (30d)`}{rests ? ` · ${rests} rest` : ''}</span></span>
                 </button>
-                <button className={`check lg ${done(today) ? 'on' : ''}`} onClick={() => toggle(h, today)} aria-label={`Toggle ${h.name} today`}>{done(today) && <Icon name="check" size={20} stroke={3} />}</button>
+                {g
+                  ? <button className={`check lg amt ${done(today) ? 'on' : ''}`} style={{ '--p': Math.min(1, x / g.n) }} disabled={x >= COUNT_MAX} onClick={() => step(h)} aria-label={`Add one to ${h.name}, ${x} of ${g.n} ${g.unit}`}>{done(today) ? <Icon name="check" size={20} stroke={3} /> : <span className="amt-x">{x}<small>/{g.n}</small></span>}</button>
+                  : <button className={`check lg ${done(today) ? 'on' : ''}`} onClick={() => toggle(h, today)} aria-label={`Toggle ${h.name} today`}>{done(today) && <Icon name="check" size={20} stroke={3} />}</button>}
               </div>
               <div className="week">
                 {week.map(k => (
-                  <button key={k} className={`day ${done(k) ? 'on' : ''} ${restCls(h, k, done)} ${k === today ? 'today' : ''} ${isScheduled(h, k) ? '' : 'off'}`} onClick={() => toggle(h, k)} aria-label={`${shortDate(k)}: ${dayState(h, k, done)}`}>
+                  <button key={k} className={`day ${done(k) ? 'on' : ''} ${partCls(h, k, done)} ${restCls(h, k, done)} ${k === today ? 'today' : ''} ${isScheduled(h, k) ? '' : 'off'}`} onClick={() => toggle(h, k)} aria-label={`${shortDate(k)}: ${amtState(h, k, done)}`}>
                     <small>{parseKey(k).toLocaleDateString(undefined, { weekday: 'narrow' })}</small><i />
                   </button>
                 ))}
