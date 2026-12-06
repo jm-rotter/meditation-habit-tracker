@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { DataProvider, useData } from './data.jsx'
 import { UXProvider, handleBack, useUX } from './ux.jsx'
 import Home from './Home.jsx'
@@ -16,14 +16,13 @@ import BlockerSetup from './Blocker.jsx'
 import Coach from './Coach.jsx'
 import QuickAdd from './QuickAdd.jsx'
 import { listenTaskReminders, snoozePatch as snoozeHour, syncTaskReminders } from './taskReminders.js'
-import { bucketOf, todayOrder } from './taskDates.js'
 import { FocusRunner, loadFocusRun } from './Focus.jsx'
 import { ProgramSheet } from './Programs.jsx'
 import { BREATHING, sessionById } from './content.js'
 import { evaluateBadges } from './badges.js'
 import { blocker as nativeBlocker, initNative, isNative, setStatusBar, updateWidget } from './native.js'
 import { dayKey } from './store.js'
-import { isDue, weekStartOf } from './habitStats.js'
+import { widgetPayload } from './widgetData.js'
 import { listenHabitReminders, syncHabitReminders } from './habitReminders.js'
 import { syncDigest } from './digestNotify.js' // feature: q-daily-digest
 import { quietOf } from './digest.js'
@@ -70,7 +69,7 @@ function useBadgeWatcher() {
 function Shell() {
   const data = useData()
   const { toast } = useUX()
-  const { settings, addSession, completeProgramDay, blocker, todayMinutes, todayFocus, streak, phone, habits, habitDone, tasks } = data
+  const { settings, addSession, completeProgramDay, blocker, phone, habits, habitDone, tasks } = data
   const [tab, setTab] = useState('home')
   const [sub, setSub] = useState({})          // initial sub-view per tab (deep links)
   const [pick, setPick] = useState(null)      // session chosen, awaiting options
@@ -118,15 +117,9 @@ function Shell() {
 
   // keep native blocker config + widget in sync with app data
   useEffect(() => { if (isNative) nativeBlocker.configure(blockerConfig(blocker, data.goals, phone)) }, [blocker, data.goals, phone.apps, phone.overrides, phone.days]) // feature: q-goal-blocks
-  const phoneToday = phone.days[dayKey()]
-  const dueToday = habits.filter(h => isDue(h, dayKey(), k => habitDone(h, k), { weekStart: weekStartOf(settings) }))
-  const habitsDone = dueToday.filter(h => habitDone(h, dayKey())).length
   const todayKey = dayKey()
-  const todayTasks = tasks.filter(t => !t.done && bucketOf(t, todayKey) === 'today').sort(todayOrder(todayKey))
-  useEffect(() => {
-    if (!isNative) return
-    updateWidget({ minutes: Math.round(todayMinutes), goal: settings.goal, streak, focus: Math.round(todayFocus), screenMs: phoneToday?.totalMs || 0, habitsDone, habitsTotal: dueToday.length, next: todayTasks[0]?.title || '', tasksLeft: todayTasks.length })
-  }, [todayMinutes, settings.goal, streak, todayFocus, phoneToday?.totalMs, habitsDone, dueToday.length, todayTasks[0]?.title, todayTasks.length])
+  const widget = useMemo(() => JSON.stringify(widgetPayload(data)), [data]) // feature: q-widget-plus
+  useEffect(() => { if (isNative) updateWidget(JSON.parse(widget)) }, [widget])
 
   // per-habit reminders: reschedule when anything that shapes them changes; Done action ticks the habit
   const reminderSig = JSON.stringify(habits.map(h => [h.id, h.remind, h.schedule, h.name, h.icon, h.pausedFrom, h.pausedUntil]))
