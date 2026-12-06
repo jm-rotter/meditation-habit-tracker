@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo } from 'react'
 import { useStored, dayKey, streakOf, uid } from './store.js'
 import { resolveVoice } from './audio.js'
 import { rollForward, snoozePatch } from './taskDates.js'
+import { matchEntry } from './focusLog.js'
 
 const Ctx = createContext(null)
 export const useData = () => useContext(Ctx)
@@ -168,7 +169,12 @@ export function DataProvider({ children }) {
         const ids = new Set(l.map(t => t.id))
         return [...snaps.filter(s => !ids.has(s.id)), ...kept]
       }),
-      addFocus: f => setFocus(l => [...l, { id: uid(), date: dayKey(), ts: Date.now(), ...f }]),
+      addFocus: f => { const item = { id: uid(), date: dayKey(), ts: Date.now(), ...f }; setFocus(l => [...l, item]); return item },
+      // feature: q-focus-log. `key` is an id or the entry object itself (old backups have no id: matched by reference).
+      // Callers keep the entry they removed and pass it to restoreFocus for Undo.
+      updateFocus: (key, patch) => setFocus(l => l.map(f => (matchEntry(f, key) ? { ...f, ...patch } : f))),
+      removeFocus: key => setFocus(l => l.filter(f => !matchEntry(f, key))),
+      restoreFocus: f => setFocus(l => [...l, f]),
       addPlan: plansOps.add, updatePlan: plansOps.update, removePlan: plansOps.remove,
       addJournal: j => journalOps.add({ date: dayKey(), ts: Date.now(), ...j }), updateJournal: journalOps.update, removeJournal: journalOps.remove,
       completeProgramDay: (pid, idx) => setPrograms(p => ({ ...p, [pid]: { started: p[pid]?.started || Date.now(), done: { ...(p[pid]?.done || {}), [idx]: dayKey() } } })),
