@@ -3,8 +3,8 @@ import { useData, quadrantOf } from './data.jsx'
 import { AMBIENTS, MIXES, bell, startLayer, stopAllLayers } from './audio.js'
 import { dayKey, lastDays, parseKey, streakOf } from './store.js'
 import { fmtSpan } from './timelog.js'
-import { blocker as nativeBlocker, focusTimer, isNative, keepAwake } from './native.js'
-import { Chips, Ring, Segmented, Sheet, Toggle } from './ui.jsx'
+import { blocker as nativeBlocker, focusTimer, isNative } from './native.js'
+import { Chips, Ring, Segmented, Sheet } from './ui.jsx'
 import { haptic, useBack, useUX } from './ux.jsx'
 import Icon from './Icon.jsx'
 import { useTaskOps } from './taskHooks.js'
@@ -56,7 +56,7 @@ export function FocusRunner({ config, resume, onClose }) {
   const [recap, setRecap] = useState(null)
   const [now, setNow] = useState(Date.now())
   const handled = useRef('')
-  const blocking = isNative && config.block && blocker.enabled
+  const blocking = isNative && blocker.enabled // set up the app blocker once and focus always uses it
   const paused = st.pausedLeft != null
   const left = st.phase === 'ready' ? 0 : paused ? st.pausedLeft : Math.max(0, Math.ceil((st.endAt - now) / 1000))
   const total = (st.phase === 'break' ? config.brk : config.focus) * 60
@@ -79,11 +79,11 @@ export function FocusRunner({ config, resume, onClose }) {
     if (isNative) nativeBlocker.setFocusUntil(blocking && running && st.phase === 'focus' ? st.endAt : 0)
   }, [st, parked]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // sound + optional keep-awake
+  // sound; on the web the tab must stay awake for the bell, on Android the alarm rings with the screen off
   useEffect(() => {
     if (st.phase === 'focus' && !paused && !recap) playSound(config.sound, settings.ambientVolume); else stopAllLayers(1.5)
   }, [st.phase, paused, st.round, recap]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { keepAwake(!!settings.focusKeepAwake); return () => keepAwake(false) }, [settings.focusKeepAwake])
+  useEffect(() => { if (isNative) return; let lock; navigator.wakeLock?.request('screen').then(l => (lock = l)).catch(() => {}); return () => lock?.release?.() }, [])
   useEffect(() => () => stopAllLayers(1), [])
 
   const logFocus = (seconds, completed, end = Date.now()) => {
@@ -233,16 +233,15 @@ function PickRow({ on, onPick, title, sub, q }) {
 }
 
 export default function Focus({ startFocus, onTasks }) {
-  const { tasks, focus, focusByDay, settings, updateSettings, blocker, phone } = useData()
+  const { tasks, focus, focusByDay, settings, updateSettings, phone } = useData()
+  const tk = keyOf()
+  const { cont, picks } = useMemo(() => upNext(tasks, focus, tk, 4), [tasks, focus, tk])
   const [peakWhy, setPeakWhy] = useState(false)
   const [preset, setPreset] = useState(() => presetIndexFor(settings.focusLen, PRESETS))
   const [custom, setCustom] = useState(settings.focusLen || 25)
-  const [taskId, setTaskId] = useState('')
+  const [taskId, setTaskId] = useState(() => (cont || picks[0])?.id || '') // the likeliest task is already picked: Start is one tap
   const [listOpen, setListOpen] = useState(false)
   const [sound, setSound] = useState('mix:deep')
-  const [block, setBlock] = useState(settings.focusBlock)
-  const tk = keyOf()
-  const { cont, picks } = useMemo(() => upNext(tasks, focus, tk, 4), [tasks, focus, tk])
   const shown = new Set([cont, ...picks].filter(Boolean).map(t => t.id))
   // everything else for "Other task…": today's tasks first, then by priority
   const Q = ['do', 'plan', 'delegate', 'drop']
@@ -292,13 +291,7 @@ export default function Focus({ startFocus, onTasks }) {
         </label>}
         <h3 className="label">Sound</h3>
         <Chips options={SOUNDS.map(s => s[0])} value={sound} onChange={setSound} render={id => SOUNDS.find(s => s[0] === id)[1]} />
-        {isNative && (
-          <div className="row-between"><div><strong>Block distracting apps</strong><div className="muted small">{blocker.enabled ? `${blocker.apps.length} apps from your app blocker` : 'Set up the app blocker in Settings first'}</div></div>
-            <Toggle on={block && blocker.enabled} onChange={v => { setBlock(v); updateSettings({ focusBlock: v }) }} label="Block apps" /></div>
-        )}
-        <div className="row-between"><div><strong>Keep screen on</strong><div className="muted small">{isNative ? 'Off is best: lock your phone and it rings when the round ends' : 'Keep this tab open; the bell rings at the end'}</div></div>
-          <Toggle on={!!settings.focusKeepAwake} onChange={v => updateSettings({ focusKeepAwake: v })} label="Keep screen on" /></div>
-        <button className="primary big" style={{ minWidth: 0 }} onClick={async () => { updateSettings({ focusLen: fLen }); if (isNative) await focusTimer.ensurePermission(); startFocus({ focus: fLen, brk: bLen, taskId: picked ? picked.id : '', label, sound, block }) }}><span style={{ display: 'inline-flex', flex: 'none' }}><Icon name="play" size={18} fill stroke={0} /></span> <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{picked ? `Start: ${picked.title}` : 'Start focus'}</span></button>
+        <button className="primary big" style={{ minWidth: 0 }} onClick={async () => { updateSettings({ focusLen: fLen }); if (isNative) await focusTimer.ensurePermission(); startFocus({ focus: fLen, brk: bLen, taskId: picked ? picked.id : '', label, sound }) }}><span style={{ display: 'inline-flex', flex: 'none' }}><Icon name="play" size={18} fill stroke={0} /></span> <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{picked ? `Start: ${picked.title}` : 'Start focus'}</span></button>
       </div>
 
       <h2 className="section">Focus stats</h2>

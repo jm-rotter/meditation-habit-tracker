@@ -77,7 +77,7 @@ export function useFocusOn(startFocus) {
     const { settings, startFocus } = ref.current
     const f = settings.focusLen || 25
     if (isNative) await focusTimer.ensurePermission()
-    startFocus({ focus: f, brk: breakFor(f), taskId: t.id, label: t.title, sound: 'mix:deep', block: settings.focusBlock })
+    startFocus({ focus: f, brk: breakFor(f), taskId: t.id, label: t.title, sound: 'mix:deep' })
   }, [])
   return startFocus ? fn : null
 }

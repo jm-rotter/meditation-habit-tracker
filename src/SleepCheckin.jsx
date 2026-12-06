@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useData } from './data.jsx'
 import { useUX, haptic } from './ux.jsx'
 import { addDays, dayKey, parseKey } from './store.js'
-import { estimate, fromClock, clockOf, fmtSleep, fmtTime, needsCheckin } from './sleepLog.js'
+import { fromClock, clockOf, fmtSleep, fmtTime, needsCheckin } from './sleepLog.js'
+import { guessNight } from './sleepGuess.js'
 import Icon from './Icon.jsx'
 
 /** Bed + wake time pickers with a live duration. Used by the check-in and the Insights "Log a night" sheet. */
@@ -25,7 +26,7 @@ export function SleepTimes({ day, initial, onSave, onCancel, saveLabel = 'Save' 
   )
 }
 
-/** Morning check-in on Today: confirm the phone's estimate in one tap, adjust it, or enter it by hand. */
+/** Morning check-in on Today: confirm the best guess (phone, else your usual night) in one tap, or adjust it. */
 export default function SleepCheckin() {
   const { sleep, phone, settings, updateSettings, setSleepEntry } = useData()
   const { toast } = useUX()
@@ -33,7 +34,7 @@ export default function SleepCheckin() {
   const today = dayKey()
   if (!needsCheckin(sleep, today, new Date().getHours(), settings.sleepSkip)) return null
   const prev = dayKey(addDays(parseKey(today), -1))
-  const est = estimate(phone?.days?.[prev], phone?.days?.[today])
+  const est = guessNight({ prevDay: phone?.days?.[prev], day: phone?.days?.[today], sleep, today })
 
   const save = (r, source) => {
     setSleepEntry(today, { bed: r.bed, wake: r.wake, ms: r.ms, source, confirmed: true })
@@ -52,7 +53,7 @@ export default function SleepCheckin() {
         <span className="sleep-moon" aria-hidden="true">🌙</span>
         <div className="grow">
           {est && !adjust
-            ? <><b>Slept about {fmtSleep(est.ms)}?</b><span className="muted small block">{fmtTime(est.bed)} to {fmtTime(est.wake)}</span></>
+            ? <><b>Slept about {fmtSleep(est.ms)}?</b><span className="muted small block">{fmtTime(est.bed)} to {fmtTime(est.wake)}{est.source === 'usual' ? ' · your usual night' : ''}</span></>
             : <><b>How long did you sleep?</b><span className="muted small block">{est ? 'Set the times that feel right' : 'Add when you went to bed and woke up'}</span></>}
         </div>
         <button type="button" className="icon-btn sleep-skip" onClick={skip} aria-label="Skip sleep check-in for today"><Icon name="x" size={18} /></button>

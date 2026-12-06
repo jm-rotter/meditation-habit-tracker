@@ -11,7 +11,7 @@ export const useData = () => useContext(Ctx)
 
 export const DEFAULT_SETTINGS = {
   name: '', goal: 10, theme: 'auto', voice: true, voiceName: 'af_heart', bell: true, reminder: false, reminderTime: '08:00', screenGoal: 0, goalSuggestHidden: {},
-  ambientVolume: 0.5, defaultAmbient: 'none', onboarded: false, focusLen: 25, breakLen: 5, focusBlock: true, focusKeepAwake: false, weekStartsMonday: true, sleepTarget: 8,
+  ambientVolume: 0.5, defaultAmbient: 'none', onboarded: false, autoTune: true, focusLen: 25, breakLen: 5, weekStartsMonday: true, sleepTarget: 8,
   digest: false, digestTime: '08:00', quiet: false, quietFrom: '22:00', quietTo: '07:00', // feature: q-daily-digest (opt-in; old backups stay as they were)
 }
 export const DEFAULT_BLOCKER = { enabled: false, apps: [], pauseSec: 6, allowMin: 10, strictFocus: true }
