@@ -15,19 +15,6 @@ import Icon from './Icon.jsx'
 const EXAMPLE = 'e.g. gym at 7, 2h on the report this morning, call mum after lunch, groceries, read before bed'
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
 
-/** Today's entry point (one-line mount in Home.jsx) */
-export function PlanDayEntry() {
-  const [open, setOpen] = useState(false)
-  return <>
-    <button type="button" className="card dp-entry" onClick={() => setOpen(true)}>
-      <Icon name="calendar" size={20} />
-      <span className="grow"><b>Plan my day</b><span className="muted small block">Say how it should go, get a timed plan</span></span>
-      <Icon name="chevron" size={18} />
-    </button>
-    {open && <DayPlanSheet onClose={() => setOpen(false)} />}
-  </>
-}
-
 export default function DayPlanSheet({ initialText = '', onClose, onApplied }) {
   const { tasks, focus, sessions, settings, addTask, updateTask, removeTask, restoreTasks } = useData()
   const { toast } = useUX()

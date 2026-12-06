@@ -1,4 +1,4 @@
-import { planLoad, availableMinutes, isRound } from '../src/planLoad.js'
+import { planLoad, availableMinutes, isRound, dayStartFor } from '../src/planLoad.js'
 import { rollForward } from '../src/taskDates.js'
 
 const TODAY = '2026-12-06'
@@ -75,6 +75,21 @@ eq('rolled forward', rolled.due, '2026-12-07')
 eq('repeat rolled with focus', pick(L([rolled], [...oldRounds, f('r', 25)], at(12)), 'tasks', 'rounds', 'doneRounds', 'leftRounds'), { tasks: 0, rounds: 2, doneRounds: 2, leftRounds: 0 })
 eq('repeat rolled without focus today', pick(L([rolled], oldRounds, at(12)), 'tasks', 'rounds', 'leftRounds'), { tasks: 0, rounds: 0, leftRounds: 0 })
 eq('repeat due later: not today', L([{ ...daily, due: '2026-12-08' }]).tasks, 0)
+
+
+// dayStartFor: when today's plan may start (minutes from midnight) = max(now, wake)
+{
+  const night = (day, wh, wm = 0) => { const w = new Date(2026, 11, day, wh, wm).getTime(); return { bed: w - 8 * 36e5, wake: w, ms: 8 * 36e5 } }
+  eq('dayStart: no sleep data, small hours -> 07:00', dayStartFor({ sleep: {}, now: at(0, 9) }), 420)
+  eq('dayStart: no sleep store at all -> 07:00', dayStartFor({ now: at(0, 9) }), 420)
+  eq('dayStart: afternoon -> now', dayStartFor({ sleep: {}, now: at(15) }), 900)
+  eq('dayStart: today’s wake time wins', dayStartFor({ sleep: { [TODAY]: night(6, 6, 15), '2026-12-05': night(5, 9) }, now: at(0, 9) }), 375)
+  const past = { '2026-12-01': night(1, 8), '2026-12-02': night(2, 9), '2026-12-03': night(3, 8, 30), '2026-12-04': night(4, 6), '2026-12-05': night(5, 8, 30) }
+  eq('dayStart: median wake of past nights', dayStartFor({ sleep: past, now: at(1) }), 510)
+  const many = Object.fromEntries(Array.from({ length: 20 }, (_, i) => { const d = new Date(2026, 10, 10 + i); const k = `2026-11-${String(10 + i).padStart(2, '0')}`; return [k, { wake: d.setHours(i < 6 ? 11 : 6, 0, 0, 0) }] }))
+  eq('dayStart: only the last 14 nights count', dayStartFor({ sleep: many, now: at(1) }), 360)
+  eq('dayStart: later than wake -> now', dayStartFor({ sleep: { [TODAY]: night(6, 6) }, now: at(9, 41) }), 581)
+}
 
 // speed: 2000 tasks + 5000 focus entries
 const many = Array.from({ length: 2000 }, (_, i) => ({ id: 't' + i, today: i % 2 ? TODAY : null, est: (i % 4) + 1 }))
