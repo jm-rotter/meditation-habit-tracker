@@ -7,6 +7,7 @@ import { useUX } from './ux.jsx'
 import Icon from './Icon.jsx'
 import JournalPrompt from './JournalPrompt.jsx'
 import { prompts, useCoachAnswer, useLocalAI } from './ai.js'
+import { MIN_ENTRIES, entryHasTheme, monthPrompt, moodTone, recent, themes } from './journalThemes.js'
 import { GOOD_THINGS, entryMonths, excerpt, filterEntries, joinGoodThings, journalStatsLine, onThisDay } from './journalStats.js'
 
 const fmtDay = k => parseKey(k).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
@@ -101,21 +102,46 @@ export function JournalSheet({ entry, onClose }) {
   )
 }
 
+/** 'Themes this month': recurring words as chips tinted by average mood, plus an on-demand model summary */
+function Themes({ journal, todayKey, theme, setTheme }) {
+  const ai = useLocalAI()
+  const { text, busy, run, stop } = useCoachAnswer()
+  const last = useMemo(() => recent(journal, todayKey), [journal, todayKey])
+  const list = useMemo(() => themes(journal, todayKey, { max: 12 }).filter(t => t.count > 1).slice(0, 5), [journal, todayKey])
+  if (last.length < MIN_ENTRIES || !list.length) return null
+  return (
+    <div className="j-themes">
+      <div className="row-between"><span className="muted small">Themes this month</span>
+        {ai.ready && (busy ? <button type="button" className="link" onClick={stop}>Stop</button> : <button type="button" className="link" onClick={() => run(() => monthPrompt(last))}>Summarise my month</button>)}</div>
+      <div className="chips j-filter" role="group" aria-label="Filter by theme">
+        {list.map(t => <button key={t.word} type="button" className={`chip small-chip j-theme tone-${moodTone(t.mood)} ${theme === t.word ? 'on' : ''}`} aria-pressed={theme === t.word}
+          title={t.mood ? `Average mood ${t.mood.toFixed(1)} of 5` : 'No mood logged'} onClick={() => setTheme(theme === t.word ? null : t.word)}>{t.word} {t.count}</button>)}
+      </div>
+      {(busy || text) && <p className="ai-text j-summary">{text}{busy && <span className="caret" />}</p>}
+    </div>
+  )
+}
+
 export default function Journal() {
   const { journal } = useData()
   const [sheet, setSheet] = useState(null)
   const [q, setQ] = useState('')
   const [mood, setMood] = useState(null)
   const [month, setMonth] = useState(null)
+  const [theme, setTheme] = useState(null)
   const todayKey = dayKey()
   const many = journal.length > 3
   const sorted = useMemo(() => [...journal].sort((a, b) => b.ts - a.ts), [journal])
-  const list = useMemo(() => many ? filterEntries(sorted, { mood, month, q }) : sorted, [sorted, many, mood, month, q])
+  const list = useMemo(() => {
+    if (!many) return sorted
+    const f = filterEntries(sorted, { mood, month, q })
+    return theme ? f.filter(j => entryHasTheme(j, theme)) : f
+  }, [sorted, many, mood, month, q, theme])
   const months = useMemo(() => entryMonths(journal), [journal])
   const otd = useMemo(() => onThisDay(journal, todayKey)[0], [journal, todayKey])
   const statsLine = journalStatsLine(journal, todayKey)
-  const filtering = many && (q.trim() || mood || month)
-  const clear = () => { setQ(''); setMood(null); setMonth(null) }
+  const filtering = many && (q.trim() || mood || month || theme)
+  const clear = () => { setQ(''); setMood(null); setMonth(null); setTheme(null) }
   const today = journal.filter(j => j.date === todayKey).length
   return (
     <div>
@@ -138,6 +164,7 @@ export default function Journal() {
         <div className="chips j-filter" role="group" aria-label="Filter by month">
           {months.map(m => <button key={m} type="button" className={`chip small-chip ${month === m ? 'on' : ''}`} aria-pressed={month === m} onClick={() => setMonth(month === m ? null : m)}>{fmtMonth(m)}</button>)}
         </div>
+        <Themes journal={journal} todayKey={todayKey} theme={theme} setTheme={setTheme} />
       </>}
       {list.length === 0 && (filtering
         ? <div className="j-empty"><Empty emoji="🔍" title="No matches" text="No entries fit these filters." /><button type="button" className="ghost" onClick={clear}>Clear filters</button></div>

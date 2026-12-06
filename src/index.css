@@ -1109,3 +1109,13 @@ button.ag-item { border-radius: 12px; }
 /* feature: q-sleep-links */
 .sleep-stats .stat-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .sleep-sub { margin: 0; font-size: .95rem; font-weight: 600; }
+
+/* feature: q-journal-themes */
+.j-themes { margin-top: .7rem; display: grid; gap: .3rem; }
+.j-themes .j-filter { margin-top: 0; }
+.j-theme { border: 1px solid transparent; }
+.j-theme.tone-low { background: color-mix(in srgb, #e0826b 24%, var(--surface)); }
+.j-theme.tone-good { background: color-mix(in srgb, #5cc08a 24%, var(--surface)); }
+.j-theme.tone-mid { background: color-mix(in srgb, var(--accent2) 18%, var(--surface)); }
+.j-theme.on { border-color: var(--accent); }
+.j-summary { margin: 0; white-space: pre-line; }
