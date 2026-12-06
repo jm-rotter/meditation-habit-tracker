@@ -1039,3 +1039,10 @@ button.ag-item { border-radius: 12px; }
 :root[data-theme='light'] .hg-tick { color: #fff; background: color-mix(in srgb, var(--c) 75%, #000); }
 :root[data-theme='light'] .hg-hit { box-shadow: 0 2px 8px rgba(60,50,30,.06); }
 @media (prefers-reduced-motion: reduce) { .hg-hit, .hg-arc, .hg-fold svg { transition: none; } }
+
+/* feature: q-weekly-one-thing */
+.one-thing { margin-top: 1rem }
+.one-thing .section { margin: 0 0 .25rem }
+.one-thing-actions { display: flex; align-items: center; gap: .5rem; padding-top: .5rem }
+.one-thing-actions .primary, .one-thing-actions .ghost { min-height: 40px; padding: .45rem 1rem }
+.one-thing-actions .link { margin-left: auto; min-height: 40px }
