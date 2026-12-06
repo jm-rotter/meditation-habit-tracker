@@ -1077,3 +1077,9 @@ button.dl-time:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .dl-pick .primary { min-height: 44px; flex: none; }
 .dl-hint { margin: .6rem 0 0; }
 .dl-empty { font: inherit; }
+
+/* feature: q-nl-commands */
+.qa-cmd { max-width: 100%; min-width: 0; min-height: 32px; cursor: pointer; }
+.qa-cmd span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qa-cmd svg { flex: none; }
+.qa-preview { min-width: 0; }

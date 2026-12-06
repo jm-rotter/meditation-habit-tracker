@@ -126,5 +126,22 @@ eq('keeps normal text', stripActions('Act now, gently.'), 'Act now, gently.')
 eq('strip nullish', stripActions(undefined), '')
 eq('rules mention ACTION', ACTION_RULES.includes('ACTION {"type"'), true)
 
+// edits: words that change something that exists go through parseCommand first
+const data = { tasks: [{ id: 'g', title: 'Gym', done: false, today: '2026-12-06' }, { id: 'd', title: 'Dentist', done: false }, { id: 'c1', title: 'Call mum', done: false }, { id: 'c2', title: 'Call Sam', done: false }], habits: [{ id: 'm', name: 'Meditate', done: {} }], goals: [] }
+const edit = one('move gym to 6pm', data)
+eq('edit type', edit?.type, 'edit')
+eq('edit label is the command label', edit?.label, 'Move “Gym” to today 6:00pm')
+eq('edit keeps its words', edit?.text, 'move gym to 6pm')
+eq('edit payload is the command', [edit?.payload?.kind, edit?.payload?.target?.id, edit?.payload?.patch?.time], ['move', 'g', '18:00'])
+eq('polite edit', one('can you mark dentist done please', data)?.label, 'Mark “Dentist” done')
+eq('ambiguous edit is not an edit', one('done call', data)?.type === 'edit', false)
+eq('labelOf edit', labelOf(edit, now), 'Move “Gym” to today 6:00pm')
+eq('no data, no edit', one('move gym to 6pm')?.type === 'edit', false)
+eq('ai edit runs through parseCommand', parseActions('ACTION {"type":"edit","text":"pause meditate for 3 days"}', { now, ...data })[0]?.payload?.patch, { pausedFrom: '2026-12-06', pausedUntil: '2026-12-08' })
+eq('ai edit label', parseActions('ACTION {"type":"edit","text":"done dentist"}', { now, ...data })[0]?.label, 'Mark “Dentist” done')
+eq('ai edit that matches nothing is dropped', parseActions('ACTION {"type":"edit","text":"move dinner to 7pm"}', { now, ...data }), [])
+eq('ai edit cannot set dates itself', parseActions('ACTION {"type":"edit","text":"done dentist","due":"2030-01-01"}', { now, ...data })[0]?.payload?.patch?.due, undefined)
+eq('rules mention edit', ACTION_RULES.includes('"type":"edit"'), true)
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

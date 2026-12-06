@@ -7,6 +7,8 @@ import { ACTION_RULES, classify, labelOf, parseActions, stripActions } from './c
 import { Toggle } from './ui.jsx'
 import { haptic, useBack, useUX } from './ux.jsx'
 import Icon from './Icon.jsx'
+import { parseCommand } from './command.js'
+import { useRunCommand } from './QuickAdd.jsx'
 
 const gb = b => `${(b / 1e9).toFixed(1)} GB`
 
@@ -58,20 +60,21 @@ export function AISetup({ ai, compact }) {
 
 const STARTERS = ['Plan the rest of my day', 'Why do I keep skipping habits?', 'Help me focus right now', 'I feel stressed', 'What should I improve this week?']
 const DO_STARTERS = ['Call mum tomorrow 6pm', 'Meditate every morning', 'Under 1h of YouTube a day', 'I want to read more']
-const KIND = { task: ['check', 'Task'], habit: ['repeat', 'Habit'], goal: ['target', 'Goal'] }
+const KIND = { task: ['check', 'Task'], habit: ['repeat', 'Habit'], goal: ['target', 'Goal'], edit: ['edit', 'Change'] }
+const VERB = { move: 'Move', done: 'Done', delete: 'Delete', rest: 'Rest', pause: 'Pause', resume: 'Resume', rename: 'Rename' }
 const NO_CHAT = localAI.available ? 'Download the coach to chat.' : 'Download the coach in the Android app to chat.'
 
-/** one suggested action: what will be added, and an Add button that turns into "Added" */
+/** one suggested action: what will be added (or changed), and a button that turns into "Added" / "Done" */
 function ActionCard({ a, added, onAdd }) {
-  const label = labelOf(a)
-  const body = label.slice(label.indexOf(': ') + 2)
+  const label = labelOf(a), edit = a.type === 'edit'
+  const body = edit ? label : label.slice(label.indexOf(': ') + 2)
   const [icon, kind] = KIND[a.type]
   return (
     <div className={`coach-act ${added ? 'added' : ''}`}>
       <span className="coach-act-icon" aria-hidden="true"><Icon name={icon} size={16} stroke={2.4} /></span>
       <div className="grow coach-act-text"><span className="muted small">{kind}</span><b>{body}</b></div>
-      {added ? <span className="coach-act-done small" aria-live="polite"><Icon name="check" size={14} stroke={2.6} /> Added</span>
-        : <button type="button" className="primary small-btn" onClick={onAdd} aria-label={label}>Add</button>}
+      {added ? <span className="coach-act-done small" aria-live="polite"><Icon name="check" size={14} stroke={2.6} /> {edit ? 'Done' : 'Added'}</span>
+        : <button type="button" className="primary small-btn" onClick={onAdd} aria-label={label}>{edit ? VERB[a.payload.kind] : 'Add'}</button>}
     </div>
   )
 }
@@ -81,6 +84,7 @@ export default function Coach({ onClose }) {
   const d = useData()
   const { toast } = useUX()
   const ai = useLocalAI()
+  const run = useRunCommand()
   const [msgs, setMsgs] = useStored('ch.coach', [])
   const [input, setInput] = useState('')
   const [live, setLive] = useState(null) // streaming answer
@@ -91,14 +95,14 @@ export default function Coach({ onClose }) {
   useBack(true, () => { if (busy) localAI.stop(); onClose() })
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [msgs.length, live])
   useEffect(() => { if (ai.ready) localAI.warmUp() }, [ai.ready])
-  const opts = () => ({ apps: d.phone.apps, now: new Date() })
+  const opts = () => ({ apps: d.phone.apps, now: new Date(), tasks: d.tasks, habits: d.habits, goals: d.goals })
 
   const send = async text => {
     const q = (text ?? input).trim()
     if (!q || busy) return
     setInput('')
     const found = classify(q, opts())
-    if (!ai.ready) { // rule mode: the cards are the answer
+    if (!ai.ready || found.some(a => a.type === 'edit')) { // rule mode, or a change in words: the cards are the answer
       const sure = found.filter(a => !a.weak)
       setMsgs(m => [...m, { role: 'user', text: q, ts: Date.now(), actions: sure },
         ...(sure.length ? [] : [{ role: 'note', text: found.length ? `${NO_CHAT} The closest I can do:` : `${NO_CHAT} Until then I can add tasks, habits and goals, like “call mum tomorrow 6pm”.`, ts: Date.now(), actions: found }])].slice(-60))
@@ -128,11 +132,16 @@ export default function Coach({ onClose }) {
       if (a.type === 'task') { const t = d.addTask(a.payload); ids[j] = t.id; undo.push(() => d.removeTask(t.id)) }
       else if (a.type === 'habit') { const h = d.addHabit(a.payload); ids[j] = h.id; undo.push(() => d.removeHabit(h.id)) }
       else if (a.type === 'goal') { const g = d.addGoal(a.payload); ids[j] = g.id; undo.push(() => d.removeGoal(g.id)) }
+      else if (a.type === 'edit') { // read the words again against today's data; the stored command if they now point elsewhere
+        const fresh = parseCommand(a.text, opts()), u = run(fresh?.target.id === a.payload.target.id ? fresh : a.payload, { quiet: true })
+        if (u) { ids[j] = true; undo.push(u) }
+      }
     }
     const n = Object.keys(ids).length
     if (!n) return
     mark(i, ids); haptic(15)
-    const what = n > 1 ? `${n} added` : `${KIND[msg.actions[js[0]].type][1]} added`
+    const first = msg.actions[Number(Object.keys(ids)[0])]
+    const what = n > 1 ? `${n} done` : first.type === 'edit' ? first.payload.toast : `${KIND[first.type][1]} added`
     toast(what, { icon: '✅', action: { label: 'Undo', onClick: () => { undo.forEach(f => f()); mark(i, Object.fromEntries(Object.keys(ids).map(j => [j, null]))) } } })
   }
   const cards = (m, i) => m.actions?.length > 0 && (

@@ -2,14 +2,15 @@
 // Rule mode (no model): classify() reads the words with the app's own parsers.
 // AI mode: the model ends its reply with lines `ACTION {"type":"task","text":"call mum tomorrow 6pm"}`;
 // parseActions() runs each text through the same parsers, so dates and rules never come from the model.
-// Action: { type: 'task'|'habit'|'goal', label, payload, weak? } (weak = nothing matched; plain text as a task)
+// Action: { type: 'task'|'habit'|'goal'|'edit', label, payload, weak?, text? } (weak = nothing matched; plain text as a task)
+// 'edit' changes something that exists ("move gym to 6pm"): payload is a parseCommand() result, text the words it came from.
 import { buildTask } from './taskParse.js'
 import { splitPlan as splitLines } from './dayPlanParse.js'
 import { parseGoalDetailed, describeRule } from './goalParse.js'
 import { fmtDay, keyOf, repeatLabel } from './taskDates.js'
+import { clock, parseCommand } from './command.js'
 
 const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : s)
-const clock = hm => { const [h, m] = hm.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}` }
 const NON_LATIN = /[Ѐ-ӿ֐-ۿ぀-ヿ㐀-鿿가-힯豈-﫿]/ // same as ai.js wrongScript
 const MAX = 140
 
@@ -69,6 +70,12 @@ function goalAction(text, apps) {
   return rule && rule.kind !== 'habit' ? { type: 'goal', payload: { text: rule.text, rule } } : null
 }
 
+/** an edit of an existing task, habit or goal; dates and targets come from parseCommand, never from the model */
+function editAction(text, { tasks, habits, goals, now }) {
+  const cmd = parseCommand(text, { tasks, habits, goals, now })
+  return cmd ? { type: 'edit', text, payload: cmd } : null
+}
+
 /** the button text for an action, worked out again from its payload (so a stored "tomorrow" stays right) */
 export function labelOf(a, now = new Date()) {
   const p = a?.payload
@@ -79,17 +86,21 @@ export function labelOf(a, now = new Date()) {
   }
   if (a.type === 'habit') return `Add habit: ${p.name} · Daily`
   if (a.type === 'goal') return `Add goal: ${describeRule(p.rule)}`
+  if (a.type === 'edit') return p.label || ''
   return ''
 }
 const withLabel = (a, now) => (a ? { ...a, label: labelOf(a, now) } : null)
 
 /** what a message asks for, best first: [] for questions, chat and noise */
-export function classify(text, { apps, now = new Date() } = {}) {
+export function classify(text, { apps, now = new Date(), tasks, habits, goals } = {}) {
+  const data = { tasks, habits, goals, now }
   const lines = splitLines(text)
   if (!lines.length) return []
-  if (lines.length > 1) return lines.map(l => withLabel(taskAction(l, now, true), now)).filter(Boolean).slice(0, 20)
+  if (lines.length > 1) return lines.map(l => withLabel(editAction(l, data) || taskAction(l, now, true), now)).filter(Boolean).slice(0, 20)
   const s = lines[0].replace(POLITE, '')
   if (!/\p{L}/u.test(s)) return []
+  const e = editAction(s, data)
+  if (e) return [withLabel(e, now)]
   if (LEAD.test(s)) return [withLabel(taskAction(s.replace(/\?\s*$/, ''), now), now)].filter(Boolean)
   if (QUESTION.test(s)) return []
   const a = goalAction(s, apps) || habitAction(s, now)
@@ -100,18 +111,19 @@ export function classify(text, { apps, now = new Date() } = {}) {
 }
 
 // ---- AI mode ----
-export const ACTION_RULES = `If the user asks you to add, remind, track, start or stop something, first answer in one or two short sentences, then add one line per thing to set up, exactly like:
+export const ACTION_RULES = `If the user asks you to add, remind, track, start, stop or change something, first answer in one or two short sentences, then add one line per thing to set up, exactly like:
 ACTION {"type":"task","text":"call mum tomorrow 6pm"}
 ACTION {"type":"habit","text":"meditate every morning"}
 ACTION {"type":"goal","text":"under 1h of YouTube a day"}
-"task" is a one-off or repeating to-do (keep the user's date and time words), "habit" is something to do daily, "goal" is a limit on phone or app use, a bedtime or a wake-up time. "text" is short, in English, in the user's own words. At most 3 ACTION lines. If nothing needs setting up, write no ACTION lines.`
+ACTION {"type":"edit","text":"move gym to 6pm"}
+"edit" changes something the user already has: move, done, delete, rest, pause, resume or rename it, like "done dentist" or "pause reading for 3 days". "task" is a one-off or repeating to-do (keep the user's date and time words), "habit" is something to do daily, "goal" is a limit on phone or app use, a bedtime or a wake-up time. "text" is short, in English, in the user's own words. At most 3 ACTION lines. If nothing needs setting up, write no ACTION lines.`
 
 // a line the model meant as an action: "ACTION {…}", "- action: {…}"
 const ACT_LINE = /^\s*(?:[-*•]\s*)?(action)\b\s*:?\s*(.*)$/i
 const isActLine = l => { const m = l.match(ACT_LINE); return !!m && (m[1] === 'ACTION' || /^[{[]/.test(m[2])) }
 
 /** action cards from a model reply; anything malformed, unknown or in the wrong script is skipped */
-export function parseActions(reply, { apps, now = new Date() } = {}) {
+export function parseActions(reply, { apps, now = new Date(), tasks, habits, goals } = {}) {
   const out = [], seen = new Set()
   for (const line of String(reply ?? '').split(/\r?\n/)) {
     if (!isActLine(line)) continue
@@ -121,7 +133,7 @@ export function parseActions(reply, { apps, now = new Date() } = {}) {
     const text = typeof o.text === 'string' ? o.text : typeof o.title === 'string' ? o.title : ''
     if (!text.trim() || NON_LATIN.test(text)) continue
     const t = text.trim().slice(0, 200)
-    const a = o.type === 'task' ? taskAction(t, now, true) : o.type === 'habit' ? habitAction(t, now, { force: true }) : o.type === 'goal' ? goalAction(t, apps) : null
+    const a = o.type === 'task' ? taskAction(t, now, true) : o.type === 'habit' ? habitAction(t, now, { force: true }) : o.type === 'goal' ? goalAction(t, apps) : o.type === 'edit' ? editAction(t, { tasks, habits, goals, now }) : null
     const la = withLabel(a, now)
     if (!la || seen.has(la.label.toLowerCase())) continue
     seen.add(la.label.toLowerCase()); out.push(la)
