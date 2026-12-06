@@ -12,6 +12,7 @@ import { bucketOf, keyOf } from './taskDates.js'
 import { focusByTask, toggleSub, upNext } from './focusPick.js'
 import { planLoad } from './planLoad.js'
 import { focusHint } from './focusHint.js'
+import { peakLabel, peakWindow } from './focusPeak.js'
 import { parkedTitle, presetIndexFor, sessionSummary } from './focusSession.js'
 import FocusRecap from './FocusRecap.jsx'
 
@@ -232,7 +233,8 @@ function PickRow({ on, onPick, title, sub, q }) {
 }
 
 export default function Focus({ startFocus, onTasks }) {
-  const { tasks, focus, focusByDay, settings, updateSettings, blocker } = useData()
+  const { tasks, focus, focusByDay, settings, updateSettings, blocker, phone } = useData()
+  const [peakWhy, setPeakWhy] = useState(false)
   const [preset, setPreset] = useState(() => presetIndexFor(settings.focusLen, PRESETS))
   const [custom, setCustom] = useState(settings.focusLen || 25)
   const [taskId, setTaskId] = useState('')
@@ -260,6 +262,7 @@ export default function Focus({ startFocus, onTasks }) {
   const load = useMemo(() => planLoad({ tasks, focus, today: tk, focusLen: fLen, now: Date.now() }), [tasks, focus, tk, fLen])
   const picked = taskId ? tasks.find(t => t.id === taskId && !t.done) : null
   const label = picked ? picked.title : 'Deep work'
+  const peak = useMemo(() => peakWindow(focus, phone.days, tk), [focus, phone.days, tk])
 
   return (
     <div>
@@ -267,6 +270,8 @@ export default function Focus({ startFocus, onTasks }) {
         <Segmented options={[0, 1, 2, 3]} value={preset} onChange={setPreset} render={i => (i === 3 ? 'Custom' : `${PRESETS[i][0]}/${PRESETS[i][1]}`)} />
         {preset === 3 && <label className="field">Focus length: <b>{custom} min</b><input type="range" min="5" max="120" step="5" value={custom} onChange={e => setCustom(+e.target.value)} /></label>}
         <div className="focus-preview"><b>{fLen}</b><span>min focus</span><i>·</i><b>{bLen}</b><span>min break</span></div>
+        {peak && <button type="button" className="muted small peak-line" aria-expanded={peakWhy} onClick={() => setPeakWhy(v => !v)}>
+          {peakWhy ? 'Based on your last 4 weeks of focus, lowered by hours you spent on your phone' : `You focus best ${peakLabel(peak)}`}</button>}
         <h3 className="label" id="focus-pick">What are you working on?</h3>
         <div className="plan-list" role="group" aria-labelledby="focus-pick">
           {cont && <PickRow on={picked?.id === cont.id} onPick={() => setTaskId(cont.id)} q={quadrantOf(cont)} title={`Continue: ${cont.title}`} sub={subOf('Last focus', stepsOf(cont))} />}
