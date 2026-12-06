@@ -7,4 +7,7 @@ export const AUTO_TYPES = {
   mood: { label: 'Mood check-in', hint: 'Done when you log your mood' },
   focus: { label: 'Focus 25 min', hint: 'Done after 25+ minutes of focus sessions' },
   journal: { label: 'Journal', hint: 'Done when you write a journal entry' },
+  app: { label: 'Use an app', hint: 'Done when you use the app for your target minutes' },
+  sleep: { label: 'Sleep', hint: 'Done when you sleep at least your target hours' },
+  wake: { label: 'Up by', hint: 'Done when your phone first wakes before this time' },
 }

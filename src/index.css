@@ -958,3 +958,9 @@ button.ag-item { border-radius: 12px; }
 .pfy-kept { display: flex; align-items: center; gap: .6rem; padding: .35rem .5rem .35rem 1rem; margin-bottom: .7rem; }
 .pfy-kept-ic { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--row); }
 .pfy-kept .link { padding: .6rem .6rem; min-height: 40px; }
+
+/* feature: q-app-habits */
+.auto-cfg { display: grid; gap: .6rem; margin-top: .6rem; }
+.auto-cfg select, .auto-cfg input[type='time'] { min-height: 44px; }
+.auto-step { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+.auto-need { display: flex; align-items: center; gap: .6rem; background: var(--surface2); border-radius: 12px; padding: .5rem .7rem; font-size: .9rem; }
