@@ -225,7 +225,8 @@ export default function Focus({ startFocus }) {
   const today = focusByDay[dayKey()] || 0
   const streak = streakOf(k => (focusByDay[k] || 0) >= 25)
   const perTask = useMemo(() => focusByTask(focus, tasks), [focus, tasks])
-  const load = useMemo(() => planLoad({ tasks, focus, today: tk, focusLen: settings.focusLen, now: Date.now() }), [tasks, focus, tk, settings.focusLen])
+  // the length on screen (fLen), not the saved one: settings.focusLen only changes when Start is pressed
+  const load = useMemo(() => planLoad({ tasks, focus, today: tk, focusLen: fLen, now: Date.now() }), [tasks, focus, tk, fLen])
   const picked = taskId ? tasks.find(t => t.id === taskId && !t.done) : null
   const label = picked ? picked.title : 'Deep work'
 

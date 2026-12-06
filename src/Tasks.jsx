@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useData, quadrantOf, QUADRANTS } from './data.jsx'
 import { Empty, Sheet } from './ui.jsx'
 import { bucketOf, completedBetween, dateOf, daysAgoTs, dayFor, fmtTime, keyOf, planSuggestions, plusDays, priorityOrder, todayOrder } from './taskDates.js'
@@ -22,7 +22,10 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
 /** today's planned focus load, live (recomputed when tasks, focus or the round length change) */
 function usePlanLoad(tasks, today) {
   const { focus, settings } = useData()
-  return useMemo(() => planLoad({ tasks, focus, today, focusLen: settings.focusLen, now: Date.now() }), [tasks, focus, today, settings.focusLen])
+  // re-check once a minute so 'fits before 10 pm' doesn't go stale while the view stays open
+  const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60000))
+  useEffect(() => { const id = setInterval(() => setMinute(Math.floor(Date.now() / 60000)), 60000); return () => clearInterval(id) }, [])
+  return useMemo(() => planLoad({ tasks, focus, today, focusLen: settings.focusLen, now: minute * 60000 }), [tasks, focus, today, settings.focusLen, minute])
 }
 /** query made only of #tags ('#work', '#work #home') -> ['work', ...], else null */
 const tagsOnly = q => (q && q.split(/\s+/).every(w => /^#[\p{L}\p{N}_-]+$/u.test(w)) ? buildTask(q).tags : null)
