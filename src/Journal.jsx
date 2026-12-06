@@ -51,10 +51,19 @@ export function JournalSheet({ entry, onClose }) {
   const [good, setGood] = useState(false) // 'Three good things' mode (new entries only)
   const [lines, setLines] = useState(['', '', ''])
   const pickMood = m => { setMood(m); if (entry) updateJournal(entry.id, { mood: m }) }
+  // switching modes never drops writing: the good-things toggle is only offered while the textarea is empty,
+  // and going back to writing carries any filled lines into the textarea
+  const canGood = !entry && !text.trim()
+  const backToWriting = () => {
+    const t = joinGoodThings(lines)
+    if (t) { setText(t); setPrompt(GOOD_THINGS) }
+    setLines(['', '', '']); setGood(false)
+  }
   const save = () => {
     if (good) {
       const t = joinGoodThings(lines)
       if (t) addJournal({ prompt: GOOD_THINGS, text: t, mood })
+      else if (text.trim()) addJournal({ prompt, text: text.trim(), mood })
       return onClose()
     }
     if (!text.trim()) return onClose()
@@ -67,13 +76,13 @@ export function JournalSheet({ entry, onClose }) {
         <div className="j-mood-row"><span className="muted small">{entry ? 'Mood' : 'How are you feeling?'}</span><MoodPicker value={mood} onChange={pickMood} /></div>
         {good ? <div className="prompt-card"><span className="muted small">Gratitude</span><p className="serif">{GOOD_THINGS}</p>
           <span className="muted small">Small things count. One is enough.</span><br />
-          <button type="button" className="link" onClick={() => setGood(false)}>Back to writing</button></div>
+          <button type="button" className="link" onClick={backToWriting}>Back to writing</button></div>
           : prompt ? <div className="prompt-card"><span className="muted small">Prompt</span><p className="serif">{prompt}</p>
           <button className="link" onClick={() => setPrompt(JOURNAL_PROMPTS[(JOURNAL_PROMPTS.indexOf(prompt) + 1) % JOURNAL_PROMPTS.length])}>Another prompt</button>
           <button className="link" onClick={() => setPrompt('')}> · Free write</button>
-          {!entry && <button type="button" className="link" onClick={() => setGood(true)}> · {GOOD_THINGS}</button>}</div>
+          {canGood && <button type="button" className="link" onClick={() => setGood(true)}> · {GOOD_THINGS}</button>}</div>
           : <div><button className="link" onClick={() => setPrompt(JOURNAL_PROMPTS[0])}>Use a prompt</button>
-            {!entry && <button type="button" className="link" onClick={() => setGood(true)}> · {GOOD_THINGS}</button>}</div>}
+            {canGood && <button type="button" className="link" onClick={() => setGood(true)}> · {GOOD_THINGS}</button>}</div>}
         {entry && <Reflect entry={entry} />}
         {good ? <div className="j-good">
           {lines.map((l, i) => <label key={i}><span aria-hidden="true">{i + 1}.</span>
@@ -108,13 +117,13 @@ export default function Journal() {
   const today = journal.filter(j => j.date === todayKey).length
   return (
     <div>
-      {journal.length > 0 && <p className="muted small j-stats">{[streak > 0 && `${streak}-day streak`, `${thisMonth} ${thisMonth === 1 ? 'entry' : 'entries'} this month`].filter(Boolean).join(' · ')}</p>}
+      {(streak > 0 || thisMonth > 0) && <p className="muted small j-stats">{[streak > 0 && `${streak}-day streak`, `${thisMonth} ${thisMonth === 1 ? 'entry' : 'entries'} this month`].filter(Boolean).join(' · ')}</p>}
       <button className="card write-card" onClick={() => setSheet({ isNew: true })}>
         <span className="write-icon">✍️</span>
         <div className="grow"><b>{today ? 'Add another entry' : 'Write today’s entry'}</b><div className="muted small">{JOURNAL_PROMPTS[Math.floor(Date.now() / 864e5) % JOURNAL_PROMPTS.length]}</div></div>
         <Icon name="chevron" />
       </button>
-      {otd && !filtering && <button className="card j-otd" onClick={() => setSheet(otd.entry)} aria-label={`On this day, ${otd.label}: open entry`}>
+      {otd && !filtering && <button className="card j-otd" onClick={() => setSheet(otd.entry)}>
         <div className="j-head"><span className="j-otd-label">{otd.label}</span><span className="muted small">{fmtDay(otd.entry.date)}{otd.entry.mood ? ` · ${MOODS[otd.entry.mood - 1][0]}` : ''}</span></div>
         <p>{excerpt(otd.entry.text)}</p>
       </button>}
