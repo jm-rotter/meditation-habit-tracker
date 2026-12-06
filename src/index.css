@@ -958,3 +958,12 @@ button.ag-item { border-radius: 12px; }
 .pfy-kept { display: flex; align-items: center; gap: .6rem; padding: .35rem .5rem .35rem 1rem; margin-bottom: .7rem; }
 .pfy-kept-ic { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--row); }
 .pfy-kept .link { padding: .6rem .6rem; min-height: 40px; }
+
+/* feature: q-calendar-day */
+:root { --ag-event: #8ab4f8; }
+:root[data-theme='light'] { --ag-event: #3b6fd4; }
+.ag-allday { display: flex; align-items: center; gap: .5rem; margin: 0 0 .6rem; font-size: .88rem; min-width: 0; }
+.ag-allday > svg { flex: none; color: var(--muted); }
+.ag-allday .ag-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ag-head > svg { flex: none; color: var(--muted); }
+.ag-cal-ask { display: block; margin-top: .25rem; }

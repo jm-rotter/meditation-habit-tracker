@@ -158,3 +158,19 @@ export const localAI = {
     } finally { sub.remove() }
   },
 }
+
+// ---- calendar, read-only (CalendarPlugin.java: CalendarContract.Instances, visible calendars, max 100) ----
+// Events are never stored or sent anywhere; see calendar.js. On web every call resolves to "no access".
+const CalendarP = isNative ? registerPlugin('Calendar') : null
+export const calendar = {
+  available: isNative,
+  /** { granted } */
+  status: async () => (CalendarP ? (await safe(CalendarP.status())) || { granted: false } : { granted: false }),
+  /**
+   * events({ from, to }) (ms epoch, at most 7 days) -> [{ id, title, start, end, allDay, color? ('#RRGGBB') }].
+   * All-day events start/end at UTC midnight (Android's convention); toAgendaItems() maps them to local days.
+   */
+  events: async (from, to) => (CalendarP ? (await safe(CalendarP.events({ from, to })))?.events || [] : []),
+  /** asks for READ_CALENDAR (built-in Capacitor requestPermissions, alias 'calendar'); resolves true if granted */
+  request: async () => (CalendarP ? (await safe(CalendarP.requestPermissions({ permissions: ['calendar'] })))?.calendar === 'granted' : false),
+}
