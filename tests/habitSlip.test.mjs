@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { habitSlip } from '../src/habitSlip.js'
+import { habitSlip, pausedHabit } from '../src/habitSlip.js'
 import { isSkipped, isDue } from '../src/habitStats.js'
 
 const today = '2026-12-06' // Sunday
@@ -43,5 +43,13 @@ t('weekly habits and empty input ignored', () => {
 t('sorted by most missed', () => {
   const r = run([mk({ id: 'a', done: { '2026-12-02': true } }), mk({ id: 'b', done: { '2026-11-30': true } })])
   assert.deepEqual(r.map(x => x.id), ['b', 'a'])
+})
+t('a habit paused through today never slips', () => {
+  assert.deepEqual(run([mk({ pausedFrom: '2026-12-01', pausedUntil: '2026-12-06' })]), [])
+  assert.deepEqual(run([mk({ pausedFrom: '2026-12-01', pausedUntil: '2026-12-10' })]), [])
+})
+t('pausedHabit finds a habit paused today or later, ignores old data', () => {
+  assert.equal(pausedHabit([mk({ pausedUntil: '2026-12-10' })], today).id, 'a')
+  assert.equal(pausedHabit([mk({ pausedUntil: '2026-12-05' }), mk({ id: 'b' })], today), null)
 })
 console.log(n, 'tests')

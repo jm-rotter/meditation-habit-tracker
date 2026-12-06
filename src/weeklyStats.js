@@ -1,5 +1,5 @@
 import { dayKey } from './store.js'
-import { scheduleOf, isScheduled } from './habitStats.js'
+import { scheduleOf, isScheduled, isSkipped } from './habitStats.js'
 
 // Schedule-aware habit numbers for a 7-day window (pure, no React).
 // done: (habit, key) => boolean (pass d.habitDone). keys: the 7 dayKeys, oldest first.
@@ -11,8 +11,7 @@ export function habitWeek(habits, done, keys, { today = dayKey() } = {}) {
   let dueAll = 0, doneAll = 0
   const perHabit = (habits || []).map(h => {
     const s = scheduleOf(h)
-    const skip = k => !!(h.skip && h.skip[k])
-    const eligible = k => !(h.created && k < h.created) && isScheduled(h, k) && !skip(k)
+        const eligible = k => !(h.created && k < h.created) && isScheduled(h, k) && !isSkipped(h, k)
     const tick = k => !!done(h, k)
     const raw = keys.map(k => (k > today ? 'future' : !eligible(k) ? 'off' : tick(k) ? 'done' : k === today ? 'future' : 'missed'))
     const nDone = raw.filter(x => x === 'done').length
