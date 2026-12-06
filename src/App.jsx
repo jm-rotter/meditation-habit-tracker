@@ -22,7 +22,8 @@ import { BREATHING, sessionById } from './content.js'
 import { evaluateBadges } from './badges.js'
 import { blocker as nativeBlocker, calendar, initNative, isNative, phone as nativePhone, setStatusBar, updateWidget } from './native.js'
 import { dayKey } from './store.js'
-import { widgetPayload } from './widgetData.js'
+import { tickText, widgetHabit, widgetPayload } from './widgetData.js'
+import { goalOf } from './habitAmount.js'
 import { listenHabitReminders, syncHabitReminders } from './habitReminders.js'
 import { syncDigest, NOTIFY_EVENT } from './digestNotify.js' // feature: q-daily-digest
 import { quietOf } from './digest.js'
@@ -33,7 +34,7 @@ import { agendaFor } from './agenda.js'
 import { toAgendaItems, useCalendarEvents } from './calendar.js'
 import { detectFocus, detectMessage } from './focusDetect.js' // feature: q-focus-detect
 import { dateOf, plusDays } from './taskDates.js'
-import { useHabitToggle } from './habitToggle.js'
+import { useHabitStep, useHabitToggle } from './habitToggle.js'
 import Icon from './Icon.jsx'
 import { useAutoBackup } from './BackupCard.jsx'
 import { blockerConfig } from './goalBlocks.js'
@@ -94,6 +95,7 @@ function Shell() {
   const [quick, setQuick] = useState(null) // quick-add sheet (deep link, share-to-app, shortcut, widget)
   const [installPrompt, setInstallPrompt] = useState(null)
   const tabRef = useRef(tab); tabRef.current = tab
+  const tickRef = useRef(null) // feature: q-widget-tick
 
   useTheme(settings.theme)
   useBadgeWatcher()
@@ -114,6 +116,7 @@ function Shell() {
         else if (what === 'coach') setCoach(true)
         else if (what === 'add') { let text = ''; try { text = new URL(url.replace(/^calmhabits:\/\//, 'https://x/')).searchParams.get('text') || '' } catch { /* bad link */ } setQuick({ text, ts: Date.now() }) }
         else if (what === 'home') setTab('home')
+        else if (what === 'habit') { setTab('home'); let id = null; try { id = new URL(url.replace(/^calmhabits:\/\//, 'https://x/')).searchParams.get('id') } catch { /* bad link */ } tickRef.current?.(id) }
       },
     }).then(c => { cleanup = c })
     return () => cleanup()
@@ -225,6 +228,17 @@ function Shell() {
   const toggleHabitUI = useHabitToggle()
   const reminderRef = useRef(null)
   useEffect(() => { reminderRef.current = { habits, habitDone, toggleHabitUI, toast } })
+  // feature: q-widget-tick · a widget row (calmhabits://habit?id=) ticks that habit if it's still open; amount habits add one step
+  const stepHabitUI = useHabitStep()
+  useEffect(() => {
+    tickRef.current = id => {
+      const h = widgetHabit(data, id)
+      if (!h) return
+      const prev = { done: h.done, at: h.at, counts: h.counts, skip: h.skip }, text = tickText(h)
+      if (goalOf(h)) stepHabitUI(h); else toggleHabitUI(h)
+      toast(text, { icon: h.icon, action: { label: 'Undo', onClick: () => data.updateHabit(h.id, prev) } })
+    }
+  })
   useEffect(() => {
     let off = () => {}, dead = false
     listenHabitReminders({

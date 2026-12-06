@@ -14,8 +14,12 @@
         android:text="Open the app to sync" android:textColor="#CCFFFFFF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"/>
     <TextView android:id="@+id/w_day" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="1dp"
         android:textColor="#CCFFFFFF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:visibility="gone"/>
-    <TextView android:id="@+id/w_habits" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"
-        android:textColor="#E6FFFFFF" android:textSize="13sp" android:maxLines="3" android:ellipsize="end" android:lineSpacingExtra="2dp" android:visibility="gone"/>
+    <TextView android:id="@+id/w_habit1" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"
+        android:paddingTop="3dp" android:paddingBottom="3dp" android:textColor="#E6FFFFFF" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:visibility="gone"/>
+    <TextView android:id="@+id/w_habit2" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="0dp"
+        android:paddingTop="3dp" android:paddingBottom="3dp" android:textColor="#E6FFFFFF" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:visibility="gone"/>
+    <TextView android:id="@+id/w_habit3" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="0dp"
+        android:paddingTop="3dp" android:paddingBottom="3dp" android:textColor="#E6FFFFFF" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:visibility="gone"/>
     <ProgressBar android:id="@+id/w_progress" style="@android:style/Widget.ProgressBar.Horizontal"
         android:layout_width="match_parent" android:layout_height="5dp" android:layout_marginTop="6dp" android:max="100" android:progress="0"
         android:progressTint="#FF7EE0C3" android:progressBackgroundTint="#33FFFFFF"/>

@@ -14,9 +14,14 @@ import android.os.Process;
 import android.view.View;
 import android.widget.RemoteViews;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
 /**
  * Home-screen widget: what's next (with its time), today's minutes / focus / habits / screen time, goals on track and
- * last night's sleep, plus Task / Focus / Sleep shortcuts. Taller sizes add up to 3 open habits; short ones drop the title.
+ * last night's sleep, plus Task / Focus / Sleep shortcuts. Taller sizes add up to 3 open habits; tapping one opens
+ * calmhabits://habit?id=… which ticks it (amount habits add a step). Short sizes drop the title.
  */
 public class CalmWidgetProvider extends AppWidgetProvider {
 
@@ -50,6 +55,23 @@ public class CalmWidgetProvider extends AppWidgetProvider {
     private static void line(RemoteViews v, int id, String text) {
         v.setTextViewText(id, text);
         v.setViewVisibility(id, text.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    private static final int[] HABIT_ROWS = { R.id.w_habit1, R.id.w_habit2, R.id.w_habit3 };
+
+    /** habitsList holds JSON [{ id, label }] (see src/native.js updateWidget); each row ticks its habit */
+    private static void habitRows(Context c, RemoteViews v, String json) {
+        JSONArray rows = new JSONArray();
+        try { rows = new JSONArray(json); } catch (JSONException ignored) {}
+        for (int i = 0; i < HABIT_ROWS.length; i++) {
+            JSONObject r = rows.optJSONObject(i);
+            String hid = r == null ? "" : r.optString("id", ""), label = r == null ? "" : r.optString("label", "");
+            int vid = HABIT_ROWS[i];
+            if (hid.isEmpty() || label.isEmpty()) { v.setViewVisibility(vid, View.GONE); continue; }
+            line(v, vid, "○  " + label);
+            v.setContentDescription(vid, "Tick " + label);
+            v.setOnClickPendingIntent(vid, link(c, "habit?id=" + Uri.encode(hid), 20 + i));
+        }
     }
 
     private static String join(String a, String b) { return a.isEmpty() ? b : b.isEmpty() ? a : a + "  ·  " + b; }
@@ -92,7 +114,7 @@ public class CalmWidgetProvider extends AppWidgetProvider {
         if (!next.isEmpty()) nextLine = "Next: " + (at.isEmpty() ? "" : at + " ") + next + (left > 1 ? "  (+" + (left - 1) + ")" : "");
         else if (left > 0) nextLine = left + (left == 1 ? " task" : " tasks") + " left today";
         String day = fresh ? join(p.getString("goalsLine", ""), p.getString("sleepLine", "")) : "";
-        String habits = fresh && tall ? p.getString("habitsList", "") : "";
+        String habits = fresh && tall ? p.getString("habitsList", "[]") : "[]";
 
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_calm);
         v.setViewVisibility(R.id.w_head, compact ? View.GONE : View.VISIBLE);
@@ -100,7 +122,7 @@ public class CalmWidgetProvider extends AppWidgetProvider {
         v.setTextViewText(R.id.w_stats, s.toString());
         line(v, R.id.w_next, nextLine);
         line(v, R.id.w_day, day);
-        line(v, R.id.w_habits, habits);
+        habitRows(c, v, habits);
         v.setViewVisibility(R.id.w_progress, compact ? View.GONE : View.VISIBLE);
         v.setProgressBar(R.id.w_progress, 100, Math.min(100, minutes * 100 / goal), false);
         v.setOnClickPendingIntent(R.id.w_root, link(c, "home", 10));
