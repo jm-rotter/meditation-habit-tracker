@@ -6,12 +6,13 @@ import { confetti } from './confetti.js'
 
 /** toggle a habit day; celebrates when this tick completes every habit due today */
 export function useHabitToggle() {
-  const { habits, toggleHabit, habitDone, settings } = useData()
+  const { habits, toggleHabit, updateHabit, habitDone, settings } = useData()
   const { toast } = useUX()
   return (h, k = dayKey()) => {
     const was = habitDone(h, k)
     if (was && h.auto && !h.done[k]) return // auto-tracked completion: nothing to untick
     toggleHabit(h.id, k)
+    if (!was && h.skip?.[k]) { const { [k]: _, ...skip } = h.skip; updateHabit(h.id, { skip }) } // done wins over a rest day
     haptic(20)
     if (was || k !== dayKey()) return
     const opts = { weekStart: weekStartOf(settings) }
