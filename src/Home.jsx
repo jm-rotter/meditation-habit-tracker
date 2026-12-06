@@ -7,7 +7,7 @@ import { haptic } from './ux.jsx'
 import { programProgress, ProgramCard } from './Programs.jsx'
 import GoalCard from './GoalCard.jsx'
 import Icon from './Icon.jsx'
-import { APK_URL, isAndroidWeb, isNative } from './native.js'
+import { APK_URL, isAndroidWeb } from './native.js'
 import { isDue, scheduleLabel, scheduleOf, weekStartOf } from './habitStats.js'
 import { useHabitStep, useHabitToggle } from './habitToggle.js'
 import { countOn, goalOf } from './habitAmount.js'
@@ -42,7 +42,7 @@ export default function Home({ start, go, openSettings, openProgram, openSleep, 
           <h1 className="serif">{greeting()}{settings.name ? `, ${settings.name}` : ''}</h1>
         </div>
         <div className="head-actions">
-          {isNative && <button className="ai-orb head-orb" onClick={openCoach} aria-label="Ask your coach" title="Ask your coach">✨</button>}
+          <button className="ai-orb head-orb" onClick={openCoach} aria-label="Ask your coach" title="Ask your coach">✨</button>
           <button className="icon-btn" onClick={openSettings} aria-label="Settings"><Icon name="gear" /></button>
         </div>
       </header>

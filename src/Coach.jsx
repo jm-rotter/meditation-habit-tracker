@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useData } from './data.jsx'
 import { useStored } from './store.js'
 import { localAI } from './native.js'
 import { COACH_NAME, prompts, useLocalAI } from './ai.js'
+import { ACTION_RULES, classify, labelOf, parseActions, stripActions } from './coachActions.js'
 import { Toggle } from './ui.jsx'
 import { haptic, useBack, useUX } from './ux.jsx'
 import Icon from './Icon.jsx'
@@ -56,30 +57,60 @@ export function AISetup({ ai, compact }) {
 }
 
 const STARTERS = ['Plan the rest of my day', 'Why do I keep skipping habits?', 'Help me focus right now', 'I feel stressed', 'What should I improve this week?']
+const DO_STARTERS = ['Call mum tomorrow 6pm', 'Meditate every morning', 'Under 1h of YouTube a day', 'I want to read more']
+const KIND = { task: ['check', 'Task'], habit: ['repeat', 'Habit'], goal: ['target', 'Goal'] }
+const NO_CHAT = localAI.available ? 'Download the coach to chat.' : 'Download the coach in the Android app to chat.'
 
-/** Full-screen chat with the on-device coach. */
+/** one suggested action: what will be added, and an Add button that turns into "Added" */
+function ActionCard({ a, added, onAdd }) {
+  const label = labelOf(a)
+  const body = label.slice(label.indexOf(': ') + 2)
+  const [icon, kind] = KIND[a.type]
+  return (
+    <div className={`coach-act ${added ? 'added' : ''}`}>
+      <span className="coach-act-icon" aria-hidden="true"><Icon name={icon} size={16} stroke={2.4} /></span>
+      <div className="grow coach-act-text"><span className="muted small">{kind}</span><b>{body}</b></div>
+      {added ? <span className="coach-act-done small" aria-live="polite"><Icon name="check" size={14} stroke={2.6} /> Added</span>
+        : <button type="button" className="primary small-btn" onClick={onAdd} aria-label={label}>Add</button>}
+    </div>
+  )
+}
+
+/** Full-screen coach: turns what you say into tasks, habits and goals; chats once the on-device model is ready. */
 export default function Coach({ onClose }) {
   const d = useData()
+  const { toast } = useUX()
   const ai = useLocalAI()
   const [msgs, setMsgs] = useStored('ch.coach', [])
   const [input, setInput] = useState('')
   const [live, setLive] = useState(null) // streaming answer
   const [busy, setBusy] = useState(false)
+  const [setupOpen, setSetupOpen] = useState(false)
   const end = useRef()
   const session = useRef(`coach-${Date.now()}`) // one native conversation per visit: follow-ups don't re-read the context
   useBack(true, () => { if (busy) localAI.stop(); onClose() })
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [msgs.length, live])
   useEffect(() => { if (ai.ready) localAI.warmUp() }, [ai.ready])
+  const opts = () => ({ apps: d.phone.apps, now: new Date() })
 
   const send = async text => {
     const q = (text ?? input).trim()
     if (!q || busy) return
-    setInput(''); setBusy(true); setLive('')
-    const history = msgs.slice(-6).map(m => ({ role: m.role, text: m.text }))
+    setInput('')
+    const found = classify(q, opts())
+    if (!ai.ready) { // rule mode: the cards are the answer
+      const sure = found.filter(a => !a.weak)
+      setMsgs(m => [...m, { role: 'user', text: q, ts: Date.now(), actions: sure },
+        ...(sure.length ? [] : [{ role: 'note', text: found.length ? `${NO_CHAT} The closest I can do:` : `${NO_CHAT} Until then I can add tasks, habits and goals, like “call mum tomorrow 6pm”.`, ts: Date.now(), actions: found }])].slice(-60))
+      return
+    }
+    setBusy(true); setLive('')
+    const history = msgs.filter(m => m.role !== 'note').slice(-6).map(m => ({ role: m.role, text: m.text }))
     setMsgs(m => [...m, { role: 'user', text: q, ts: Date.now() }])
     try {
-      const out = await localAI.generate({ system: prompts.chat(d), history, prompt: q, temperature: 0.7, session: session.current }, setLive)
-      setMsgs(m => [...m, { role: 'model', text: out.trim() || '…', ts: Date.now() }].slice(-60))
+      const out = await localAI.generate({ system: `${prompts.chat(d)}\n\n${ACTION_RULES}`, history, prompt: q, temperature: 0.7, session: session.current }, t => setLive(stripActions(t)))
+      const seen = new Set(), actions = [...parseActions(out, opts()), ...found.filter(a => !a.weak)].filter(a => !seen.has(a.label.toLowerCase()) && seen.add(a.label.toLowerCase()))
+      setMsgs(m => [...m, { role: 'model', text: stripActions(out) || (actions.length ? 'Here you go:' : '…'), ts: Date.now(), actions }].slice(-60))
     } catch (e) {
       session.current = `coach-${Date.now()}`
       setMsgs(m => [...m, { role: 'model', text: `Sorry, I couldn't answer that (${e?.message || 'error'}).`, ts: Date.now(), error: true }])
@@ -87,6 +118,31 @@ export default function Coach({ onClose }) {
     setLive(null); setBusy(false)
   }
 
+  // add one or more actions of message i; Undo removes them again
+  const mark = (i, ids) => setMsgs(m => m.map((x, k) => (k === i ? { ...x, added: { ...x.added, ...ids } } : x)))
+  const add = (i, js) => {
+    const msg = msgs[i], ids = {}, undo = []
+    for (const j of js) {
+      const a = msg.actions[j]
+      if (msg.added?.[j]) continue
+      if (a.type === 'task') { const t = d.addTask(a.payload); ids[j] = t.id; undo.push(() => d.removeTask(t.id)) }
+      else if (a.type === 'habit') { const h = d.addHabit(a.payload); ids[j] = h.id; undo.push(() => d.removeHabit(h.id)) }
+      else if (a.type === 'goal') { const g = d.addGoal(a.payload); ids[j] = g.id; undo.push(() => d.removeGoal(g.id)) }
+    }
+    const n = Object.keys(ids).length
+    if (!n) return
+    mark(i, ids); haptic(15)
+    const what = n > 1 ? `${n} added` : `${KIND[msg.actions[js[0]].type][1]} added`
+    toast(what, { icon: '✅', action: { label: 'Undo', onClick: () => { undo.forEach(f => f()); mark(i, Object.fromEntries(Object.keys(ids).map(j => [j, null]))) } } })
+  }
+  const cards = (m, i) => m.actions?.length > 0 && (
+    <div className={`coach-acts ${m.role === 'user' ? 'mine' : ''}`}>
+      {m.actions.map((a, j) => <ActionCard key={j} a={a} added={!!m.added?.[j]} onAdd={() => add(i, [j])} />)}
+      {m.actions.length > 1 && m.actions.some((a, j) => !m.added?.[j]) && <button type="button" className="ghost small-btn coach-act-all" onClick={() => add(i, m.actions.map((a, j) => j))}>Add all {m.actions.length}</button>}
+    </div>
+  )
+
+  const rule = !ai.ready
   return (
     <div className="coach">
       <div className="player-top coach-top">
@@ -94,26 +150,32 @@ export default function Coach({ onClose }) {
         <div className="player-title"><span className="ai-orb sm">✨</span> {COACH_NAME} · your coach</div>
         {msgs.length > 0 && !busy ? <button className="icon-btn glass" onClick={() => { setMsgs([]); session.current = `coach-${Date.now()}` }} aria-label="Clear conversation"><Icon name="trash" size={18} /></button> : <span style={{ width: 42 }} />}
       </div>
-      {!ai.ready ? <div className="coach-setup card"><AISetup ai={ai} /></div> : <>
-        <div className="coach-log">
-          {msgs.length === 0 && <div className="coach-hello">
-            <span className="ai-orb lg">✨</span>
-            <h2 className="serif">Hi{d.settings.name ? ` ${d.settings.name}` : ''}, I'm {COACH_NAME}.</h2>
-            <p className="muted">I know your habits, focus, mood and plans from this app, and I run entirely on your phone. Ask me anything.</p>
-          </div>}
-          {msgs.map((m, i) => <div key={i} className={`bubble ${m.role} ${m.error ? 'err' : ''}`}>{m.text}</div>)}
-          {live != null && <div className="bubble model live">{live || <span className="typing"><i /><i /><i /></span>}</div>}
-          {ai.loading && live === '' && <p className="muted small center">Waking up the coach… (first answer takes a few seconds)</p>}
-          <div ref={end} />
-        </div>
-        {msgs.length === 0 && <div className="chips coach-starters">{STARTERS.map(s => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div>}
-        <form className="coach-input" onSubmit={e => { e.preventDefault(); send() }}>
-          <input value={input} onChange={e => setInput(e.target.value)} placeholder="Message your coach" maxLength={600} />
-          {busy ? <button type="button" className="icon-btn send" onClick={() => localAI.stop()} aria-label="Stop"><Icon name="pause" size={18} fill stroke={0} /></button>
-            : <button className="icon-btn send" disabled={!input.trim()} aria-label="Send"><Icon name="chevron" size={20} stroke={2.6} /></button>}
-        </form>
-      </>}
-      <p className="coach-foot muted small">Private and on-device. The coach can be wrong. It's not medical advice.</p>
+      {rule && (msgs.length === 0 || setupOpen || !localAI.available
+        ? <div className="coach-setup card"><AISetup ai={ai} /></div>
+        : <button type="button" className="coach-setup-bar" onClick={() => setSetupOpen(true)} aria-expanded="false"><Icon name="download" size={16} /> <span className="grow">{NO_CHAT}</span><span className="small muted">Set up</span></button>)}
+      <div className="coach-log">
+        {msgs.length === 0 && <div className="coach-hello">
+          <span className="ai-orb lg">✨</span>
+          <h2 className="serif">Hi{d.settings.name ? ` ${d.settings.name}` : ''}, I'm {COACH_NAME}.</h2>
+          <p className="muted">{rule ? 'Tell me what you want to do and I’ll set it up as a task, habit or goal.'
+            : 'I know your habits, focus, mood and plans from this app, and I run entirely on your phone. Ask me anything, or tell me what to add.'}</p>
+        </div>}
+        {msgs.map((m, i) => <Fragment key={i}>
+          <div className={`bubble ${m.role === 'note' ? 'model note' : m.role} ${m.error ? 'err' : ''}`}>{m.text}</div>
+          {cards(m, i)}
+        </Fragment>)}
+        {live != null && <div className="bubble model live">{live || <span className="typing"><i /><i /><i /></span>}</div>}
+        {ai.loading && live === '' && <p className="muted small center">Waking up the coach… (first answer takes a few seconds)</p>}
+        <div ref={end} />
+      </div>
+      {msgs.length === 0 && <div className="chips coach-starters">{(rule ? DO_STARTERS : STARTERS).map(s => <button type="button" key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div>}
+      <form className={`coach-input ${input.includes('\n') ? 'multi' : ''}`} onSubmit={e => { e.preventDefault(); send() }}>
+        <textarea rows={Math.min(4, input.split('\n').length)} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send() } }}
+          placeholder={rule ? 'Add a task, habit or goal' : 'Message your coach'} aria-label={rule ? 'Add a task, habit or goal' : 'Message your coach'} maxLength={2000} />
+        {busy ? <button type="button" className="icon-btn send" onClick={() => localAI.stop()} aria-label="Stop"><Icon name="pause" size={18} fill stroke={0} /></button>
+          : <button className="icon-btn send" disabled={!input.trim()} aria-label="Send"><Icon name="chevron" size={20} stroke={2.6} /></button>}
+      </form>
+      <p className="coach-foot muted small">{rule ? 'Private: everything stays on this phone.' : 'Private and on-device. The coach can be wrong. It\'s not medical advice.'}</p>
     </div>
   )
 }
