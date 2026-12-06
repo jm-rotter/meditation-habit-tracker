@@ -2,7 +2,6 @@ import { useMemo, useRef, useState } from 'react'
 import { useData, quadrantOf, QUADRANTS } from './data.jsx'
 import { uid } from './store.js'
 import { Sheet, Toggle } from './ui.jsx'
-import { isNative } from './native.js'
 import { firstOccurrence, fmtDay, keyOf, nextDue, plusDays, repeatLabel } from './taskDates.js'
 import { useRoundsByTask, useTaskOps } from './taskHooks.js'
 import Icon from './Icon.jsx'
@@ -79,7 +78,6 @@ export default function TaskEditor({ task, preset, onClose }) {
             {d.time && <button type="button" className="icon-btn sm" onClick={() => set({ time: null })} aria-label="Clear time"><Icon name="x" size={16} /></button>}
           </div>
           {d.due && <div className="muted small">{d.due < today ? 'Overdue · ' : ''}{fmtDay(d.due, today, { long: true })}{d.time ? '' : ' · no time'}</div>}
-          {isNative && d.time && <div className="row-between"><div><strong>Remind me</strong><div className="muted small">A notification at {d.time}</div></div><Toggle on={d.remind !== false} onChange={v => set({ remind: v })} label="Remind me" /></div>}
           <div className="row-between"><div><strong>Plan for today</strong><div className="muted small">Shows in Today’s list</div></div><Toggle on={!!plannedToday} onChange={v => set({ today: v ? today : null })} label="Plan for today" /></div>
         </div>
 

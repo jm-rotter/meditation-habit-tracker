@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { MEDITATIONS, MOODS, MOOD_TAGS, PROGRAMS } from './content.js'
 import { useData } from './data.jsx'
 import { dayKey, greeting } from './store.js'
@@ -17,6 +18,7 @@ import { PlanDayEntry } from './DayPlanSheet.jsx'
 import SleepCheckin from './SleepCheckin.jsx'
 import TodaySummary from './TodaySummary.jsx'
 import PlannedCard from './PlannedCard.jsx'
+import { JournalSheet } from './Journal.jsx'
 
 const FOCUS_TARGET = 50
 const HOME_HABITS = 6
@@ -34,6 +36,7 @@ export default function Home({ start, go, openSettings, openProgram, startFocus,
   const program = PROGRAMS.map(p => ({ p, pr: programProgress(programs, p) })).find(x => x.pr.n > 0 && !x.pr.finished)
   const screen = phone.days[today]?.totalMs
   const mood = moods[today]
+  const [writing, setWriting] = useState(false)
 
   return (
     <section className="home">
@@ -63,7 +66,10 @@ export default function Home({ start, go, openSettings, openProgram, startFocus,
       <TodaySummary habits={{ done: doneHabits, total: dueHabits.length }} mindMin={todayMinutes} focusMin={todayFocus} mindGoal={settings.goal} focusGoal={FOCUS_TARGET} streak={streak} screenMs={screen} allHabits={habits.length} go={go} />
 
       <SleepCheckin />
-      <h2 className="section">{mood ? 'Today you feel' : 'How are you feeling?'}</h2>
+      <div className="section-row">
+        <h2 className="section">{mood ? 'Today you feel' : 'How are you feeling?'}</h2>
+        <button type="button" className="link" onClick={() => setWriting(true)}>Write about it</button>
+      </div>
       <div className="moods">
         {MOODS.map(([e, l], i) => (
           <button key={l} className={`mood card ${mood === i + 1 ? 'on' : ''}`} onClick={() => { setMood(i + 1); haptic() }} aria-label={l} aria-pressed={mood === i + 1}>
@@ -121,6 +127,7 @@ export default function Home({ start, go, openSettings, openProgram, startFocus,
           <span className="med-play"><Icon name="play" size={18} fill stroke={0} /></span>
         </button>
       </>}
+      {writing && <JournalSheet entry={null} onClose={() => setWriting(false)} />}
     </section>
   )
 }

@@ -547,8 +547,6 @@ button.pill { border: 0; font: inherit; font-size: .9rem; }
 .plan-list .plan-row + .plan-row { border-top: 1px solid var(--border); }
 .ritual .btn-row { margin-top: 0; } .ritual .btn-row .small-btn { padding: .6rem 1rem; }
 .home-tasks .trow-title { font-size: .95rem; }
-.add-row { display: flex; align-items: center; gap: .5rem; width: 100%; margin-top: .45rem; padding: .7rem .9rem; border-radius: 14px; border: 1px dashed var(--border); background: none; color: var(--muted); font-weight: 600; font-size: .9rem; }
-.add-row:active { background: var(--surface); }
 .more-link { display: block; margin: .3rem auto 0; font-size: .88rem; }
 
 /* focus runner */
@@ -1105,3 +1103,16 @@ button.ag-item { border-radius: 12px; }
 .wk-moves li span:last-child { color: var(--muted); white-space: nowrap; }
 /* feature: q-focus-peak */
 .peak-line { background: none; border: 0; padding: 4px 0; min-height: 40px; font-family: inherit; text-align: center; cursor: pointer }
+
+/* feature: q-ux-pass: every tap target at least 44px (small visuals keep their size, the hit area grows) */
+.icon-btn, .ai-orb.head-orb { width: 44px; height: 44px; }
+.segmented button, .tviews button, .chip, .small-btn, .plan-row, .plan-list .plan-row, .ag-sched, .day-nudge-main, .peak-line { min-height: 44px; }
+.section-row .link, .link.more-link, .tv-head .link, .logbook > .link, .suggest-foot .link { min-height: 44px; padding-block: 0; }
+.idea .ghost { min-height: 44px; }
+.icon-btn.sm, .tfocus, .check { position: relative; }
+.icon-btn.sm::after, .tfocus::after, .check::after, .hg-more::after { content: ''; position: absolute; inset: -5px; }
+.check::after { inset: -9px; border-radius: 50%; }
+.tcheck::after { inset: -10px; }
+.today-add { margin-bottom: .55rem; }
+.trow-body { position: relative; } .trow-body::after { content: ''; position: absolute; inset: -12px 0; }
+.chip.small-chip { min-height: 34px; position: relative; } .chip.small-chip::after { content: ''; position: absolute; inset: -5px -2px; }

@@ -133,7 +133,7 @@ function Shell() {
   // feature: q-daily-digest. quiet hours hold per-item reminders; the digest is rescheduled whenever its content changes
   const quiet = quietOf(settings), quietSig = quiet ? `${quiet.from}-${quiet.to}` : ''
   useEffect(() => { if (isNative) syncHabitReminders(habits, quiet) }, [reminderSig, quietSig]) // eslint-disable-line react-hooks/exhaustive-deps
-  const taskSig = JSON.stringify(tasks.filter(t => t.time && !t.done).map(t => [t.id, t.title, t.due, t.time, t.remind, t.subtasks?.length]))
+  const taskSig = JSON.stringify(tasks.filter(t => t.time && !t.done).map(t => [t.id, t.title, t.due, t.time, t.subtasks?.length]))
   useEffect(() => { if (isNative) syncTaskReminders(tasks, quiet) }, [taskSig, quietSig]) // eslint-disable-line react-hooks/exhaustive-deps
   const digestSig = !settings.digest ? '' : JSON.stringify([settings.digestTime, settings.weekStartsMonday, todayKey,
     tasks.filter(t => !t.done).map(t => [t.id, t.due, t.today]), habits.map(h => [h.id, h.schedule, h.pausedFrom, h.pausedUntil, h.skip, h.done && Object.keys(h.done).slice(-14)]),
@@ -210,7 +210,7 @@ function Shell() {
           </button>
         ))}
       </nav>
-      {pick && <SessionSheet item={pick} onClose={() => setPick(null)} onBegin={o => { setPick(null); setRun(o) }} />}
+      {pick && <SessionSheet item={pick} onClose={() => setPick(null)} onBegin={o => { setPick(null); setRun(o); data.updateSettings({ voice: o.voice, voiceName: o.voiceName }) }} />}
       {program && <ProgramSheet program={program} onClose={() => setProgram(null)} onStart={startProgramDay} />}
       {showSettings && <Settings onClose={() => setShowSettings(false)} installPrompt={installPrompt} onInstall={install} openBlocker={() => { setShowSettings(false); setShowBlocker(true) }} />}
       {showBlocker && <BlockerSetup onClose={() => setShowBlocker(false)} />}
