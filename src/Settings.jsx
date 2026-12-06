@@ -1,31 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useData } from './data.jsx'
 import { Chips, Sheet, Toggle } from './ui.jsx'
 import { VOICES } from './audio.js'
-import { APK_URL, isFromPlay, isNative, localAI, saveFile, setReminder } from './native.js'
+import { APK_URL, isFromPlay, isNative, localAI, setReminder } from './native.js'
 import Icon from './Icon.jsx'
 import { useUX } from './ux.jsx'
 import { AISetup } from './Coach.jsx'
 import { useLocalAI } from './ai.js'
+import BackupCard from './BackupCard.jsx'
 import { setDigest } from './digestNotify.js'
 
 export default function Settings({ onClose, installPrompt, onInstall, openBlocker }) {
   const { settings, updateSettings, exportAll, importAll, resetAll, blocker } = useData()
   const { confirm, toast } = useUX()
-  const file = useRef()
   const [msg, setMsg] = useState('')
   const ai = useLocalAI()
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(''), 3000); return () => clearTimeout(t) }, [msg])
-
-  const doExport = async () => {
-    try { await saveFile(`calm-habits-backup-${new Date().toISOString().slice(0, 10)}.json`, exportAll()) }
-    catch (e) { if (!/cancel/i.test(e?.message || '')) toast('Could not export the backup', { icon: '⚠️' }) }
-  }
-  const doImport = async e => {
-    const f = e.target.files[0]; if (!f) return
-    try { importAll(await f.text()); toast('Backup restored', { icon: '✅' }) } catch { toast('That file could not be read', { icon: '⚠️' }) }
-    e.target.value = ''
-  }
 
   return (
     <Sheet title="Settings" onClose={onClose} tall>
@@ -68,12 +58,7 @@ export default function Settings({ onClose, installPrompt, onInstall, openBlocke
         <h3 className="label">Home-screen widget</h3>
         <p className="muted small">{isNative ? 'Long-press your home screen → Widgets → Calm Habits to add today’s rings, streak and a one-tap breathing shortcut.' : 'Available in the Android app.'}</p>
         <h3 className="label">Your data</h3>
-        <p className="muted small">Everything stays on this device. Export a backup to move it to another phone.</p>
-        <div className="btn-row">
-          <button className="ghost grow" onClick={doExport}><Icon name="download" size={18} /> Export</button>
-          <button className="ghost grow" onClick={() => file.current.click()}><Icon name="upload" size={18} /> Import</button>
-          <input ref={file} type="file" accept="application/json" hidden onChange={doImport} />
-        </div>
+        <BackupCard />
         <button className="danger" onClick={async () => { if (await confirm({ title: 'Erase everything?', body: 'All sessions, habits, tasks, journal entries and insights on this device will be deleted. Export a backup first if you might want them.', danger: true, ok: 'Erase' })) { resetAll(); onClose() } }}><Icon name="trash" size={18} /> Erase all data</button>
         {msg && <p className="toast">{msg}</p>}
       </div>
