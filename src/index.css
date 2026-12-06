@@ -760,7 +760,8 @@ button.ag-item { border-radius: 12px; }
 .amt-goal { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
 .form .amt-goal .amt-unit { flex: 1; min-width: 6.5rem; width: auto; }
 .amt-today { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .7rem; padding: .8rem 1rem; margin: 0 0 1rem; }
-.amt-today .stepper b { min-width: 5.5rem; font-variant-numeric: tabular-nums; }
+.amt-today .stepper b { min-width: 5.5rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.amt-today .stepper b small { font: 600 .78rem system-ui, sans-serif; }
 .amt-big { font-family: ui-serif, Georgia, serif; font-size: 1.25rem; font-weight: 500; }
 .amt-bar { grid-column: 1 / -1; height: 6px; border-radius: 999px; background: var(--surface2); overflow: hidden; }
 .amt-bar i { display: block; height: 100%; border-radius: inherit; background: var(--c); transition: width .25s; }
