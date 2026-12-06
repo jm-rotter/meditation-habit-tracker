@@ -31,10 +31,13 @@ export const useUX = () => useContext(UXCtx)
 export function UXProvider({ children }) {
   const [toasts, setToasts] = useState([])
   const [dialog, setDialog] = useState(null)
+  const timers = useRef({})
+  // opts.id: a toast with the same id replaces the one on screen (and restarts its timer)
   const toast = useCallback((text, opts = {}) => {
-    const id = Math.random().toString(36).slice(2)
-    setToasts(t => [...t, { id, text, icon: opts.icon, tone: opts.tone, action: opts.action }])
-    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), opts.ms || (opts.action ? 5000 : 2800))
+    const id = opts.id || Math.random().toString(36).slice(2), item = { id, text, icon: opts.icon, tone: opts.tone, action: opts.action }
+    clearTimeout(timers.current[id])
+    setToasts(t => (t.some(x => x.id === id) ? t.map(x => (x.id === id ? item : x)) : [...t, item]))
+    timers.current[id] = setTimeout(() => { delete timers.current[id]; setToasts(t => t.filter(x => x.id !== id)) }, opts.ms || (opts.action ? 5000 : 2800))
   }, [])
   const confirm = useCallback(opts => new Promise(resolve => setDialog({ ...opts, resolve })), [])
   const close = v => { dialog?.resolve(v); setDialog(null) }

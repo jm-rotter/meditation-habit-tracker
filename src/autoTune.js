@@ -1,6 +1,6 @@
-import { applyChange } from './adapt.js'
+import { prevOf } from './autoLog.js'
 
-// Auto-tune's pure steps (adapt.js proposes, AutoTune in Tuned.jsx applies and toasts).
+// Auto-tune's pure steps (adapt.js proposes, AutoTune in Tuned.jsx applies and records it in the auto log).
 
 /** the proposal to apply now: the first one, unless an automatic change already happened today */
 export function pickAutoTune(list, log = [], now = Date.now()) {
@@ -9,8 +9,11 @@ export function pickAutoTune(list, log = [], now = Date.now()) {
   return list[0]
 }
 
-/** the toast's Undo: put back what the proposal changed and mark its log entry undone */
-export function revertTune(d, p, ts) {
-  applyChange(d, p.undo)
-  d.adaptMarkUndone(ts)
+/** Undo as data: the old values of what the proposal is about to change (autoLog prev) */
+export function tunePrev(d, { apply }) {
+  const out = []
+  if (apply.settings) out.push(prevOf('settings', d.settings, apply.settings))
+  const h = apply.habit && d.habits.find(x => x.id === apply.habit)
+  if (h) out.push(prevOf('habits', h, apply.patch))
+  return out
 }
