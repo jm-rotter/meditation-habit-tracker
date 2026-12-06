@@ -11,7 +11,7 @@ import { useUX } from './ux.jsx'
 import Journal from './Journal.jsx'
 import Icon from './Icon.jsx'
 import AIIdeas from './AIIdeas.jsx'
-import { WEEKDAYS, habitStats, isScheduled, scheduleLabel, scheduleOf, weekProgress, weekStartOf } from './habitStats.js'
+import { WEEKDAYS, habitStats, isScheduled, isSkipped, scheduleLabel, scheduleOf, weekProgress, weekStartOf } from './habitStats.js'
 import { ensureReminderPermission } from './habitReminders.js'
 import { useHabitToggle } from './habitToggle.js'
 import { isNative } from './native.js'
@@ -127,6 +127,11 @@ function Suggestions() {
 }
 
 const shortDate = k => parseKey(k).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+/** rest days: a soft cap per habit, UI only (habitStats.js stays pure) */
+const REST_CAP = 4
+const restsIn30 = (h, done) => lastDays(30).filter(k => isSkipped(h, k) && !done(k)).length
+const dayState = (h, k, done) => (done(k) ? 'done' : isSkipped(h, k) ? 'rest day' : 'not done')
+const restCls = (h, k, done) => (isSkipped(h, k) && !done(k) ? 'skip' : '')
 
 /** GitHub-style year: 53 week columns × 7 weekday rows, scrolled to today */
 function Heatmap({ h, done, onToggle, weekStart }) {
@@ -149,8 +154,8 @@ function Heatmap({ h, done, onToggle, weekStart }) {
                 <span key={col[0] + 'm'} className="hm-month">{first ? parseKey(first).toLocaleDateString(undefined, { month: 'short' }) : ''}</span>,
                 ...col.map(k => (k > today
                   ? <span key={k} className="hm-cell future" />
-                  : <button key={k} className={`hm-cell ${done(k) ? 'on' : ''} ${isScheduled(h, k) ? '' : 'off'} ${k === today ? 'today' : ''}`}
-                    onClick={() => onToggle(k)} aria-label={`${shortDate(k)}: ${done(k) ? 'done' : 'not done'}`} />)),
+                  : <button key={k} className={`hm-cell ${done(k) ? 'on' : ''} ${restCls(h, k, done)} ${isScheduled(h, k) ? '' : 'off'} ${k === today ? 'today' : ''}`}
+                    onClick={() => onToggle(k)} aria-label={`${shortDate(k)}: ${dayState(h, k, done)}`} />)),
               ]
             })}
           </div>
@@ -162,13 +167,21 @@ function Heatmap({ h, done, onToggle, weekStart }) {
 }
 
 function HabitDetail({ habit: h, onClose, onEdit }) {
-  const { habitDone, settings } = useData()
+  const { habitDone, settings, updateHabit } = useData()
+  const { toast } = useUX()
   const toggle = useHabitToggle()
   const weekStart = weekStartOf(settings)
   const done = k => habitDone(h, k)
   const st = habitStats(h, done, { weekStart })
   const max = Math.max(1, ...st.byWeekday)
   const order = Array.from({ length: 7 }, (_, i) => (i + weekStart) % 7)
+  const today = dayKey(), resting = isSkipped(h, today), rests = restsIn30(h, done)
+  const capped = !resting && rests >= REST_CAP
+  const rest = () => {
+    const prev = h.skip || {}, { [today]: _, ...cleared } = prev
+    updateHabit(h.id, { skip: resting ? cleared : { ...prev, [today]: true } })
+    toast(resting ? 'Rest day removed' : 'Rest day. Your streak is safe.', { icon: resting ? undefined : '🌙', action: { label: 'Undo', onClick: () => updateHabit(h.id, { skip: prev }) } })
+  }
   return (
     <Sheet title="Habit details" onClose={onClose}>
       <div className="hd-head" style={{ '--c': h.color }}>
@@ -187,7 +200,11 @@ function HabitDetail({ habit: h, onClose, onEdit }) {
           <div className="hd-bars" aria-hidden="true">{order.map(d => <i key={d} className={d === st.bestWeekday ? 'top' : ''}><em style={{ height: `${(st.byWeekday[d] / max) * 100}%` }} /><small>{WEEKDAYS[d][0]}</small></i>)}</div>
         </div>
       </div>
-      <button className="ghost hd-edit" onClick={onEdit}><Icon name="edit" size={18} /> Edit habit</button>
+      <div className="btn-row">
+        <button type="button" className="ghost hd-edit grow" onClick={onEdit}><Icon name="edit" size={18} /> Edit habit</button>
+        {!done(today) && <button type="button" className="ghost hd-edit grow" onClick={rest} disabled={capped} style={capped ? { opacity: .45 } : undefined} aria-pressed={resting}>{resting ? 'Undo rest' : '🌙 Rest today'}</button>}
+      </div>
+      {capped && !done(today) && <p className="muted small">{REST_CAP} rest days used in the last 30 days. Rest days are for the odd off day.</p>}
     </Sheet>
   )
 }
@@ -212,20 +229,20 @@ function HabitList() {
           const done = k => habitDone(h, k)
           const s = scheduleOf(h), st = habitStats(h, done, { weekStart })
           const wp = s.type === 'weekly' && weekProgress(h, done, { weekStart })
-          const units = `${st.unit}${st.streak === 1 ? '' : 's'}`
+          const units = `${st.unit}${st.streak === 1 ? '' : 's'}`, rests = restsIn30(h, done)
           return (
             <div key={h.id} className="card habit" style={{ '--c': h.color }}>
               <div className="habit-top">
                 <button className="habit-main" onClick={() => setOpen(h.id)} aria-label={`Open ${h.name}`}>
                   <span className="habit-icon">{h.icon}</span>
                   <span className="grow"><span className="habit-name">{h.name} {h.auto && <span className="tag auto">auto</span>}</span>
-                    <span className="muted small"><Icon name="flame" size={13} fill /> {st.streak} {units} · {wp ? `${wp.count}/week · ${wp.done} this week` : `${s.type === 'days' ? scheduleLabel(h) : `best ${st.best}`} · ${st.rate}% (30d)`}</span></span>
+                    <span className="muted small"><Icon name="flame" size={13} fill /> {st.streak} {units} · {wp ? `${wp.count}/week · ${wp.done} this week` : `${s.type === 'days' ? scheduleLabel(h) : `best ${st.best}`} · ${st.rate}% (30d)`}{rests ? ` · ${rests} rest` : ''}</span></span>
                 </button>
                 <button className={`check lg ${done(today) ? 'on' : ''}`} onClick={() => toggle(h, today)} aria-label={`Toggle ${h.name} today`}>{done(today) && <Icon name="check" size={20} stroke={3} />}</button>
               </div>
               <div className="week">
                 {week.map(k => (
-                  <button key={k} className={`day ${done(k) ? 'on' : ''} ${k === today ? 'today' : ''} ${isScheduled(h, k) ? '' : 'off'}`} onClick={() => toggle(h, k)} aria-label={`${k} ${done(k) ? 'done' : 'not done'}`}>
+                  <button key={k} className={`day ${done(k) ? 'on' : ''} ${restCls(h, k, done)} ${k === today ? 'today' : ''} ${isScheduled(h, k) ? '' : 'off'}`} onClick={() => toggle(h, k)} aria-label={`${shortDate(k)}: ${dayState(h, k, done)}`}>
                     <small>{parseKey(k).toLocaleDateString(undefined, { weekday: 'narrow' })}</small><i />
                   </button>
                 ))}

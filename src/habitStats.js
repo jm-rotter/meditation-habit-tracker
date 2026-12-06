@@ -18,13 +18,20 @@ export function scheduleOf(h) {
 /** the habit's own calendar (ignores weekly progress): weekly habits may be done any day */
 export const isScheduled = (h, key) => { const s = scheduleOf(h); return s.type !== 'days' || s.days.includes(parseKey(key).getDay()) }
 
+/** rest day: h.skip = { 'YYYY-MM-DD': true }. A rested scheduled day neither counts nor breaks a streak. */
+export const isSkipped = (h, key) => !!h?.skip?.[key]
+const rested = (h, done, k) => isSkipped(h, k) && !done(k)
+
 /** first day of the week containing key (Date at local midnight) */
 const weekStartDate = (key, ws = 1) => { const d = parseKey(key); return addDays(d, -((d.getDay() - ws + 7) % 7)) }
 export const weekKeys = (key, ws = 1) => { const s = weekStartDate(key, ws); return Array.from({ length: 7 }, (_, i) => dayKey(addDays(s, i))) }
 const weekDone = (done, key, ws) => weekKeys(key, ws).filter(done).length
+/** weekly habits: does the week containing key have a rest day? */
+export const weekHasSkip = (h, key, ws = 1) => !!h?.skip && weekKeys(key, ws).some(k => h.skip[k])
 
 /** due on key? weekly habits are due until the week's target is met (and stay due on the days they were done) */
 export function isDue(h, key, done, opts = {}) {
+  if (isSkipped(h, key) && !(done && done(key))) return false
   const s = scheduleOf(h)
   if (s.type === 'days') return s.days.includes(parseKey(key).getDay())
   if (s.type === 'weekly' && done) return done(key) || weekDone(done, key, opts.weekStart ?? 1) < s.count
@@ -47,14 +54,16 @@ export function habitStreak(h, done, opts = {}) {
     if (weekDone(done, today, ws) >= s.count) n++
     for (let i = 0; i < 530; i++) {
       d = addDays(d, -7)
-      if (weekDone(done, dayKey(d), ws) >= s.count) n++; else break
+      const k = dayKey(d)
+      if (weekDone(done, k, ws) >= s.count) n++
+      else if (!weekHasSkip(h, k, ws)) break
     }
     return n
   }
   let d = parseKey(today)
   for (let i = 0; i < MAX_DAYS; i++, d = addDays(d, -1)) {
     const k = dayKey(d)
-    if (!isScheduled(h, k)) continue
+    if (!isScheduled(h, k) || rested(h, done, k)) continue
     if (done(k)) n++
     else if (k !== today) break
   }
@@ -72,25 +81,26 @@ export function habitStats(h, done, opts = {}) {
     if (k > today) break
     const ok = done(k)
     if (ok) { total++; byWeekday[d.getDay()]++ }
-    if (s.type !== 'weekly' && isScheduled(h, k)) {
+    if (s.type !== 'weekly' && isScheduled(h, k) && !rested(h, done, k)) {
       if (ok) best = Math.max(best, ++run)
       else if (k !== today) run = 0
     }
   }
   if (s.type === 'weekly') {
     for (let d = weekStartDate(first, ws); dayKey(d) <= today; d = addDays(d, 7)) {
-      if (weekDone(done, dayKey(d), ws) >= s.count) best = Math.max(best, ++run)
-      else if (dayKey(addDays(d, 6)) < today) run = 0
+      const k = dayKey(d)
+      if (weekDone(done, k, ws) >= s.count) best = Math.max(best, ++run)
+      else if (dayKey(addDays(d, 6)) < today && !weekHasSkip(h, k, ws)) run = 0
     }
   }
   // 30-day completion rate over due days (today only counts once it's done)
   const days = Array.from({ length: 30 }, (_, i) => dayKey(addDays(parseKey(today), i - 29))).filter(k => k >= first && (k !== today || done(k)))
   let rate = 0
   if (s.type === 'weekly') {
-    const expected = s.count * days.length / 7
+    const expected = s.count * days.filter(k => !rested(h, done, k)).length / 7
     rate = expected ? Math.min(1, days.filter(done).length / expected) : 0
   } else {
-    const due = days.filter(k => isScheduled(h, k))
+    const due = days.filter(k => isScheduled(h, k) && !rested(h, done, k))
     rate = due.length ? due.filter(done).length / due.length : 0
   }
   const max = Math.max(...byWeekday)
