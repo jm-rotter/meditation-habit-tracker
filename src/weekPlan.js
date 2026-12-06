@@ -20,6 +20,9 @@ export function weekLoad(tasks = [], today = keyOf(), focusLen = 25) {
 /** a fixed time, a repeat, the urgent flag or a bare due date (a deadline) pins a task to its day */
 export const isFlexible = t => !t.done && !t.time && !t.repeat && !t.urgent && !!t.today && dayFor(t) === t.today
 
+/** does a day from weekLoad() still fit `m` more minutes under `capacityMin`? (shared by spreadWeek and autoRoll) */
+export const hasRoom = (day, m, capacityMin = 240) => day.mins + m <= capacityMin
+
 /**
  * Moves that bring days over `capacityMin` under it: the latest-created flexible tasks go first, each to
  * the lightest later day of the week (only when that leaves it lighter than the day it left).
