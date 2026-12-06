@@ -16,6 +16,7 @@ import TodayTasks from './TodayTasks.jsx'
 import Agenda from './Agenda.jsx'
 import SleepCheckin from './SleepCheckin.jsx'
 import TodaySummary from './TodaySummary.jsx'
+import PlannedCard from './PlannedCard.jsx'
 
 const FOCUS_TARGET = 50
 const HOME_HABITS = 6
@@ -58,6 +59,7 @@ export default function Home({ start, go, openSettings, openProgram, openSleep, 
         </div>
       )}
 
+      <PlannedCard />
       <TodaySummary habits={{ done: doneHabits, total: dueHabits.length }} mindMin={todayMinutes} focusMin={todayFocus} mindGoal={settings.goal} focusGoal={FOCUS_TARGET} streak={streak} screenMs={screen} allHabits={habits.length} go={go} />
 
       <SleepCheckin />
