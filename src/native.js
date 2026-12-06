@@ -8,11 +8,22 @@ export const isAndroidWeb = !isNative && typeof navigator !== 'undefined' && /An
 const PhoneUsage = isNative ? registerPlugin('PhoneUsage') : null
 const safe = p => (p ? p.catch(() => null) : Promise.resolve(null))
 
+/**
+ * Phone usage (PhoneUsagePlugin.java). On web every call resolves to an empty answer.
+ * getUsage(days) -> { generatedAt, apps: { [pkg]: { label, cat, system, self, icon? } }, days: [Day] }, oldest first.
+ * Day: { date: 'YYYY-MM-DD', available, partial, totalMs, nightMs (00-05), unlocks, screenOns, sessions, micro,
+ *   longestMs, firstOn, lastOff (ms epoch or -1), hourly: [24 ms], apps: { [pkg]: AppDay }, screenOff? }
+ * AppDay: { ms, launches, firstUse? (ms epoch of first foreground time that day, or -1),
+ *   hourly? ([24 ms], only for apps used over 1 min that day) }
+ * screenOff?: [[startMs, endMs], ...] screen-off gaps of 20 min or more that started this day and overlap its night
+ *   (before 12:00, or from 18:00 into the next morning); at most 50. Fields marked ? are missing on older builds
+ *   and in older stored days: read them through the helpers in phone.js (hasTiming, firstUseOf, appHourly, longestNightGap).
+ */
 export const phone = {
-  hasAccess: async () => (await PhoneUsage.hasAccess()).granted,
-  openSettings: () => PhoneUsage.openSettings(),
-  getUsage: (days = 14) => PhoneUsage.getUsage({ days, icons: true }),
-  listApps: () => PhoneUsage.listApps(),
+  hasAccess: async () => (PhoneUsage ? (await PhoneUsage.hasAccess()).granted : false),
+  openSettings: () => safe(PhoneUsage?.openSettings()),
+  getUsage: (days = 14) => (PhoneUsage ? PhoneUsage.getUsage({ days, icons: true }) : Promise.resolve({ days: [], apps: {}, generatedAt: 0 })),
+  listApps: () => (PhoneUsage ? PhoneUsage.listApps() : Promise.resolve({ apps: [] })),
 }
 export const keepAwake = on => { safe(PhoneUsage?.keepAwake({ on })) }
 
