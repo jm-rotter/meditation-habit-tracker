@@ -139,6 +139,22 @@ async function run(theme) {
   await openMove('Morning pages'); await sleep(400)
   if (await ev(`[...document.querySelectorAll('.mv-opt')].some(b => b.textContent.includes('Someday'))`)) problems.push('move: Someday offered for a repeating task')
   await ev(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`); await sleep(300)
+  // feature: q-focus-park-recap: park a thought mid-round, then the recap on End
+  const now = Date.now()
+  await ev(`localStorage.setItem('ch.focusrun', JSON.stringify({ config: { focus: 25, brk: 5, taskId: 't2', label: 'Call the dentist', sound: 'none', block: false }, phase: 'focus', round: 1, endAt: ${now} + 22 * 60000, pausedLeft: null, startedAt: ${now} - 3 * 60000, saved: ${now} })); location.reload()`); await sleep(1800)
+  const clickText = t => ev(`(() => { const b = [...document.querySelectorAll('.focus-run button')].find(b => b.textContent.includes(${JSON.stringify(t)})); b?.click(); return !!b })()`)
+  if (!(await clickText('Park a thought'))) problems.push('park: button missing')
+  await sleep(300)
+  await ev(`(() => { const i = document.querySelector('.park-form input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, 'Email Sam about the quote'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await clickText('Park'); await sleep(400)
+  await clickText('Park a thought'); await sleep(200)
+  await shot('focus-park')
+  await ev(`document.querySelector('.park-form input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`)
+  await clickText('Done'); await sleep(500)
+  const recapText = await ev(`document.querySelector('.recap')?.textContent || ''`)
+  if (!recapText.includes('Email Sam about the quote') || !recapText.includes('3m focused')) problems.push(`park: recap wrong ${recapText}`)
+  await shot('focus-recap')
+  await clickText('Close'); await sleep(400)
   ws.close(); chrome.kill()
   return problems
 }
