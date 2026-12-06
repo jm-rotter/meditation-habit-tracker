@@ -14,6 +14,7 @@ import { countOn, goalOf } from './habitAmount.js'
 import TunedCard from './Tuned.jsx'
 import TodayTasks from './TodayTasks.jsx'
 import Agenda from './Agenda.jsx'
+import { PlanDayEntry } from './DayPlanSheet.jsx'
 import SleepCheckin from './SleepCheckin.jsx'
 import TodaySummary from './TodaySummary.jsx'
 import PlannedCard from './PlannedCard.jsx'
@@ -114,6 +115,7 @@ export default function Home({ start, go, openSettings, openProgram, openSleep, 
 
       <GoalCard />
       <Agenda />
+      <PlanDayEntry />
       <TodayTasks go={go} startFocus={startFocus} />
 
       {program ? <>
