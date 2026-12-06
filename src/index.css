@@ -744,3 +744,16 @@ button.ag-item { border-radius: 12px; }
 .qa-chip.static svg:last-child { opacity: 1; }
 .qa-batch-empty, .qa-batch-note { margin: 0; padding: 0 .2rem; }
 .qa-batch .btn-row { margin-top: .1rem; } .qa-batch .btn-row .primary:disabled { opacity: .45; box-shadow: none; cursor: default; }
+
+/* feature: q-month-review */
+.mr-nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.mr-nav button { width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.2); color: #fff; font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.mr-nav button:disabled { opacity: .3; cursor: default; }
+.mr-nav b { font-size: 1.05rem; } .mr-nav small { opacity: .85; }
+.mr-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-share { height: 5px; border-radius: 3px; background: var(--line, rgba(128,128,128,.25)); margin: .35rem 0 .2rem; overflow: hidden; }
+.mr-share i { display: block; height: 100%; border-radius: 3px; background: var(--c, var(--accent)); }
+.mr-mood { display: flex; gap: 3px; height: 14px; }
+.mr-mood i { border-radius: 4px; background: var(--accent); min-width: 6px; }
+.mr-mood-key { display: flex; justify-content: space-between; margin-top: .55rem; }
+.mr-mood-key span { display: flex; flex-direction: column; align-items: center; gap: .1rem; min-width: 2rem; }
