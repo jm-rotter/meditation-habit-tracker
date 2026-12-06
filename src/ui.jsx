@@ -67,8 +67,8 @@ export function Toggle({ on, onChange, label }) {
   return <button type="button" role="switch" aria-checked={on} aria-label={label} className={`switch ${on ? 'on' : ''}`} onClick={() => onChange(!on)}><i /></button>
 }
 
-export function Empty({ emoji, title, text }) {
-  return <div className="empty"><div className="empty-emoji">{emoji}</div><strong>{title}</strong><p>{text}</p></div>
+export function Empty({ emoji, title, text, action }) {
+  return <div className="empty"><div className="empty-emoji">{emoji}</div><strong>{title}</strong><p>{text}</p>{action}</div>
 }
 
 /** Activity-style concentric rings: [{ value 0..1, color }] outermost first */
