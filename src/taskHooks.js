@@ -4,12 +4,13 @@ import { useData } from './data.jsx'
 import { haptic, useUX } from './ux.jsx'
 import { fmtDay, keyOf } from './taskDates.js'
 import { focusTimer, isNative } from './native.js'
+import { movePatch } from './moveDay.js'
 
 const short = s => (s.length > 28 ? s.slice(0, 27) + '…' : s)
 
 /** task actions with haptics + Undo toasts, shared by Tasks, Today and the focus runner */
 export function useTaskOps() {
-  const { toggleTask, snoozeTasks, restoreTasks, removeTask, planTasks } = useData()
+  const { toggleTask, snoozeTasks, restoreTasks, removeTask, planTasks, updateTask } = useData()
   const { toast } = useUX()
   return useMemo(() => {
     const undo = snaps => ({ label: 'Undo', onClick: () => { restoreTasks(snaps); haptic(8) } })
@@ -29,6 +30,15 @@ export function useTaskOps() {
         haptic(12)
         toast(list.length === 1 ? `Moved to tomorrow · ${short(list[0].title)}` : `Moved ${list.length} tasks to tomorrow`, { icon: '🌙', action: undo(prev) })
       },
+      /** move one task to `day` ('YYYY-MM-DD', or null = Someday); also callable as move({ t, day }) via useTaskAct */
+      move: (t, day) => {
+        if (day === undefined && t?.t) ({ t, day } = t)
+        const today = keyOf()
+        updateTask(t.id, movePatch(t, day, today))
+        haptic(12)
+        const where = day ? fmtDay(day < today ? today : day, today, { long: true }) : 'Someday'
+        toast(`Moved to ${where} · ${short(t.title)}`, { icon: '📅', action: undo([t]) })
+      },
       remove: t => { removeTask(t.id); haptic(12); toast(`Deleted · ${short(t.title)}`, { icon: '🗑️', action: undo([t]) }) },
       plan: (list, on = true) => {
         list = Array.isArray(list) ? list : [list]
@@ -36,7 +46,7 @@ export function useTaskOps() {
         haptic(10)
       },
     }
-  }, [toggleTask, snoozeTasks, restoreTasks, removeTask, planTasks, toast])
+  }, [toggleTask, snoozeTasks, restoreTasks, removeTask, planTasks, updateTask, toast])
 }
 
 /** a stable (kind, task) => void callback, so memoized rows don't re-render when unrelated data changes */

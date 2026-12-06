@@ -3,21 +3,24 @@ import { quadrantOf } from './data.jsx'
 import { haptic } from './ux.jsx'
 import { fmtDay, fmtTime, repeatLabel } from './taskDates.js'
 import Icon from './Icon.jsx'
+import MoveSheet from './MoveSheet.jsx'
 
 
 const SWIPE = 84 // px to commit a swipe
 
 /**
  * One task: tap the circle to complete (with a little animation), tap the text to edit.
- * Touch: swipe right to complete, swipe left to move to tomorrow (when `snooze`), vertical scrolling untouched.
+ * Touch: swipe right to complete, swipe left to open the Move sheet (when `snooze`), vertical scrolling untouched.
+ * Mouse/keyboard: right-click (or long-press) the row opens the same sheet.
  */
 export const TaskItem = memo(function TaskItem({ t, rounds = 0, today, onOpen, act, snooze = true, hideDay, onFocus, compact, draggable }) {
-  const [leaving, setLeaving] = useState(false)
+  const [leaving, setLeaving] = useState(false), [moving, setMoving] = useState(false)
   const row = useRef(null), wrap = useRef(null), g = useRef(null), swiped = useRef(false)
   const q = quadrantOf(t)
   const overdue = !t.done && t.due && t.due < today
   const subs = t.subtasks?.length ? [t.subtasks.filter(s => s.done).length, t.subtasks.length] : null
   const showDay = t.due && !(hideDay && t.due === hideDay)
+  const canMove = snooze && !t.done && !compact
 
   const finish = () => {
     if (t.done) { act('complete', t); return }
@@ -49,7 +52,7 @@ export const TaskItem = memo(function TaskItem({ t, rounds = 0, today, onOpen, a
       row.current.style.transition = ''
     }
     let d = dx
-    if (d < 0 && !snooze) d = Math.max(d / 4, -30) // resist: nothing to do that way
+    if (d < 0 && !canMove) d = Math.max(d / 4, -30) // resist: nothing to do that way
     s.dx = d
     row.current.style.transform = `translateX(${d}px)`
     wrap.current.dataset.dir = d > 0 ? 'done' : 'later'
@@ -63,22 +66,23 @@ export const TaskItem = memo(function TaskItem({ t, rounds = 0, today, onOpen, a
     swiped.current = true
     setTimeout(() => { swiped.current = false }, 50)
     const el = row.current
-    if (s.dx > SWIPE || (s.dx < -SWIPE && snooze)) {
-      const right = s.dx > 0
+    if (s.dx > SWIPE) {
       el.style.transition = 'transform .2s ease-in'
-      el.style.transform = `translateX(${right ? '110%' : '-110%'})`
-      setTimeout(() => { reset(false); act(right ? 'complete' : 'snooze', t) }, 190)
-    } else reset()
+      el.style.transform = 'translateX(110%)'
+      setTimeout(() => { reset(false); act('complete', t) }, 190)
+    } else if (s.dx < -SWIPE && canMove) { reset(); setMoving(true) }
+    else reset()
   }
 
   return (
     <div ref={wrap} className={`trow-wrap ${compact ? 'compact' : ''}`}>
       {!compact && <>
         <div className="trow-bg done" aria-hidden="true"><Icon name="check" size={20} stroke={2.6} /> {t.done ? 'Undo' : 'Done'}</div>
-        <div className="trow-bg later" aria-hidden="true">Tomorrow <Icon name="moon" size={18} /></div>
+        <div className="trow-bg later" aria-hidden="true">Move <Icon name="calendar" size={18} /></div>
       </>}
       <div ref={row} className={`trow q-${q} ${t.done ? 'done' : ''} ${leaving ? 'leaving' : ''}`}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { g.current = null; reset() }}
+        onContextMenu={canMove ? e => { e.preventDefault(); g.current = null; reset(); haptic(8); setMoving(true) } : undefined}
         draggable={draggable} onDragStart={draggable ? e => e.dataTransfer.setData('text/plain', t.id) : undefined}>
         <button className={`tcheck ${t.done || leaving ? 'on' : ''}`} onClick={finish} aria-label={`${t.done ? 'Mark not done' : 'Complete'}: ${t.title}`} aria-pressed={!!t.done}>
           <Icon name="check" size={compact ? 12 : 14} stroke={3.2} />
@@ -100,6 +104,7 @@ export const TaskItem = memo(function TaskItem({ t, rounds = 0, today, onOpen, a
         </button>
         {onFocus && !t.done && <button className="tfocus" onClick={() => onFocus(t)} aria-label={`Focus on ${t.title}`}><Icon name="play" size={13} fill stroke={0} /></button>}
       </div>
+      {moving && <MoveSheet task={t} onPick={day => { setMoving(false); act('move', { t, day }) }} onClose={() => setMoving(false)} />}
     </div>
   )
 })

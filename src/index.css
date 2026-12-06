@@ -708,6 +708,14 @@ button.ag-item { border-radius: 12px; }
 :root[data-theme='light'] .j-otd { border-left-color: color-mix(in srgb, var(--accent2) 80%, #000); background: color-mix(in srgb, var(--accent2) 7%, var(--surface)); }
 :root[data-theme='light'] .j-moods button.on { border-color: color-mix(in srgb, var(--accent) 70%, #000); }
 
+/* feature: q-move-to-day */
+.mv-sub { display: flex; gap: .3em; min-width: 0; margin: -.55rem 0 .9rem; font-size: .88rem; } .mv-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } .mv-cur { flex: none; white-space: nowrap; }
+.mv-list { display: grid; gap: .5rem; }
+.mv-opt { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 54px; padding: .7rem 1rem; border-radius: 16px; background: var(--surface2); border: 1px solid var(--border); text-align: left; cursor: pointer; color: var(--text); }
+.mv-opt > svg { flex: none; color: var(--accent2); } .mv-opt b { flex: 1; font-weight: 600; } .mv-day { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.mv-opt:active { transform: scale(.985); } .mv-opt.cur { border-color: color-mix(in srgb, var(--accent2) 55%, var(--border)); }
+.mv-pick input[type=date] { flex: none; width: auto; max-width: 9.5rem; padding: .35rem .55rem; border-radius: 10px; border: 1px solid var(--border); background: var(--sheet); color: var(--text); font: inherit; font-size: .88rem; }
+.mv-hint { color: var(--danger); margin: -.2rem .4rem 0; }
 /* feature: q-mind-for-you */
 .fy-continue { min-height: 118px; margin-bottom: .2rem; padding-right: 4rem; }
 .fy-continue .med-blurb { max-width: 100%; }
