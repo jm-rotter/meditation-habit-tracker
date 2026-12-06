@@ -11,7 +11,7 @@ export const useData = () => useContext(Ctx)
 
 export const DEFAULT_SETTINGS = {
   name: '', goal: 10, theme: 'auto', voice: true, voiceName: 'af_heart', bell: true, screenGoal: 0, goalSuggestHidden: {},
-  ambientVolume: 0.5, defaultAmbient: 'none', onboarded: false, autoTune: true, focusLen: 25, breakLen: 5, weekStartsMonday: true, sleepTarget: 8,
+  ambientVolume: 0.5, defaultAmbient: 'none', onboarded: false, autoTune: true, focusLen: 25, breakLen: 5, weekStartsMonday: true, sleepTarget: 8, habitView: 'today',
   digest: true, quiet: true, // feature: q-smart-notify (times are inferred from sleep and phone use)
 }
 export const DEFAULT_BLOCKER = { enabled: false, apps: [], pauseSec: 6, allowMin: 10, strictFocus: true }

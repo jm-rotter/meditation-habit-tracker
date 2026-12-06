@@ -65,6 +65,26 @@ const SEED = {
   ],
 }
 
+// feature: q-habits-week: a full board for the week table (paused, amount, auto, weekly, days, rest, new, long name)
+const WEEK_HABITS = [
+  ['Meditate', '🧘', '#7ee0c3', { auto: 'meditate', part: 'morning' }],
+  ['Make the bed', '🛏️', '#8ab4ff', { part: 'morning', done: [0, -1, -2, -3, -5, -6] }],
+  ['Drink water', '💧', '#7fd3ff', { part: 'morning', goal: { n: 8, unit: 'glasses' }, counts: { [key(0)]: 3, [key(-1)]: 5 }, done: [-2, -3, -4] }],
+  ['Journal before breakfast', '✍️', '#c8a8ff', { part: 'morning', done: [-1, -2, -4, -5], skip: [-3] }],
+  ['Stretch', '🤸', '#ff9eb5', { part: 'morning', done: [0, -1, -3, -4, -6] }],
+  ['Run', '🏃', '#ffcf7a', { part: 'afternoon', schedule: { type: 'days', days: [1, 3, 5] }, done: [-2, -4] }],
+  ['Walk after lunch', '🚶', '#9be28a', { part: 'afternoon', done: [-1, -2, -5] }],
+  ['Practice Spanish vocabulary', '🇪🇸', '#ffb37a', { part: 'afternoon', done: [0, -1, -2, -3, -4, -5, -6] }],
+  ['Inbox zero', '📥', '#8ab4ff', { part: 'afternoon', created: key(-2), done: [-1] }],
+  ['Call a friend', '📞', '#8ab4ff', { part: 'evening', schedule: { type: 'weekly', count: 2 }, done: [-1, -3] }],
+  ['Read', '📖', '#ff9eb5', { part: 'evening', done: [-3, -4, -6] }],
+  ['No phone in bed', '📵', '#c8a8ff', { part: 'evening', pausedFrom: key(-1), pausedUntil: key(3), done: [-2, -3] }],
+  ['Floss', '🦷', '#7ee0c3', { part: 'evening', done: [-1, -2, -3, -4, -5, -6] }],
+  ['Plan tomorrow', '🗓️', '#ffcf7a', { part: 'evening', done: [-1, -2, -4] }],
+  ['Gratitude', '🙏', '#ffb37a', { done: [-1, -5] }],
+  ['Tidy for 10 minutes', '🧹', '#9be28a', { schedule: { type: 'days', days: [0, 6] }, done: [-6] }],
+].map(([name, icon, color, x], i) => ({ id: `w${i}`, name, icon, color, created: key(-30), ...x, done: doneOn((x.done || []).map(key)), skip: x.skip && doneOn(x.skip.map(key)) }))
+
 // ---- tiny CDP client ----
 async function run(theme) {
   const base = Number(process.env.SCREENS_CDP || 9334); const port = theme === 'dark' ? base : base + 1
@@ -169,6 +189,26 @@ async function run(theme) {
   if (!recapText.includes('Email Sam about the quote') || !recapText.includes('3m focused')) problems.push(`park: recap wrong ${recapText}`)
   await shot('focus-recap')
   await clickText('Close'); await sleep(400)
+  // feature: q-habits-week: 16 habits in the week table; a past day ticks with Undo; auto habits explain; no habits shows the empty state
+  const wk = { onboarded: true, name: 'Sam', theme, habitView: 'week' }
+  await ev(`localStorage.setItem('ch.settings', ${JSON.stringify(JSON.stringify(wk))}); localStorage.setItem('ch.habits', ${JSON.stringify(JSON.stringify(WEEK_HABITS))}); location.reload()`); await sleep(1800)
+  await tab('Habits'); await sleep(500)
+  const size = await ev(`({ rows: document.querySelectorAll('.hw-row').length, w: document.documentElement.scrollWidth, h: document.querySelector('.hw')?.offsetHeight, tall: Math.max(...[...document.querySelectorAll('.hw-row')].map(r => r.getBoundingClientRect().height)) })`)
+  if (size.rows !== 16 || size.w > 390 || size.h > 16 * 40 + 4 * 30 || size.tall > 44) problems.push(`week: layout ${JSON.stringify(size)}`)
+  await shot('habits-week')
+  const habitsNow = () => ev(`localStorage.getItem('ch.habits')`)
+  const wBefore = await habitsNow()
+  await ev(`document.querySelector('.hw-cell[aria-label^="Read, "]')?.parentElement.children[5].click()`); await sleep(400)
+  const wToast = await ev(`[...document.querySelectorAll('.toast-pill')].map(x => x.textContent).join('|')`)
+  if (!/Read · \w{3} done/.test(wToast) || (await habitsNow()) === wBefore) problems.push(`week: tick failed ${wToast}`)
+  await ev(`[...document.querySelectorAll('.toast-action')].find(b => b.textContent === 'Undo')?.click()`); await sleep(400)
+  if ((await habitsNow()) !== wBefore) problems.push('week: Undo did not restore the habit')
+  await ev(`document.querySelector('.hw-cell[aria-label^="Meditate, today"]')?.click()`); await sleep(400)
+  if (!(await ev(`[...document.querySelectorAll('.toast-pill')].some(x => x.textContent.includes('Meditate is tracked automatically'))`))) problems.push('week: auto habit tap did not explain')
+  await ev(`localStorage.setItem('ch.habits', '[]'); location.reload()`); await sleep(1800)
+  await tab('Habits'); await sleep(500)
+  if (!(await ev(`[...document.querySelectorAll('.empty button')].some(b => b.textContent.includes('Add habit'))`))) problems.push('week: empty state missing')
+  await shot('habits-week-empty')
   ws.close(); chrome.kill()
   return problems
 }
