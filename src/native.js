@@ -26,8 +26,8 @@ if (isNative) installSource().then(s => { isFromPlay = s === 'play'; ls('ch.inst
  *   longestMs, firstOn, lastOff (ms epoch or -1), hourly: [24 ms], apps: { [pkg]: AppDay }, screenOff? }
  * AppDay: { ms, launches, firstUse? (ms epoch of first foreground time that day, or -1),
  *   hourly? ([24 ms], only for apps used over 1 min that day) }
- * screenOff?: [[startMs, endMs], ...] screen-off gaps of 20 min or more that started this day and overlap its night
- *   (before 12:00, or from 18:00 into the next morning); at most 50. Fields marked ? are missing on older builds
+ * screenOff?: [[startMs, endMs], ...] screen-off gaps of 20 min or more that started this day, night or day (sleep
+ *   estimates, focusDetect.js); at most 72. Fields marked ? are missing on older builds
  *   and in older stored days: read them through the helpers in phone.js (hasTiming, firstUseOf, appHourly, longestNightGap).
  */
 export const phone = {

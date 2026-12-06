@@ -131,7 +131,7 @@ export default function FocusLogSheet({ onClose }) {
                   <button type="button" key={f.id || `${d.key}-${i}`} className="row-item fl-row" onClick={() => setSheet(f)} aria-label={`Edit session: ${titleOf(f)}, ${f.minutes} minutes`}>
                     <div className="fl-main">
                       <b>{titleOf(f)}</b>
-                      <span className="muted small">{f.ts ? `${clock(e - f.minutes * 60000)} – ${clock(e)}` : 'Time not recorded'}{f.completed === false ? ' · stopped early' : ''}</span>
+                      <span className="muted small">{f.ts ? `${clock(e - f.minutes * 60000)} – ${clock(e)}` : 'Time not recorded'}{f.completed === false ? ' · stopped early' : ''}{f.auto ? ' · auto' : ''}</span>
                     </div>
                     <span className="fl-min">{f.minutes}m</span>
                   </button>

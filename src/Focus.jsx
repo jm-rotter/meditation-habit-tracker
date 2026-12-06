@@ -90,7 +90,7 @@ export function FocusRunner({ config, resume, onClose }) {
   const logFocus = (seconds, completed, end = Date.now()) => {
     const minutes = Math.floor(seconds / 60)
     if (minutes < 1) return null
-    const entry = { minutes, taskId: config.taskId || null, label: config.label, completed }
+    const entry = { minutes, taskId: config.taskId || null, label: config.label, completed, ts: end }
     addFocus(entry)
     addBlock({ cat: 'Work / Study', start: end - seconds * 1000, end, note: `Focus: ${config.label}` })
     return entry

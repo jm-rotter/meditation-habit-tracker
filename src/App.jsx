@@ -20,7 +20,7 @@ import { FocusRunner, loadFocusRun } from './Focus.jsx'
 import { ProgramSheet } from './Programs.jsx'
 import { BREATHING, sessionById } from './content.js'
 import { evaluateBadges } from './badges.js'
-import { blocker as nativeBlocker, initNative, isNative, setStatusBar, updateWidget } from './native.js'
+import { blocker as nativeBlocker, calendar, initNative, isNative, phone as nativePhone, setStatusBar, updateWidget } from './native.js'
 import { dayKey } from './store.js'
 import { widgetPayload } from './widgetData.js'
 import { listenHabitReminders, syncHabitReminders } from './habitReminders.js'
@@ -30,7 +30,9 @@ import { briefTime } from './notifyTimes.js'
 import { bedOf, listenBedtimeNudge, syncBedtimeNudge } from './bedtimeNudge.js' // feature: q-bedtime-nudge
 import { reslotMessage, reslotMissed, rollMessage, rollMorning } from './autoRoll.js' // feature: q-auto-reschedule
 import { agendaFor } from './agenda.js'
-import { useCalendarEvents } from './calendar.js'
+import { toAgendaItems, useCalendarEvents } from './calendar.js'
+import { detectFocus, detectMessage } from './focusDetect.js' // feature: q-focus-detect
+import { dateOf, plusDays } from './taskDates.js'
 import { useHabitToggle } from './habitToggle.js'
 import Icon from './Icon.jsx'
 import { useAutoBackup } from './BackupCard.jsx'
@@ -38,6 +40,10 @@ import { blockerConfig } from './goalBlocks.js'
 import './index.css'
 
 // [id, label, icon]. Sub-views (deep links, go(tab, view)): habits: Habits|Journal · focus: Focus|Tasks · insights: Week|Month|Trends|Phone
+// feature: q-focus-detect: last app-level usage sync, and gap keys logged this session (guards overlapping runs)
+let phoneSyncAt = 0
+const detectedKeys = new Set()
+
 const TABS = [['home', 'Today', 'home'], ['habits', 'Habits', 'circleCheck'], ['focus', 'Focus', 'target'], ['mind', 'Mind', 'lotus'], ['insights', 'Insights', 'chart']]
 
 function useTheme(theme) {
@@ -171,6 +177,40 @@ function Shell() {
     document.addEventListener('visibilitychange', vis)
     return () => document.removeEventListener('visibilitychange', vis)
   }, [])
+  // feature: q-focus-detect: usage syncs on open (at most every 15 min); after each sync, phone-down time during a
+  // planned task today or yesterday logs itself as focus, with one toast and Undo. Logged keys stay in settings.focusSeen.
+  const detectRef = useRef(null)
+  useEffect(() => { detectRef.current = { tasks, focus: data.focus, phoneDays: phone.days, settings, addFocus: data.addFocus, removeFocus: data.removeFocus, updateSettings: data.updateSettings, toast } })
+  useEffect(() => {
+    if (!isNative) return
+    const sync = () => {
+      if (document.hidden || Date.now() - phoneSyncAt < 15 * 60000) return
+      phoneSyncAt = Date.now()
+      nativePhone.hasAccess().then(ok => (ok ? nativePhone.getUsage(2).then(data.mergePhone) : null)).catch(() => {})
+    }
+    sync()
+    document.addEventListener('visibilitychange', sync)
+    return () => document.removeEventListener('visibilitychange', sync)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!isNative || !phone.syncedAt || loadFocusRun()) return // a running round logs itself
+    let live = true
+    ;(async () => {
+      const today = dayKey(), days = [plusDays(today, -1), today]
+      const { granted } = await calendar.status()
+      const raw = granted ? await calendar.events(dateOf(plusDays(today, -2)).getTime(), dateOf(plusDays(today, 2)).getTime()) : []
+      if (!live) return
+      const { tasks, focus, phoneDays, settings, addFocus, removeFocus, updateSettings, toast } = detectRef.current
+      const seen = { ...settings.focusSeen, ...Object.fromEntries([...detectedKeys].map(k => [k, today])) }
+      const found = days.flatMap(day => detectFocus({ day, tasks, focus, events: toAgendaItems(raw, day), gaps: phoneDays[day]?.screenOff, seen, focusLen: settings.focusLen }))
+      if (!found.length) return
+      found.forEach(f => detectedKeys.add(f.gapKey))
+      const added = found.map(addFocus)
+      updateSettings(st => ({ focusSeen: { ...Object.fromEntries(Object.entries(st.focusSeen || {}).filter(([, d]) => d >= days[0])), ...Object.fromEntries(found.map(f => [f.gapKey, f.date])) } }))
+      toast(detectMessage(found), { icon: '📵', action: { label: 'Undo', onClick: () => added.forEach(f => removeFocus(f.id)) } })
+    })()
+    return () => { live = false }
+  }, [phone.syncedAt])
   const taskRef = useRef(null)
   useEffect(() => { taskRef.current = { tasks, toggleTask: data.toggleTask, updateTask: data.updateTask, toast } })
   useEffect(() => {
