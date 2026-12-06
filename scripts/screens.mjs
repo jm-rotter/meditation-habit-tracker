@@ -47,7 +47,13 @@ const SEED = {
   'ch.sessions': [1, 2, 3, 5, 6].map(i => ({ id: `m${i}`, date: key(-i), ts: now - i * 864e5, minutes: 10, title: 'Breath basics', kind: 'guided', completed: true })),
   'ch.focus': [1, 2, 4].map(i => ({ id: `f${i}`, date: key(-i), ts: now - i * 864e5, minutes: 25, label: 'Finish the project proposal', taskId: 't1', completed: true })),
   'ch.moods': { [key(-1)]: 4, [key(-2)]: 3, [key(-3)]: 4, [key(-5)]: 2 },
-  'ch.journal': [{ id: 'j1', date: key(-1), ts: now - 864e5, prompt: 'What went well today?', text: 'Got the outline done and went for a run.', mood: 4 }],
+  'ch.journal': [
+    { id: 'j1', date: key(-1), ts: now - 864e5, prompt: 'What went well today?', text: 'Got the outline done and went for a run.', mood: 4 },
+    { id: 'j2', date: key(-2), ts: now - 2 * 864e5, prompt: 'Three good things', text: '1. Sunny walk at lunch\n2. Sam called\n3. Fresh bread', mood: 3 },
+    { id: 'j3', date: key(-3), ts: now - 3 * 864e5, prompt: '', text: 'Slow day. Tired, but I kept the evening stretch going.', mood: 2 },
+    { id: 'j4', date: key(-7), ts: now - 7 * 864e5, prompt: 'What are you looking forward to?', text: 'The weekend trip to the coast. I want to leave my phone in the bag and just look at the sea for a while, then find a good café for lunch.', mood: 5 },
+    { id: 'j5', date: key(-40), ts: now - 40 * 864e5, prompt: '', text: 'Started journaling again. Keeping it short.', mood: 3 },
+  ],
 }
 
 // ---- tiny CDP client ----
@@ -98,6 +104,11 @@ async function run(theme) {
     await sleep(500)
     await shot(name)
   }
+  // journal sheet: mood picker + 'Three good things' mode (closing an empty sheet saves nothing)
+  await tab('Habits'); await sleep(400); await seg('Journal'); await sleep(400)
+  await ev(`document.querySelector('.write-card')?.click()`); await sleep(500)
+  await ev(`[...document.querySelectorAll('.prompt-card .link')].find(b => b.textContent.includes('Three good things'))?.click()`)
+  await shot('journal-sheet')
   ws.close(); chrome.kill()
   return problems
 }
