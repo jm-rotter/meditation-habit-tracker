@@ -9,7 +9,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const OUT = '.screens', PORT = 4318, BASE = `http://localhost:${PORT}/meditation-habit-tracker/`
+const OUT = '.screens', PORT = Number(process.env.SCREENS_PORT || 4318), BASE = `http://localhost:${PORT}/meditation-habit-tracker/`
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const browser = ['google-chrome', 'chromium', 'chromium-browser'].find(b => spawnSync('which', [b]).status === 0)
 if (!browser) { console.log('screens: no Chrome/Chromium found, skipping'); process.exit(0) }
@@ -17,9 +17,12 @@ if (typeof WebSocket === 'undefined') { console.error('screens: run with node --
 if (!process.argv.includes('--no-build')) spawnSync('npm', ['run', 'build'], { stdio: 'inherit' })
 mkdirSync(OUT, { recursive: true })
 
-const preview = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' })
+const preview = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock'], { stdio: 'ignore' })
 const procs = [preview]
-const done = code => { procs.forEach(p => p.kill()); process.exit(code) }
+let finishing = false
+const done = code => { finishing = true; procs.forEach(p => p.kill()); process.exit(code) }
+// if our own preview dies (e.g. the port is taken), stop instead of screenshotting someone else's server
+preview.on('exit', code => { if (!finishing) { console.error(`screens: vite preview on port ${PORT} exited (${code}); is the port in use? set SCREENS_PORT`); done(1) } })
 process.on('SIGINT', () => done(130))
 
 // ---- seed data: a realistic user a few weeks in ----
@@ -49,7 +52,7 @@ const SEED = {
 
 // ---- tiny CDP client ----
 async function run(theme) {
-  const port = theme === 'dark' ? 9334 : 9335
+  const base = Number(process.env.SCREENS_CDP || 9334); const port = theme === 'dark' ? base : base + 1
   const chrome = spawn(browser, ['--headless=new', `--remote-debugging-port=${port}`, '--no-first-run', '--no-sandbox', `--user-data-dir=${join(tmpdir(), `ch-screens-${theme}-${process.pid}`)}`, 'about:blank'], { stdio: 'ignore' })
   procs.push(chrome)
   let tabs

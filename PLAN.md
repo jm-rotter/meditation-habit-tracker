@@ -34,6 +34,7 @@ fills it in before starting agents. Each agent reads `CLAUDE.md` plus its own se
 ### Review log
 | Branch | Reviewer verdict | UI verdict | Findings fixed |
 |--------|------------------|------------|----------------|
+| feat/r1-weekly-review-actionable | APPROVE (nits: Undo leaves 'add' suggest event; rolling window vs calendar week; h.skip shape unverified) | APPROVE / LOOKS GOOD (follow-up: suggest.js still says old habits×7 %) | setGoal on Add + Undo restore; topHabit ignores 0-kept, prefers due>=3; weekly-count dots match x/y; distinct off/future dots; full-width mood strip. Merger applied screens.mjs request (SCREENS_PORT/SCREENS_CDP, --bypass-lock, fail if own preview dies) |
 
 ### Integration
 - [ ] merged in order: …
