@@ -1,4 +1,4 @@
-import { journalStreak, entriesThisMonth, onThisDay, filterEntries, entryMonths, excerpt, joinGoodThings } from '../src/journalStats.js'
+import { journalStreak, entriesThisMonth, onThisDay, filterEntries, entryMonths, excerpt, joinGoodThings, journalStatsLine } from '../src/journalStats.js'
 
 let pass = 0, fail = 0
 function eq(name, got, want) {
@@ -80,6 +80,17 @@ eq('excerpt collapses newlines', excerpt('1. one\n2. two'), '1. one 2. two')
 eq('good three', joinGoodThings(['Sun', 'Tea ', ' Nap']), '1. Sun\n2. Tea\n3. Nap')
 eq('good drops blanks + renumbers', joinGoodThings(['', 'Tea', '  ']), '1. Tea')
 eq('good all blank', joinGoodThings(['', ' ', '']), '')
+
+// journalStatsLine
+eq('line empty journal', journalStatsLine([], '2026-12-06'), null)
+eq('line streak + month', journalStatsLine([e('2026-12-06'), e('2026-12-05')], '2026-12-06'), '2-day streak · 2 entries this month')
+eq('line one entry, no streak', journalStatsLine([e('2026-12-03')], '2026-12-06'), '1 entry this month')
+eq('line 40 days ago', journalStatsLine([e('2026-10-27'), e('2026-10-01')], '2026-12-06'), 'Last entry 40 days ago · write one today')
+eq('line yesterday-old month', journalStatsLine([e('2026-11-30')], '2026-12-06'), 'Last entry 6 days ago · write one today')
+eq('line streak from yesterday, month rolled over: no zero count', journalStatsLine([e('2026-11-30')], '2026-12-01'), '1-day streak')
+eq('line 2 days ago singular-free', journalStatsLine([e('2026-11-29')], '2026-12-01'), 'Last entry 2 days ago · write one today')
+eq('line entry today', journalStatsLine([e('2026-12-06')], '2026-12-06'), '1-day streak · 1 entry this month')
+eq('line future-only ignored', journalStatsLine([e('2027-01-05')], '2026-12-06'), null)
 
 console.log(`${fail ? 'FAILED' : 'ok'}: ${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)
