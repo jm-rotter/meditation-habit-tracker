@@ -1,19 +1,23 @@
 import { isNative } from './native.js'
 import { DIGEST_ID, DAYS, digestPlan } from './digest.js'
 
-// The daily digest (native only): the next 3 mornings as one-off local notifications, so each
+// The morning brief (native only): the next 3 mornings as one-off local notifications, so each
 // day's text matches that day. Re-synced whenever the data behind it changes and on every app open.
 // Ids DIGEST_ID .. DIGEST_ID + DAYS - 1 (4102–4104).
 const LN = () => import('@capacitor/local-notifications').then(m => m.LocalNotifications)
 const IDS = Array.from({ length: DAYS }, (_, i) => ({ id: DIGEST_ID + i }))
 
-/** turn the digest on (asks for permission) or off; resolves false when notifications are blocked */
-export async function setDigest(on) {
-  if (!isNative) return false
-  const ln = await LN()
-  if (!on) return true
-  if ((await ln.checkPermissions().catch(() => null))?.display === 'granted') return true
-  return (await ln.requestPermissions().catch(() => null))?.display === 'granted'
+/** is notification permission granted? (native only) */
+export async function notifyAllowed() {
+  return isNative && (await (await LN()).checkPermissions().catch(() => null))?.display === 'granted'
+}
+
+export const NOTIFY_EVENT = 'ch-notify-permission'
+/** ask for notification permission; resolves false when blocked. Tells the app so it schedules the brief now. */
+export async function allowNotify() {
+  const ok = (await notifyAllowed()) || (isNative && (await (await LN()).requestPermissions().catch(() => null))?.display === 'granted')
+  if (ok) window.dispatchEvent(new Event(NOTIFY_EVENT))
+  return ok
 }
 
 async function sync(input) {
@@ -25,7 +29,7 @@ async function sync(input) {
 }
 
 let chain = Promise.resolve()
-/** cancel the pending digests and schedule the next 3 days from { settings, tasks, habits, goals, sleep, habitDone } */
+/** cancel the pending digests and schedule the next 3 days from { settings, tasks, habits, goals, sleep, phoneDays, habitDone } */
 export function syncDigest(input) {
   if (!isNative) return chain
   return (chain = chain.then(() => sync({ ...input, now: new Date() })).catch(() => {}))

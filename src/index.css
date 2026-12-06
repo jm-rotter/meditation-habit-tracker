@@ -831,8 +831,6 @@ button.pill { border: 0; font: inherit; font-size: .9rem; }
 .goal-checkin-btns { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 /* feature: q-daily-digest */
-.digest-quiet { gap: 10px }
-.digest-quiet .field { margin: 0 }
 /* feature: q-goal-blocks */
 .goal-enforce { display: flex; align-items: center; gap: .75rem; padding-left: calc(10px + .75rem); }
 .goal-holds .pick-row:last-child { border-bottom: 0; }
