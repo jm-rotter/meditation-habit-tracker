@@ -8,7 +8,8 @@ import { programProgress, ProgramCard } from './Programs.jsx'
 import Icon from './Icon.jsx'
 import { APK_URL, isAndroidWeb, isNative } from './native.js'
 import { isDue, scheduleLabel, scheduleOf, weekStartOf } from './habitStats.js'
-import { useHabitToggle } from './habitToggle.js'
+import { useHabitStep, useHabitToggle } from './habitToggle.js'
+import { countOn, goalOf } from './habitAmount.js'
 import TunedCard from './Tuned.jsx'
 import TodayTasks from './TodayTasks.jsx'
 import Agenda from './Agenda.jsx'
@@ -22,7 +23,7 @@ export default function Home({ start, go, openSettings, openProgram, openSleep, 
   const today = dayKey()
   const h = new Date().getHours()
   const rec = MEDITATIONS.find(m => m.id === (h < 11 ? 'morning' : h >= 21 ? 'sleep' : h < 14 ? 'focus-reset' : h < 18 ? 'basics' : 'stress'))
-  const toggleHabit = useHabitToggle()
+  const toggleHabit = useHabitToggle(), step = useHabitStep()
   const dueHabits = habits.filter(x => isDue(x, today, k => habitDone(x, k), { weekStart: weekStartOf(settings) }))
   const doneHabits = dueHabits.filter(x => habitDone(x, today)).length
   const allDone = dueHabits.length > 0 && doneHabits === dueHabits.length
@@ -96,7 +97,16 @@ export default function Home({ start, go, openSettings, openProgram, openSleep, 
           <span className="grow"><b>Add your first habit</b><span className="muted small block">Small, daily, and it can even track itself</span></span><Icon name="chevron" /></button>}
         {habits.length > 0 && !dueHabits.length && <div className="row-item"><span className="grow muted">Nothing due today. Enjoy the breather 🌿</span></div>}
         {dueHabits.slice(0, HOME_HABITS).map(x => {
-          const done = habitDone(x, today)
+          const done = habitDone(x, today), g = goalOf(x)
+          if (g) {
+            const c = countOn(x, today)
+            return (
+              <div key={x.id} className={`row-item home-habit ${done ? 'done' : ''}`}>
+                <button className={`check amt ${done ? 'on' : ''}`} style={{ '--c': x.color, '--p': Math.min(1, c / g.n) }} onClick={() => { if (!done) step(x) }} aria-label={done ? `Done: ${x.name}, ${c} of ${g.n} ${g.unit}` : `Add one to ${x.name}, ${c} of ${g.n} ${g.unit}`}>{done ? <Icon name="check" size={16} stroke={3} /> : <Icon name="plus" size={14} stroke={3} />}</button>
+                <span className="grow">{x.icon} {x.name}{scheduleOf(x).type !== 'daily' && <span className="muted small"> · {scheduleLabel(x)}</span>}<span className="muted small block amt-sub">{c}/{g.n} {g.unit}</span></span>
+              </div>
+            )
+          }
           return (
             <div key={x.id} className={`row-item home-habit ${done ? 'done' : ''}`}>
               <button className={`check ${done ? 'on' : ''}`} style={{ '--c': x.color }} onClick={() => { if (!done) toggleHabit(x) }} aria-label={`${done ? 'Done' : 'Mark done'}: ${x.name}`} aria-pressed={done}>{done && <Icon name="check" size={16} stroke={3} />}</button>
