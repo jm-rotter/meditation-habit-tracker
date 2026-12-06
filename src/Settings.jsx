@@ -68,7 +68,7 @@ export default function Settings({ onClose, installPrompt, onInstall, openBlocke
         <h3 className="label">Home-screen widget</h3>
         <p className="muted small">{isNative ? 'Long-press your home screen → Widgets → Calm Habits to add today’s rings, streak and a one-tap breathing shortcut.' : 'Available in the Android app.'}</p>
         <h3 className="label">Your data</h3>
-        <p className="muted small">Everything stays on this device. Export a backup to move it to another phone.</p>
+        <p className="muted small">Everything stays on this device. Export a backup to move it to another phone. <a href="https://jm-rotter.github.io/meditation-habit-tracker/privacy.html" target="_blank" rel="noreferrer">Privacy policy</a></p>
         <div className="btn-row">
           <button className="ghost grow" onClick={doExport}><Icon name="download" size={18} /> Export</button>
           <button className="ghost grow" onClick={() => file.current.click()}><Icon name="upload" size={18} /> Import</button>
