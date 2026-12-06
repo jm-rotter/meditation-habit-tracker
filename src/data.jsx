@@ -91,7 +91,7 @@ export function DataProvider({ children }) {
       todayFocus: focusByDay[today] || 0,
       streak: streakOf(k => (minutesByDay[k] || 0) > 0),
     }
-  }, [settings, sessions, moods, moodTags, habits, tasks, phone, time, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt, sleep])
+  }, [settings, sessions, moods, moodTags, habits, tasks, phone, time, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals])
 
   const actions = useMemo(() => {
     const habitsOps = listOps(setHabits), timeOps = listOps(setTime), taskOps = listOps(setTasks)
@@ -203,7 +203,7 @@ export function DataProvider({ children }) {
       resetAll: () => { for (const [k, [, def]] of Object.entries(STORES)) st['set' + k[0].toUpperCase() + k.slice(1)](def) },
     }
     // st values change whenever any store changes; setters are stable
-  }, [settings, sessions, moods, moodTags, habits, tasks, phone, time, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt, sleep]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [settings, sessions, moods, moodTags, habits, tasks, phone, time, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const ctx = useMemo(() => ({ ...value, ...actions }), [value, actions])
   return <Ctx.Provider value={ctx}>{children}</Ctx.Provider>
