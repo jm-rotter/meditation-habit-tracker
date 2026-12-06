@@ -11,13 +11,18 @@ const T = (o = {}) => ({ id: 'a', title: 'Write report', done: false, created: 1
 
 eq('overdue 5 days is stuck', isStuck(T({ due: '2026-12-05' }), TODAY), true)
 eq('overdue 4 days is not', isStuck(T({ due: '2026-12-06' }), TODAY), false)
-eq('3 slip days is stuck', isStuck(T({ slipDays: ['2026-12-05', '2026-12-07', '2026-12-09'] }), TODAY), true)
+eq('3 slip days is stuck', isStuck(T({ slipDays: ['2026-12-05', '2026-12-07', '2026-12-09'], today: '2026-12-09' }), TODAY), true)
+const S3 = ['2026-12-05', '2026-12-07', '2026-12-09']
+eq('someday (no plan, no due) is not stuck despite slips', isStuck(T({ slipDays: S3, due: null, today: null }), TODAY), false)
+eq('rescheduled to next week is not stuck', isStuck(T({ slipDays: S3, today: '2026-12-15' }), TODAY), false)
+eq('still planned today with slips is stuck', isStuck(T({ slipDays: S3, today: TODAY }), TODAY), true)
+eq('waiting ignores slips of a parked task', waitingDays(T({ slipDays: S3, today: '2026-12-15' }), TODAY), 0)
 eq('2 slip days is not', isStuck(T({ slipDays: ['2026-12-07', '2026-12-09'] }), TODAY), false)
 eq('no due date, no slips', isStuck(T(), TODAY), false)
 eq('repeating never stuck', isStuck(T({ due: '2026-11-01', repeat: { every: 'day' }, slipDays: ['a', 'b', 'c'] }), TODAY), false)
 eq('done never stuck', isStuck(T({ due: '2026-11-01', done: true }), TODAY), false)
 eq('waiting from overdue', waitingDays(T({ due: '2026-12-01' }), TODAY), 9)
-eq('waiting from first slip', waitingDays(T({ slipDays: ['2026-12-05', '2026-12-07', '2026-12-09'] }), TODAY), 5)
+eq('waiting from first slip', waitingDays(T({ slipDays: ['2026-12-05', '2026-12-07', '2026-12-09'], today: '2026-12-09' }), TODAY), 5)
 
 eq('recordSlips appends yesterday plan', recordSlips([T({ today: '2026-12-09' })], TODAY), [{ id: 'a', patch: { slipDays: ['2026-12-09'] } }])
 eq('recordSlips keeps old days', recordSlips([T({ today: '2026-12-09', slipDays: ['2026-12-08'] })], TODAY)[0].patch.slipDays, ['2026-12-08', '2026-12-09'])

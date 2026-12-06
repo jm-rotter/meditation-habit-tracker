@@ -4,13 +4,16 @@ import { dateOf } from './taskDates.js'
 const OVERDUE = 5, SLIPS = 3, MAX_STEP = 60
 const gap = (a, b) => Math.round((dateOf(b) - dateOf(a)) / 864e5)
 
+/** slips only count while the task is still on Today or overdue (Someday or a later day parks it) */
+const slips = (t, today) => (t.today && t.today <= today) || (t.due && t.due <= today) ? t.slipDays || [] : []
+
 /** open, non-repeating, and either overdue by 5+ days or planned-then-missed on 3+ separate days */
 export const isStuck = (t, today) =>
-  !t.done && !t.repeat && ((!!t.due && gap(t.due, today) >= OVERDUE) || (t.slipDays?.length || 0) >= SLIPS)
+  !t.done && !t.repeat && ((!!t.due && gap(t.due, today) >= OVERDUE) || slips(t, today).length >= SLIPS)
 
 /** how many days it has been waiting (the longer of overdue days and days since the first slip) */
 export const waitingDays = (t, today) =>
-  Math.max(t.due && t.due < today ? gap(t.due, today) : 0, t.slipDays?.length ? gap(t.slipDays[0], today) : 0)
+  Math.max(t.due && t.due < today ? gap(t.due, today) : 0, slips(t, today).length ? gap(slips(t, today)[0], today) : 0)
 
 /** patches that note a missed plan: tasks planned for an earlier day and still open get that day appended */
 export const recordSlips = (tasks, today) => tasks

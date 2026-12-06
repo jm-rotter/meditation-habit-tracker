@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useData } from './data.jsx'
 import { haptic, useUX } from './ux.jsx'
 import { uid } from './store.js'
@@ -15,14 +15,15 @@ export default function StuckCard({ today, act }) {
   const [busy, setBusy] = useState(false)
 
   // note missed plans (once per day change); the patches are applied lazily from here
-  const slips = recordSlips(tasks, today)
-  useEffect(() => { slips.forEach(s => updateTask(s.id, s.patch)) }, [slips.length, today]) // eslint-disable-line
+  const tasksRef = useRef(tasks)
+  tasksRef.current = tasks
+  useEffect(() => { recordSlips(tasks, today).forEach(s => updateTask(s.id, s.patch)) }, [tasks, today]) // eslint-disable-line
 
   const t = pickStuck(tasks, today, settings.stuckHidden)
   if (!t) return null
   const days = waitingDays(t, today)
 
-  const notNow = () => { updateSettings({ stuckHidden: { ...settings.stuckHidden, [t.id]: plusDays(today, 7) } }); haptic(8) }
+  const notNow = () => { updateSettings({ stuckHidden: { ...settings.stuckHidden, [t.id]: plusDays(today, 7) } }); updateTask(t.id, { slipDays: [] }); haptic(8) }
   const breakDown = async () => {
     if (busy) return
     setBusy(true)
@@ -34,10 +35,17 @@ export default function StuckCard({ today, act }) {
         steps = !wrongScript(out) && parseSteps(out)
       } catch { /* use the template */ }
     }
-    const prev = t.subtasks || []
-    updateTask(t.id, { subtasks: [...prev, ...(steps || stepsFor(t.title)).map(title => ({ id: uid(), title, done: false }))] })
-    haptic(14); setBusy(false)
-    toast('Added 3 small steps', { icon: '🪜', action: { label: 'Undo', onClick: () => updateTask(t.id, { subtasks: prev }) } })
+    setBusy(false)
+    const cur = tasksRef.current.find(x => x.id === t.id)
+    if (!cur) return // deleted while thinking
+    const added = (steps || stepsFor(t.title)).map(title => ({ id: uid(), title, done: false }))
+    updateTask(t.id, { subtasks: [...(cur.subtasks || []), ...added], slipDays: [] })
+    haptic(14)
+    const ids = new Set(added.map(a => a.id))
+    toast('Added 3 small steps', { icon: '🪜', action: { label: 'Undo', onClick: () => {
+      const now = tasksRef.current.find(x => x.id === t.id)
+      if (now) updateTask(t.id, { subtasks: (now.subtasks || []).filter(x => !ids.has(x.id)) })
+    } } })
   }
 
   return (
