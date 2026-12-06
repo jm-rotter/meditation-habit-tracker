@@ -12,7 +12,7 @@ export default function FocusTab({ startFocus, initial = 'Focus' }) {
     <section>
       <header className="page-head"><h1 className="serif">Focus</h1><p className="muted">{SUB[view]}</p></header>
       <Segmented options={['Focus', 'Tasks', 'Log']} value={view} onChange={setView} />
-      {view === 'Focus' && <Focus startFocus={startFocus} />}
+      {view === 'Focus' && <Focus startFocus={startFocus} onTasks={() => setView('Tasks')} />}
       {view === 'Log' && <FocusLog />}
       {view === 'Tasks' && <Tasks startFocus={startFocus} />}
     </section>

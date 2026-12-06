@@ -927,3 +927,6 @@ button.ag-item { border-radius: 12px; }
 .today-stat b { font-family: ui-serif, Georgia, serif; font-size: 1.15rem; font-weight: 500; }
 .today-stat small { color: var(--muted); font-size: .72rem; font-family: system-ui; }
 .today-side { display: grid; gap: .55rem; flex: 1; min-width: 0; }
+
+/* feature: q-focus-task-hint */
+.link-btn { background: none; border: 0; padding: 8px 4px; min-height: 40px; color: var(--accent, inherit); font: inherit; text-decoration: underline; cursor: pointer }
