@@ -1,13 +1,45 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useData, quadrantOf, QUADRANTS } from './data.jsx'
 import { Sheet } from './ui.jsx'
-import { haptic } from './ux.jsx'
+import { haptic, useUX } from './ux.jsx'
 import { buildTask } from './taskParse.js'
 import { quickSuggest, quickTags, titleRest } from './quickSuggest.js'
 import { splitPlan, parseItem } from './dayPlanParse.js'
 import DayPlanSheet from './DayPlanSheet.jsx'
+import { parseCommand } from './command.js'
+import { ensureReminderPermission } from './habitReminders.js'
 import { fmtDay, fmtTime, keyOf, repeatLabel } from './taskDates.js'
 import Icon from './Icon.jsx'
+
+const CMD_ICON = { move: 'calendar', done: 'check', delete: 'trash', rest: 'moon', pause: 'pause', resume: 'play', rename: 'edit' }
+const LISTS = { task: 'tasks', habit: 'habits', goal: 'goals' }
+
+/** apply a parseCommand() result with an Undo toast (quiet: the caller toasts). Returns the undo function,
+ *  or null when the target is gone by now ("Couldn't find Gym. Nothing changed."). Also used by the Coach. */
+export function useRunCommand() {
+  const d = useData()
+  const { toast } = useUX()
+  return (cmd, { quiet } = {}) => {
+    const { type, id, title } = cmd.target
+    const item = d[LISTS[type]].find(x => x.id === id)
+    if (!item) { toast(`Couldn't find ${title}. Nothing changed.`, { icon: '🔍' }); return null }
+    const prev = Object.fromEntries(Object.keys(cmd.patch || {}).map(k => [k, item[k] ?? null]))
+    let undo
+    if (type === 'task') {
+      if (cmd.kind === 'delete') d.removeTask(id); else d.updateTask(id, cmd.patch)
+      undo = () => d.restoreTasks([item])
+    } else if (type === 'habit') {
+      const at = d.habits.indexOf(item)
+      if (cmd.kind === 'delete') { d.removeHabit(id); undo = () => d.restoreHabit(item, at) }
+      else { d.updateHabit(id, cmd.patch); undo = () => d.updateHabit(id, prev) }
+      if (cmd.patch?.remind) ensureReminderPermission()
+    } else if (cmd.kind === 'delete') { const r = d.removeGoal(id); undo = () => d.restoreGoal(r) }
+    else { d.updateGoal(id, cmd.patch); undo = () => d.updateGoal(id, prev) }
+    haptic(14)
+    if (!quiet) toast(cmd.toast, { icon: '✅', action: { label: 'Undo', onClick: () => { undo(); haptic(8) } } })
+    return undo
+  }
+}
 
 const HINTS = ['Pay rent friday 9am every month !', 'Call mom tomorrow 6pm #family', 'Draft proposal !! #work', 'Gym every mon, wed and fri at 7', 'Book dentist in 2 weeks']
 
@@ -16,7 +48,8 @@ const HINTS = ['Pay rent friday 9am every month !', 'Call mom tomorrow 6pm #fami
  * Enter adds and clears for the next task. Used inline (Tasks) and inside the QuickAdd sheet.
  */
 export function QuickAddInput({ initialText = '', defaults, autoFocus, onAdded, placeholder = 'Add a task…', big }) {
-  const { addTask, tasks } = useData()
+  const { addTask, tasks, habits, goals } = useData()
+  const run = useRunCommand()
   const isList = x => /\n/.test(x.trim()) && splitPlan(x).length >= 2 && splitPlan(x).some(l => { const i = parseItem(l); return i.at || i.part }) // a pasted list with times or parts of the day plans it; a plain list stays untimed
   const [text, setText] = useState(isList(initialText) ? '' : initialText)
   const [dayText, setDayText] = useState(isList(initialText) ? initialText : null)
@@ -30,10 +63,15 @@ export function QuickAddInput({ initialText = '', defaults, autoFocus, onAdded, 
   const tagQ = useMemo(() => quickTags(text, tasks), [text, tasks])
   const sugg = useMemo(() => /(?:^|\s)#[^\s#]*$/.test(text) ? [] : quickSuggest(parsed.title, tasks), [text, parsed.title, tasks])
   const has = text.trim().length > 0
+  // words that change something that exists ("move gym to 6pm", "done dentist") instead of adding a task
+  const cmd = useMemo(() => skip.includes('command') ? null : parseCommand(text, { tasks, habits, goals }), [text, skip, tasks, habits, goals])
+  const many = has && !cmd ? splitPlan(parsed.title).length : 0 // counted on the title: "every mon, wed and fri" is one thing
   useEffect(() => { if (!added) return; const id = setTimeout(() => setAdded(null), 1800); return () => clearTimeout(id) }, [added])
 
   const submit = e => {
     e?.preventDefault()
+    if (cmd) { run(cmd); setText(''); setSkip([]); setPicked(null); input.current?.focus(); return }
+    if (many >= 2) { setDayText(text); return }
     if (!t.title) { input.current?.focus(); return }
     const item = addTask(t)
     haptic(14)
@@ -48,7 +86,6 @@ export function QuickAddInput({ initialText = '', defaults, autoFocus, onAdded, 
     e.preventDefault()
     setDayText(clip)
   }
-  const many = has ? splitPlan(text).length : 0
   const closePlan = () => { setDayText(null); requestAnimationFrame(() => input.current?.focus()) }
   const planned = () => { setText(''); setSkip([]); setPicked(null) }
 
@@ -60,7 +97,7 @@ export function QuickAddInput({ initialText = '', defaults, autoFocus, onAdded, 
   const off = k => { setSkip(s => [...s, k]); input.current?.focus() }
   const q = quadrantOf(t)
   const chips = []
-  if (has) {
+  if (has && !cmd) {
     if (t.due) chips.push(['date', <><Icon name="calendar" size={13} />{fmtDay(t.due, keyOf())}</>])
     if (t.today) chips.push(['plan', <><Icon name="sun" size={13} />Today</>])
     if (t.time) chips.push(['time', <><Icon name="clock" size={13} />{fmtTime(t.time)}</>])
@@ -75,16 +112,17 @@ export function QuickAddInput({ initialText = '', defaults, autoFocus, onAdded, 
         <Icon name="plus" size={big ? 22 : 18} stroke={2.4} />
         <input ref={input} value={text} onChange={e => { setText(e.target.value); if (!e.target.value) setPicked(null) }} placeholder={placeholder} aria-label="New task" onPaste={onPaste}
           autoFocus={autoFocus} enterKeyHint="done" autoComplete="off" maxLength={500} />
-        {has && <button type="submit" className="qa-go" aria-label="Add task"><Icon name="check" size={18} stroke={2.8} /></button>}
+        {has && <button type="submit" className="qa-go" aria-label={cmd ? cmd.label : many >= 2 ? `Plan ${many} things as my day` : 'Add task'}><Icon name="check" size={18} stroke={2.8} /></button>}
       </div>
       {has && (
         <div className="qa-preview" aria-live="polite">
           {chips.map(([k, c]) => <button type="button" key={k} className={`qa-chip ${k === 'priority' ? `q-${q}` : ''}`} onClick={() => off(k)} aria-label={`Remove ${k}`} title="Tap to remove">{c}<Icon name="x" size={11} stroke={2.4} /></button>)}
-          {!chips.length && <span className="muted small">No date · goes to Anytime</span>}
+          {cmd && <button type="button" className="qa-chip qa-cmd" onClick={() => off('command')} aria-label={`${cmd.label}. Tap to add as a new task instead`} title="Tap to add as a new task instead"><Icon name={CMD_ICON[cmd.kind]} size={13} /><span>{cmd.label}</span><Icon name="x" size={11} stroke={2.4} /></button>}
+          {!cmd && !chips.length && <span className="muted small">No date · goes to Anytime</span>}
           {many >= 2 && <button type="button" className="qa-chip qa-plan" onClick={() => setDayText(text)}><Icon name="calendar" size={13} />Plan {many} things as my day</button>}
         </div>
       )}
-      {(sugg.length > 0 || tagQ.length > 0) && (
+      {!cmd && (sugg.length > 0 || tagQ.length > 0) && (
         <div className="qa-sugg" role="group" aria-label="Suggestions">
           {tagQ.map(g => <button type="button" key={'#' + g} className="chip small-chip" onClick={() => pickTag(g)} aria-label={`Use tag ${g}`}>#{g}</button>)}
           {sugg.map(x => <button type="button" key={x.title} className="chip small-chip" onClick={() => pickSugg(x)} aria-label={`Use ${x.title}`}>{x.title}</button>)}
@@ -105,7 +143,7 @@ export default function QuickAdd({ initialText = '', onClose, defaults }) {
   return (
     <Sheet title={n ? `Added ${n} task${n > 1 ? 's' : ''}` : 'Add tasks'} onClose={onClose}>
       <QuickAddInput big autoFocus initialText={initialText} defaults={defaults} onAdded={() => setN(x => x + 1)} placeholder="What’s on your mind?" />
-      <p className="muted small qa-help">Type dates, times and repeats naturally: <b>tomorrow 5pm</b>, <b>fri</b>, <b>every monday</b>. <b>!</b> important, <b>!!</b> urgent too, <b>#tag</b>. Enter adds and keeps going.<br />Write several things (“gym at 7, report, call mum”) to plan your day.</p>
+      <p className="muted small qa-help">Type dates, times and repeats naturally: <b>tomorrow 5pm</b>, <b>fri</b>, <b>every monday</b>. <b>!</b> important, <b>!!</b> urgent too, <b>#tag</b>. Enter adds and keeps going.<br />Write several things (“gym at 7, report, call mum”) to plan your day.<br />Change things the same way: <b>move gym to 6pm</b>, <b>done dentist</b>, <b>pause reading for 3 days</b>.</p>
       <div className="btn-row"><button className="ghost grow" onClick={onClose}>Done</button></div>
     </Sheet>
   )
