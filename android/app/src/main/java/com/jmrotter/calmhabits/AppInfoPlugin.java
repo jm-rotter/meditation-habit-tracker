@@ -37,7 +37,7 @@ public class AppInfoPlugin extends Plugin {
         int round = p.getInt("focusRound", 1);
         try {
             if (fEnd > now + 1000) FocusTimer.schedule(c, fEnd, "focus", p.getString("focusLabel", "Focus"), round, p.getInt("focusBreak", 0));
-            else if (bEnd > now + 1000) FocusTimer.schedule(c, bEnd, "break", "", round, 0);
+            else if (bEnd > now + 1000) FocusTimer.schedule(c, bEnd, "break", p.getString("focusLabel", "Focus"), round, 0);
         } catch (Exception ignored) {}
     }
 
