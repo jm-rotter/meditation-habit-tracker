@@ -28,6 +28,7 @@ import { syncDigest } from './digestNotify.js' // feature: q-daily-digest
 import { quietOf } from './digest.js'
 import { useHabitToggle } from './habitToggle.js'
 import Icon from './Icon.jsx'
+import { blockerConfig } from './goalBlocks.js'
 import './index.css'
 
 // [id, label, icon]. Sub-views (deep links, go(tab, view)): habits: Habits|Journal · focus: Focus|Tasks · insights: Week|Practice|Phone
@@ -112,7 +113,7 @@ function Shell() {
   }, [])
 
   // keep native blocker config + widget in sync with app data
-  useEffect(() => { if (isNative) nativeBlocker.configure(blocker) }, [blocker])
+  useEffect(() => { if (isNative) nativeBlocker.configure(blockerConfig(blocker, data.goals, phone)) }, [blocker, data.goals, phone.apps, phone.overrides, phone.days]) // feature: q-goal-blocks
   const phoneToday = phone.days[dayKey()]
   const dueToday = habits.filter(h => isDue(h, dayKey(), k => habitDone(h, k), { weekStart: weekStartOf(settings) }))
   const habitsDone = dueToday.filter(h => habitDone(h, dayKey())).length

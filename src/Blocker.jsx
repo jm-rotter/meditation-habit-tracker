@@ -3,7 +3,8 @@ import { useData } from './data.jsx'
 import { blocker as nb, isNative, phone as nativePhone } from './native.js'
 import { dayKey } from './store.js'
 import { Chips, Sheet, Toggle } from './ui.jsx'
-import { useUX } from './ux.jsx'
+import { useUX, haptic } from './ux.jsx'
+import { enforceable, goalPkgs, blockLine, goalBlocks, windowActive } from './goalBlocks.js'
 import Icon from './Icon.jsx'
 
 const SUGGEST = /instagram|tiktok|musically|ugc\.trill|twitter|com\.x\.|facebook\.katana|reddit|youtube$|snapchat|netflix|twitch|pinterest|threads/
@@ -18,8 +19,60 @@ function Perm({ ok, title, text, action, onAction }) {
   )
 }
 
+/** feature: q-goal-blocks. The Enforce switch under an app goal: the blocker holds its time window or daily limit */
+export function EnforceGoal({ g }) {
+  const { updateGoal, blocker, updateBlocker, phone } = useData()
+  const { toast } = useUX()
+  const [setup, setSetup] = useState(false)
+  if (!isNative || g.paused || !enforceable(g.rule)) return null
+  const on = !!g.enforce, line = blockLine(g.rule)
+  const sub = !on ? 'Let the blocker hold this goal'
+    : !blocker.enabled ? 'The blocker is off, so this isn’t enforced'
+      : !goalPkgs(g.rule, phone).length ? `${g.rule.apps.join(', ')} isn’t in your usage data yet` : line
+  const change = async v => {
+    const was = !!g.enforce
+    updateGoal(g.id, { enforce: v }); haptic()
+    const undo = { label: 'Undo', onClick: () => updateGoal(g.id, { enforce: was }) }
+    if (!v) return toast('No longer enforced', { icon: '🔓', action: undo })
+    if (blocker.enabled) return toast(line, { icon: '🛡️', action: undo })
+    const s = await nb.status().catch(() => ({}))
+    if (s.overlay && s.usage) {
+      updateBlocker({ enabled: true })
+      toast('Blocker on. It holds this goal now', { icon: '🛡️', action: { label: 'Undo', onClick: () => { updateGoal(g.id, { enforce: was }); updateBlocker({ enabled: false }) } } })
+    } else { toast('Allow both permissions, then turn the blocker on', { icon: '🔐' }); setSetup(true) }
+  }
+  return (
+    <div className="goal-enforce">
+      <div className="grow"><b className="small">Enforce</b><span className="muted small block">{sub}</span></div>
+      <Toggle on={on} onChange={change} label={`Enforce goal: ${g.rule.text || line}`} />
+      {setup && <BlockerSetup onClose={() => setSetup(false)} />}
+    </div>
+  )
+}
+
+/** enforced goals in the blocker sheet: what each holds, whether it's holding now, and today's escapes */
+function GoalHolds({ goals, phone, today }) {
+  const held = goals.filter(g => g.enforce && !g.paused && enforceable(g.rule))
+  if (!held.length) return null
+  const now = new Date()
+  return (
+    <>
+      <h3 className="label">Goals it enforces</h3>
+      <div className="goal-holds">
+        {held.map(g => {
+          const b = goalBlocks([g], phone), pkgs = goalPkgs(g.rule, phone)
+          const holding = b.windows.some(w => windowActive(w, now))
+          const once = pkgs.reduce((n, p) => n + (today[p]?.once || 0), 0)
+          const note = !pkgs.length ? 'Not on this phone yet' : [holding && 'Holding now', once > 0 && `just this once ×${once} today`].filter(Boolean).join(' · ')
+          return <div key={g.id} className="pick-row"><div className="grow"><b>{blockLine(g.rule)}</b>{note && <div className="muted small">{note}</div>}</div></div>
+        })}
+      </div>
+    </>
+  )
+}
+
 export default function BlockerSetup({ onClose }) {
-  const { blocker, updateBlocker, phone } = useData()
+  const { blocker, updateBlocker, phone, goals } = useData()
   const { toast } = useUX()
   const [status, setStatus] = useState({ overlay: false, usage: false, running: false })
   const [apps, setApps] = useState(null)
@@ -55,6 +108,7 @@ export default function BlockerSetup({ onClose }) {
     updateBlocker({ apps: list })
   }
   const ready = status.overlay && status.usage
+  const enforced = (goals || []).filter(g => g.enforce && !g.paused && enforceable(g.rule)).length
   const today = stats.days?.[dayKey()] || {}
   const tot = Object.values(today).reduce((s, v) => ({ pauses: s.pauses + (v.pauses || 0), closed: s.closed + (v.closed || 0), opened: s.opened + (v.opened || 0) }), { pauses: 0, closed: 0, opened: 0 })
 
@@ -78,7 +132,7 @@ export default function BlockerSetup({ onClose }) {
         </div>
 
         <div className="row-between"><div><strong>Blocker on</strong><div className="muted small">{status.running ? 'Running in the background' : ready ? 'Off' : 'Grant both permissions first'}</div></div>
-          <Toggle on={blocker.enabled} onChange={v => { if (v && !ready) { toast('Grant both permissions first', { icon: '🔐' }); return } if (v && !blocker.apps.length) { toast('Choose at least one app below', { icon: '👇' }); return } updateBlocker({ enabled: v }); setTimeout(refresh, 800) }} label="Blocker" /></div>
+          <Toggle on={blocker.enabled} onChange={v => { if (v && !ready) { toast('Grant both permissions first', { icon: '🔐' }); return } if (v && !blocker.apps.length && !enforced) { toast('Choose at least one app below', { icon: '👇' }); return } updateBlocker({ enabled: v }); setTimeout(refresh, 800) }} label="Blocker" /></div>
 
         {blocker.enabled && (
           <div className="stats three">
@@ -87,6 +141,8 @@ export default function BlockerSetup({ onClose }) {
             <div className="card stat-tile"><b>{tot.opened}</b><span>opened anyway</span></div>
           </div>
         )}
+
+        <GoalHolds goals={goals || []} phone={phone} today={today} />
 
         <h3 className="label">Pause length</h3>
         <Chips options={[3, 6, 10, 15]} value={blocker.pauseSec} onChange={v => updateBlocker({ pauseSec: v })} render={v => `${v}s`} />
