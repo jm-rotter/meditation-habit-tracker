@@ -49,6 +49,7 @@ fills it in before starting agents. Each agent reads `CLAUDE.md` plus its own se
 | feat/q-native-usage-timing | APPROVE (nits: screen-off gap still open at window end is not recorded; native.js web fallbacks outside acceptance) | n/a | Merged clean; no conflicts. Full check.sh green (SCREENS_PORT=4600/SCREENS_CDP=9600). Java CI-green in previous run; unverified on device. |
 | feat/q-habit-amounts | APPROVE (nit: Home amount row lacks aria-pressed) | n/a | Merged clean. Should-fix handled: temp screens run with seeded 8-glass habit; Today row and Habits list ok at 390px light (ring, 3/8 glasses, partial heatmap). Full check.sh green (4600/9600). |
 | feat/q-move-to-day | APPROVE (nits: swipe, Undo toast and contextmenu path not exercised by hand; scripts/screens.mjs +23 lines for move-sheet screenshots, outside ownership but additive) | not run separately | Merged clean into agents/integration, no conflicts. Full check.sh green (SCREENS_PORT=4600/SCREENS_CDP=9600; moveDay tests pass). |
+| feat/q-auto-plan-day | APPROVE (nits: DST cutoff off by an hour on change days; no screenshot of "Won't fit"/"No free time" states; toast omits moved count) | not run separately | Merged clean, no conflicts. Full check.sh green (SCREENS_PORT=4600/SCREENS_CDP=9600). |
 
 ### Integration
 - [ ] merged in order: …
