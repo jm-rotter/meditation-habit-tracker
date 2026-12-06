@@ -688,3 +688,6 @@ button.ag-item { border-radius: 12px; }
 .sd-empty { padding: 1.2rem 0; text-align: center; }
 .sd .plan-tog { color: transparent; } .sd .plan-row.on .plan-tog { color: var(--row); }
 .sd .plan-row:disabled { opacity: .45; }
+
+/* feature: q-repeat-intervals */
+.ed-every { display: flex; align-items: center; gap: .6rem; font-weight: 600; }

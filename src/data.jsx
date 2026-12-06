@@ -129,7 +129,7 @@ export function DataProvider({ children }) {
        * Task shape (all but id/title/done/created optional; older tasks with only urgent/important/due keep working):
        * { id, title, notes?, urgent, important,
        *   due: 'YYYY-MM-DD'|null, time: 'HH:MM'|null, remind?: boolean (reminder at due+time; treated as true unless false),
-       *   repeat: null | { every: 'day'|'weekday'|'week'|'month', days?: [0..6] (week only, 0 = Sunday) },
+       *   repeat: null | { every: 'day'|'weekday'|'week'|'month'|'year', days?: [0..6] (week only, 0 = Sunday), n?: int >= 1 (every n units, default 1) },
        *   subtasks?: [{ id, title, done }], tags?: [string], today?: 'YYYY-MM-DD' (planned for that day),
        *   est?: number (focus rounds), done, doneAt, created, completions?: [timestamp] }
        * Completing a repeating task rolls it forward instead (same id, next `due`, done stays false, subtasks unticked,

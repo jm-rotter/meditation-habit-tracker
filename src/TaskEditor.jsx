@@ -3,11 +3,13 @@ import { useData, quadrantOf, QUADRANTS } from './data.jsx'
 import { uid } from './store.js'
 import { Sheet, Toggle } from './ui.jsx'
 import { isNative } from './native.js'
-import { firstOccurrence, fmtDay, keyOf, plusDays, repeatLabel } from './taskDates.js'
+import { firstOccurrence, fmtDay, keyOf, nextDue, plusDays, repeatLabel } from './taskDates.js'
 import { useRoundsByTask, useTaskOps } from './taskHooks.js'
 import Icon from './Icon.jsx'
 
-const REPEATS = [[null, 'Never'], ['day', 'Daily'], ['weekday', 'Weekdays'], ['week', 'Weekly'], ['month', 'Monthly']]
+const REPEATS = [[null, 'Never'], ['day', 'Daily'], ['weekday', 'Weekdays'], ['week', 'Weekly'], ['month', 'Monthly'], ['year', 'Yearly']]
+const UNITS = { day: ['day', 'days'], week: ['week', 'weeks'], month: ['month', 'months'] } // repeats that can step by n
+const MAX_N = 12
 const WD = [1, 2, 3, 4, 5, 6, 0] // Monday first
 const wdName = d => new Date(2026, 10, 1 + d).toLocaleDateString(undefined, { weekday: 'narrow' }) // 1 Nov 2026 is a Sunday
 const norm = v => (v == null || v === '' || v === 0 || (Array.isArray(v) && !v.length) ? null : JSON.stringify(v))
@@ -44,9 +46,12 @@ export default function TaskEditor({ task, preset, onClose }) {
   const setDue = due => set(due ? { due, ...(d.repeat?.every === 'week' && d.repeat.days?.length === 1 ? { repeat: { ...d.repeat, days: [new Date(due + 'T12:00').getDay()] } } : {}) } : { due: null, time: null, repeat: null })
   const setRepeat = every => {
     if (!every) return set({ repeat: null })
-    const repeat = { every, ...(every === 'week' ? { days: [new Date((d.due || today) + 'T12:00').getDay()] } : {}) }
+    const n = UNITS[every] && d.repeat?.n > 1 ? d.repeat.n : 1 // "every 2" survives a switch between days/weeks/months
+    const repeat = { every, ...(n > 1 ? { n } : {}), ...(every === 'week' ? { days: [new Date((d.due || today) + 'T12:00').getDay()] } : {}) }
     set({ repeat, due: d.due || firstOccurrence(repeat, today) })
   }
+  const nOf = Math.max(1, d.repeat?.n | 0)
+  const setN = n => { const { n: _, ...r } = d.repeat; set({ repeat: n > 1 ? { ...r, n } : r }) } // n = 1 is stored without n
   const toggleDay = wd => {
     const days = d.repeat.days?.includes(wd) ? d.repeat.days.filter(x => x !== wd) : [...(d.repeat.days || []), wd].sort()
     if (days.length) set({ repeat: { ...d.repeat, days } })
@@ -83,13 +88,24 @@ export default function TaskEditor({ task, preset, onClose }) {
           <div className="chips wrap">
             {REPEATS.map(([k, l]) => <button type="button" key={l} className={`chip small-chip ${(d.repeat?.every || null) === k ? 'on' : ''}`} onClick={() => setRepeat(k)}>{l}</button>)}
           </div>
+          {UNITS[d.repeat?.every] && (
+            <div className="ed-every" role="group" aria-label="Repeat interval">
+              <span>Every</span>
+              <div className="stepper">
+                <button type="button" onClick={() => setN(Math.max(1, nOf - 1))} aria-label="Fewer" disabled={nOf <= 1}>−</button>
+                <b aria-live="polite">{nOf}</b>
+                <button type="button" onClick={() => setN(Math.min(MAX_N, nOf + 1))} aria-label="More" disabled={nOf >= MAX_N}>+</button>
+              </div>
+              <span>{UNITS[d.repeat.every][nOf > 1 ? 1 : 0]}{d.repeat.every === 'week' ? ' on' : ''}</span>
+            </div>
+          )}
           {d.repeat?.every === 'week' && (
             <div className="ed-days" role="group" aria-label="Repeat on">
               {WD.map(wd => <button type="button" key={wd} className={d.repeat.days?.includes(wd) ? 'on' : ''} aria-pressed={!!d.repeat.days?.includes(wd)} onClick={() => toggleDay(wd)}
                 aria-label={new Date(2026, 10, 1 + wd).toLocaleDateString(undefined, { weekday: 'long' })}>{wdName(wd)}</button>)}
             </div>
           )}
-          {d.repeat && <div className="muted small">When you complete it, it comes back on the next date.</div>}
+          {d.repeat && <div className="muted small">When you complete it, it comes back on the next date{d.due ? ` (${fmtDay(nextDue(d.repeat, d.due, today), today, { long: true })})` : ''}.</div>}
         </div>
 
         <div className="ed-sec">
