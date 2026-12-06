@@ -42,6 +42,7 @@ export const keepAwake = on => { safe(PhoneUsage?.keepAwake({ on })) }
 export const blocker = {
   status: async () => (isNative ? await PhoneUsage.blockerStatus() : { overlay: false, usage: false, running: false }),
   openOverlaySettings: () => PhoneUsage?.openOverlaySettings(),
+  // cfg = blocker store + optional windows [{ pkgs, from, to, days, goal, text }] and limits [{ pkgs, minutes, days, goal, text }] (goalBlocks.js)
   configure: cfg => safe(PhoneUsage?.setBlocker(cfg)),
   stats: async () => (isNative ? (await safe(PhoneUsage.blockerStats())) || { days: {} } : { days: {} }),
   setFocusUntil: ms => safe(PhoneUsage?.setFocusUntil({ until: ms })),

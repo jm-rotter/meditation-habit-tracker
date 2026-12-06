@@ -1,9 +1,9 @@
 import { isNative } from './native.js'
 import { DIGEST_ID, DAYS, digestPlan } from './digest.js'
 
-// The daily digest (native only): the next week's mornings as one-off local notifications, so each
+// The daily digest (native only): the next 3 mornings as one-off local notifications, so each
 // day's text matches that day. Re-synced whenever the data behind it changes and on every app open.
-// Ids DIGEST_ID .. DIGEST_ID + DAYS - 1 (4102–4108).
+// Ids DIGEST_ID .. DIGEST_ID + DAYS - 1 (4102–4104).
 const LN = () => import('@capacitor/local-notifications').then(m => m.LocalNotifications)
 const IDS = Array.from({ length: DAYS }, (_, i) => ({ id: DIGEST_ID + i }))
 
@@ -25,7 +25,7 @@ async function sync(input) {
 }
 
 let chain = Promise.resolve()
-/** cancel the pending digests and schedule the next week's from { settings, tasks, habits, goals, sleep, habitDone } */
+/** cancel the pending digests and schedule the next 3 days from { settings, tasks, habits, goals, sleep, habitDone } */
 export function syncDigest(input) {
   if (!isNative) return chain
   return (chain = chain.then(() => sync({ ...input, now: new Date() })).catch(() => {}))

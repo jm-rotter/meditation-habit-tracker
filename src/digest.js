@@ -3,8 +3,8 @@ import { bucketOf, keyOf } from './taskDates.js'
 
 // One calm morning notification instead of many. Pure: builds the text and the next days' schedule
 // (digestNotify.js hands it to the OS). Also owns quiet hours, which per-item reminders respect.
-// Ids: 4102–4108 (one per day ahead), next to the daily reminder 4101.
-export const DIGEST_ID = 4102, DAYS = 7
+// Ids: 4102–4104 (one per day ahead, short horizon so texts stay fresh), next to the daily reminder 4101.
+export const DIGEST_ID = 4102, DAYS = 3
 const HM = /^\d{2}:\d{2}$/
 const pad = n => String(n).padStart(2, '0')
 const mins = hm => { const [h, m] = hm.split(':').map(Number); return h * 60 + m }
