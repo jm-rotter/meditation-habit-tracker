@@ -26,8 +26,8 @@ const rested = (h, done, k) => isSkipped(h, k) && !done(k)
 const weekStartDate = (key, ws = 1) => { const d = parseKey(key); return addDays(d, -((d.getDay() - ws + 7) % 7)) }
 export const weekKeys = (key, ws = 1) => { const s = weekStartDate(key, ws); return Array.from({ length: 7 }, (_, i) => dayKey(addDays(s, i))) }
 const weekDone = (done, key, ws) => weekKeys(key, ws).filter(done).length
-/** weekly habits: does the week containing key have a rest day? */
-export const weekHasSkip = (h, key, ws = 1) => !!h?.skip && weekKeys(key, ws).some(k => h.skip[k])
+/** weekly habits: does the week containing key have a rest day (one that wasn't also done)? */
+export const weekHasSkip = (h, key, ws = 1, done) => !!h?.skip && weekKeys(key, ws).some(k => h.skip[k] && !(done && done(k)))
 
 /** due on key? weekly habits are due until the week's target is met (and stay due on the days they were done) */
 export function isDue(h, key, done, opts = {}) {
@@ -56,7 +56,7 @@ export function habitStreak(h, done, opts = {}) {
       d = addDays(d, -7)
       const k = dayKey(d)
       if (weekDone(done, k, ws) >= s.count) n++
-      else if (!weekHasSkip(h, k, ws)) break
+      else if (!weekHasSkip(h, k, ws, done)) break
     }
     return n
   }
@@ -90,7 +90,7 @@ export function habitStats(h, done, opts = {}) {
     for (let d = weekStartDate(first, ws); dayKey(d) <= today; d = addDays(d, 7)) {
       const k = dayKey(d)
       if (weekDone(done, k, ws) >= s.count) best = Math.max(best, ++run)
-      else if (dayKey(addDays(d, 6)) < today && !weekHasSkip(h, k, ws)) run = 0
+      else if (dayKey(addDays(d, 6)) < today && !weekHasSkip(h, k, ws, done)) run = 0
     }
   }
   // 30-day completion rate over due days (today only counts once it's done)

@@ -135,6 +135,14 @@ t('rest: weekly week with a rest day neither breaks nor adds', () => {
   assert.equal(habitStreak(h, doneOf(h), opts), 1)
   assert.equal(habitStats(h, doneOf(h), opts).best, 1)
 })
+t('rest: weekly rest day that was also done (auto-tracked) does not make a missed week neutral', () => {
+  // Nov 23-29: 1 done + Nov 25 both skipped and done -> 2 of 3, missed; must break
+  const h = rest(mk(W3, ['2026-11-16', '2026-11-18', '2026-11-20', '2026-11-24', '2026-11-25', '2026-12-01', '2026-12-02', '2026-12-03']), '2026-11-25')
+  assert.equal(weekHasSkip(h, '2026-11-27', 1), true)
+  assert.equal(weekHasSkip(h, '2026-11-27', 1, doneOf(h)), false)
+  assert.equal(habitStreak(h, doneOf(h), opts), 1)
+  assert.equal(habitStats(h, doneOf(h), opts).best, 1)
+})
 t('rest: weekly rate leaves rested days out of the expected count', () => {
   // created Nov 30 (Mon); Nov 30-Dec 5 = 6 days (today undone excluded); 2 rested -> 4 days -> 3*4/7 expected
   const h = rest(mk(W3, ['2026-12-01'], '2026-11-30'), '2026-12-04', '2026-12-05')

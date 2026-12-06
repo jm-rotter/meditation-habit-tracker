@@ -11,7 +11,7 @@ import { useUX } from './ux.jsx'
 import Journal from './Journal.jsx'
 import Icon from './Icon.jsx'
 import AIIdeas from './AIIdeas.jsx'
-import { WEEKDAYS, habitStats, isScheduled, isSkipped, scheduleLabel, scheduleOf, weekProgress, weekStartOf } from './habitStats.js'
+import { WEEKDAYS, habitStats, isDue, isScheduled, isSkipped, scheduleLabel, scheduleOf, weekProgress, weekStartOf } from './habitStats.js'
 import { ensureReminderPermission } from './habitReminders.js'
 import { useHabitToggle } from './habitToggle.js'
 import { isNative } from './native.js'
@@ -129,7 +129,7 @@ function Suggestions() {
 const shortDate = k => parseKey(k).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 /** rest days: a soft cap per habit, UI only (habitStats.js stays pure) */
 const REST_CAP = 4
-const restsIn30 = (h, done) => lastDays(30).filter(k => isSkipped(h, k) && !done(k)).length
+const restsIn30 = (h, done) => lastDays(30).filter(k => isSkipped(h, k) && !done(k) && isScheduled(h, k)).length
 const dayState = (h, k, done) => (done(k) ? 'done' : isSkipped(h, k) ? 'rest day' : 'not done')
 const restCls = (h, k, done) => (isSkipped(h, k) && !done(k) ? 'skip' : '')
 
@@ -177,6 +177,8 @@ function HabitDetail({ habit: h, onClose, onEdit }) {
   const order = Array.from({ length: 7 }, (_, i) => (i + weekStart) % 7)
   const today = dayKey(), resting = isSkipped(h, today), rests = restsIn30(h, done)
   const capped = !resting && rests >= REST_CAP
+  // only offer a rest when it changes something: today is due (scheduled, weekly target not yet met) or already rested
+  const canRest = !done(today) && (resting || isDue(h, today, done, { weekStart }))
   const rest = () => {
     const prev = h.skip || {}, { [today]: _, ...cleared } = prev
     updateHabit(h.id, { skip: resting ? cleared : { ...prev, [today]: true } })
@@ -202,9 +204,9 @@ function HabitDetail({ habit: h, onClose, onEdit }) {
       </div>
       <div className="btn-row">
         <button type="button" className="ghost hd-edit grow" onClick={onEdit}><Icon name="edit" size={18} /> Edit habit</button>
-        {!done(today) && <button type="button" className="ghost hd-edit grow" onClick={rest} disabled={capped} style={capped ? { opacity: .45 } : undefined} aria-pressed={resting}>{resting ? 'Undo rest' : '🌙 Rest today'}</button>}
+        {canRest && <button type="button" className="ghost hd-edit grow" onClick={rest} disabled={capped} aria-pressed={resting}>{resting ? 'Undo rest' : '🌙 Rest today'}</button>}
       </div>
-      {capped && !done(today) && <p className="muted small">{REST_CAP} rest days used in the last 30 days. Rest days are for the odd off day.</p>}
+      {canRest && capped && <p className="muted small" style={{ marginTop: 10 }}>{REST_CAP} rest days used in the last 30 days. Rest days are for the odd off day.</p>}
     </Sheet>
   )
 }
