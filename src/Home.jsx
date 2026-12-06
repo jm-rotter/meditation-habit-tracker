@@ -13,6 +13,7 @@ import { countOn, goalOf } from './habitAmount.js'
 import TunedCard from './Tuned.jsx'
 import TodayTasks from './TodayTasks.jsx'
 import Agenda from './Agenda.jsx'
+import SleepCheckin from './SleepCheckin.jsx'
 
 const FOCUS_TARGET = 50
 const C_MIND = '#5eead4', C_FOCUS = '#ffd166', C_HABIT = '#c4a6ff'
@@ -69,6 +70,7 @@ export default function Home({ start, go, openSettings, openProgram, openSleep, 
         </div>
       </div>
 
+      <SleepCheckin />
       <div className="quick-row">
         <button className="quick-pill" onClick={breathe} aria-label="Breathe for one minute"><span>🌬️</span> Breathe</button>
         <button className="quick-pill" onClick={openSleep}><span>🌙</span> Sleep</button>

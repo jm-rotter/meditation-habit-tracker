@@ -5,6 +5,7 @@ import { Segmented } from './ui.jsx'
 import Weekly from './Weekly.jsx'
 import Awards from './Awards.jsx'
 import MoodPatterns from './MoodPatterns.jsx'
+import SleepTrends from './SleepTrends.jsx'
 import { MOODS } from './content.js'
 import { addDays, bestStreak, dayKey, fmtMin, lastDays, parseKey } from './store.js'
 import Icon from './Icon.jsx'
@@ -96,7 +97,7 @@ export default function Insights({ initial = 'Week', openBlocker, go }) {
     <section>
       <header className="page-head"><h1 className="serif">Insights</h1><p className="muted">{SUBS[view]}</p></header>
       <Segmented options={['Week', 'Practice', 'Phone']} value={view} onChange={setView} />
-      {view === 'Week' && <><Weekly /><MoodPatterns onGo={go} /><Awards /></>}
+      {view === 'Week' && <><Weekly /><MoodPatterns onGo={go} /><SleepTrends /><Awards /></>}
       {view === 'Practice' && <Practice />}
       {view === 'Phone' && <Phone openBlocker={openBlocker} />}
     </section>
