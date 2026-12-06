@@ -746,3 +746,24 @@ button.ag-item { border-radius: 12px; }
 .qa-batch .btn-row { margin-top: .1rem; } .qa-batch .btn-row .primary:disabled { opacity: .45; box-shadow: none; cursor: default; }
 /* feature: q-repeat-intervals */
 .ed-every { display: flex; align-items: center; gap: .6rem; font-weight: 600; }
+
+/* feature: q-habit-amounts */
+.check.amt { position: relative; border-color: color-mix(in srgb, var(--c, var(--accent)) 28%, transparent); }
+.check.amt::before { content: ''; position: absolute; inset: -2px; border-radius: 50%; pointer-events: none; background: conic-gradient(var(--c, var(--accent)) calc(var(--p, 0) * 1turn), transparent 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); transition: background .2s; }
+.check.amt.on { border-color: var(--c, var(--accent)); } .check.amt.on::before { display: none; }
+.check.amt:not(.on) { color: var(--c, var(--accent)); } .check.amt:disabled { opacity: 1; }
+:root[data-theme='light'] .check.amt:not(.on) { color: color-mix(in srgb, var(--c, var(--accent)) 65%, #000); }
+.check.amt:active { transform: scale(.92); }
+.amt-x { font-size: .78rem; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -.03em; }
+.amt-x small { font-size: .62rem; font-weight: 600; color: var(--muted); }
+.amt-sub { margin-top: 2px; font-variant-numeric: tabular-nums; }
+.amt-goal { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
+.form .amt-goal .amt-unit { flex: 1; min-width: 6.5rem; width: auto; }
+.amt-today { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .7rem; padding: .8rem 1rem; margin: 0 0 1rem; }
+.amt-today .stepper b { min-width: 5.5rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.amt-today .stepper b small { font: 600 .78rem system-ui, sans-serif; }
+.amt-big { font-family: ui-serif, Georgia, serif; font-size: 1.25rem; font-weight: 500; }
+.amt-bar { grid-column: 1 / -1; height: 6px; border-radius: 999px; background: var(--surface2); overflow: hidden; }
+.amt-bar i { display: block; height: 100%; border-radius: inherit; background: var(--c); transition: width .25s; }
+.day.part i, .hm-cell.part { background: color-mix(in srgb, var(--c) 35%, var(--surface2)); }
+:root[data-theme='light'] .day.part i, :root[data-theme='light'] .hm-cell.part { background: color-mix(in srgb, var(--c) 45%, var(--surface2)); }
