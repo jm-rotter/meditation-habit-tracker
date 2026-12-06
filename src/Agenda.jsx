@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useData, quadrantOf } from './data.jsx'
 import { useUX, haptic } from './ux.jsx'
-import { Sheet } from './ui.jsx'
-import { keyOf, fmtTime } from './taskDates.js'
+import { Sheet, Toggle } from './ui.jsx'
+import { keyOf, fmtTime, fmtDay, todayOrder } from './taskDates.js'
 import { clock } from './timelog.js'
 import { agendaFor, nextUp, afterThat, relLabel, freeSlots, unscheduled, taskMinutes, schedulePatch, clashWith, fmtMins, hmOf } from './agenda.js'
+import { autoPlan, applyPatches } from './autoPlan.js'
 import TaskEditor from './TaskEditor.jsx'
 import Icon from './Icon.jsx'
 
@@ -27,7 +28,7 @@ function useMinute() {
 
 /** "Now & next": today on a clock, what's next and how long until it, and one-tap scheduling */
 export default function Agenda({ onOpenTask }) {
-  const { tasks, focus, sessions, settings, updateTask, restoreTasks } = useData()
+  const { tasks, focus, sessions, settings, updateTask, restoreTasks, snoozeTasks } = useData()
   const { toast } = useUX()
   const now = useMinute()
   const today = keyOf(new Date(now))
@@ -35,10 +36,12 @@ export default function Agenda({ onOpenTask }) {
   const items = useMemo(() => agendaFor({ tasks, focus, sessions, today, focusLen, now }), [tasks, focus, sessions, today, focusLen, now])
   const todo = useMemo(() => unscheduled(tasks, today), [tasks, today])
   const [editId, setEditId] = useState(null)
+  const [fitOpen, setFitOpen] = useState(false)
   const [schedId, setSchedId] = useState(null)
   const [allPast, setAllPast] = useState(false)
   const [allTodo, setAllTodo] = useState(false)
 
+  const canFit = useMemo(() => todo.length >= 2 && autoPlan({ tasks: todo, items, today, now, focusLen, endHour: END_HOUR }).placed.length > 0, [todo, items, today, now, focusLen])
   const timed = items.filter(i => i.kind === 'task')
   if (!timed.length && !todo.length) return null
 
@@ -116,7 +119,8 @@ export default function Agenda({ onOpenTask }) {
 
         {todo.length > 0 && (
           <div className="ag-todo">
-            <p className="muted small ag-sub">No time yet</p>
+            <div className="ag-sub-row"><p className="muted small ag-sub">No time yet</p>
+              {(canFit || fitOpen) && <button type="button" className="ghost small-btn ag-sched" onClick={() => setFitOpen(true)}>Fit into my day</button>}</div>
             {todoShown.map(t => (
               <div key={t.id} className="ag-todo-row">
                 <span className="grow ag-todo-what"><span className="ag-title">{t.title}</span>{t.due && t.due < today && <span className="small late">Overdue</span>}</span>
@@ -129,6 +133,14 @@ export default function Agenda({ onOpenTask }) {
       </section>
 
       {scheduling && <ScheduleSheet task={scheduling} items={items} now={now} today={today} focusLen={focusLen} onPick={time => schedule(scheduling, time)} onClose={() => setSchedId(null)} />}
+      {fitOpen && <FitSheet todo={todo} items={items} now={now} today={today} focusLen={focusLen}
+        onApply={({ patches, moveIds, label }) => {
+          const ids = new Set([...patches.map(p => p.id), ...moveIds]), snaps = tasks.filter(t => ids.has(t.id))
+          patches.forEach(p => updateTask(p.id, p.patch))
+          if (moveIds.length) snoozeTasks(moveIds)
+          setFitOpen(false); haptic(16)
+          toast(label, { icon: '🕒', action: { label: 'Undo', onClick: () => restoreTasks(snaps) } })
+        }} onClose={() => setFitOpen(false)} />}
       {editing && <TaskEditor task={editing} onClose={() => setEditId(null)} />}
     </>
   )
@@ -155,6 +167,45 @@ function ScheduleSheet({ task, items, now, today, focusLen, onPick, onClose }) {
         <button type="submit" className="primary small-btn" disabled={!time}>Set time</button>
       </form>
       {(clash || passed) && <p className="muted small ag-hint" role="status">{passed ? 'That time has already passed today.' : `Overlaps ${clash.title} at ${clock(clash.start)}.`}</p>}
+    </Sheet>
+  )
+}
+
+/** preview of "Fit into my day": a proposed time per task, untick to leave one out, nothing changes until Schedule */
+function FitSheet({ todo, items, now, today, focusLen, onApply, onClose }) {
+  const [gap, setGap] = useState(true), [tmr, setTmr] = useState(false), [off, setOff] = useState(() => new Set())
+  const ordered = useMemo(() => [...todo].sort(todayOrder(today)), [todo, today])
+  const plan = useMemo(() => autoPlan({ tasks: ordered.filter(t => !off.has(t.id)), items, today, now, focusLen, endHour: END_HOUR, buffer: gap ? 10 : 0 }), [ordered, off, items, today, now, focusLen, gap])
+  const at = useMemo(() => new Map(plan.placed.map(p => [p.id, p])), [plan])
+  const lost = new Set(plan.leftover), left = ordered.filter(t => lost.has(t.id))
+  const rows = ordered.filter(t => !lost.has(t.id))
+  const n = plan.placed.length, m = tmr ? left.length : 0
+  const flip = id => setOff(o => { const x = new Set(o); x.has(id) ? x.delete(id) : x.add(id); return x })
+  const apply = () => onApply({
+    patches: applyPatches(todo, plan.placed, today), moveIds: tmr ? left.map(t => t.id) : [],
+    label: n ? `Scheduled ${n} task${n > 1 ? 's' : ''}` : `Moved ${m} to tomorrow`,
+  })
+  const range = p => `${clock(p.start)}–${clock(p.end)}`
+  return (
+    <Sheet title="Fit into my day" onClose={onClose}>
+      {n === 0 && left.length > 0 && <p className="ag-sheet-task"><b>No free time left today</b><span className="muted small block">Move these to tomorrow, or give them a time yourself.</span></p>}
+      {rows.length > 0 && <div className="plan-list ag-fit" role="group" aria-label="Proposed times">
+        {rows.map(t => {
+          const p = at.get(t.id), on = !!p
+          return <button type="button" key={t.id} className={`plan-row ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => flip(t.id)}>
+            <span className={`plan-tog q-${quadrantOf(t)}`}><Icon name="check" size={13} stroke={3} /></span>
+            <span className="grow ag-fit-what"><span className="ag-title">{t.title}</span>
+              <span className="small muted block">{p ? range(p) : 'Left out'}{p && t.due && t.due > today ? ` · reminder on ${fmtDay(t.due, today)}` : ''}</span></span>
+          </button>
+        })}
+      </div>}
+      {left.length > 0 && <div className="ag-wont">
+        <p className="muted small ag-sub">Won’t fit today ({left.length})</p>
+        <ul className="ag-wont-list">{left.map(t => <li key={t.id} className="ag-title">{t.title}</li>)}</ul>
+        <div className="ag-fit-opt"><span>Move these to tomorrow</span><Toggle on={tmr} onChange={setTmr} label="Move these to tomorrow" /></div>
+      </div>}
+      <div className="ag-fit-opt"><span>Leave 10 min between</span><Toggle on={gap} onChange={setGap} label="Leave 10 min between" /></div>
+      {(n > 0 || m > 0) && <div className="btn-row sd-foot"><button type="button" className="primary grow small-btn" onClick={apply}>{n ? `Schedule ${n}` : `Move ${m} to tomorrow`}</button></div>}
     </Sheet>
   )
 }
