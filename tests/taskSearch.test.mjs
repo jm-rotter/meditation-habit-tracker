@@ -75,6 +75,14 @@ const lbd = logbook([gymDone], TODAY)
 eq('no double count', lbd.map(([k, es]) => [k, es.map(e => e.past)]), [['2026-12-06', [false]], ['2026-12-05', [true]], ['2026-12-04', [true]]])
 eq('size no double', logbookSize([gymDone]), 3)
 
+// `before`: only completions from before that day (Tasks keeps today's done rows inline)
+eq('before today: one completion today, nothing older', logbookSize([morning, open], TODAY), 0)
+eq('before today: logbook empty', logbook([morning, open], TODAY, Infinity, TODAY), [])
+eq('before today: size counts older only', logbookSize([late, early, morning], TODAY), 1)
+eq('before today: groups older only', logbook([late, early, morning], TODAY, Infinity, TODAY).map(([k, es]) => [k, es.map(e => e.t.id)]), [['2026-12-05', ['l']]])
+eq('before today: repeat completions today left out', logbookSize([gymDone], TODAY), 2)
+eq('before today: future timestamps left out', logbookSize([{ id: 'f', done: true, doneAt: ts(8, 9) }], TODAY), 0)
+
 // day labels
 eq('label today', logDay(TODAY, TODAY), 'Today')
 eq('label yesterday', logDay('2026-12-05', TODAY), 'Yesterday')

@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useData } from './data.jsx'
 import { useUX, haptic } from './ux.jsx'
 import { Sheet } from './ui.jsx'
-import { bucketOf, completionsOf, fmtTime, hourNow, keyOf, plusDays, todayOrder } from './taskDates.js'
+import { bucketOf, completionsOf, fmtTime, keyOf, todayOrder } from './taskDates.js'
 import { clock } from './timelog.js'
 import { agendaFor, freeSlots, unscheduled, taskMinutes, schedulePatch, clashWith, fmtMins, hmOf } from './agenda.js'
 import { dayStartFor, DAY_END_HOUR } from './planLoad.js'
@@ -13,7 +13,6 @@ import TaskEditor from './TaskEditor.jsx'
 import Icon from './Icon.jsx'
 import StuckCard from './StuckCard.jsx'
 import Shutdown from './Shutdown.jsx'
-import { closedLine } from './shutdown.js'
 import { dayClose, DISMISS_KEY } from './dayClose.js'
 
 const ANY_MAX = 7, SHOW_PAST = 2
@@ -34,7 +33,7 @@ export default function TodayTasks({ go, startFocus, now, cal }) {
   const [shutting, setShutting] = useState(false)
   const [dismissed, setDismissed] = useState(() => { try { return localStorage.getItem(DISMISS_KEY) } catch { return null } })
   const addRef = useRef(null)
-  const today = keyOf(new Date(now)), h = hourNow()
+  const today = keyOf(new Date(now))
   const defaults = useMemo(() => ({ today }), [today])
   const focusLen = settings.focusLen || 25
 
@@ -42,13 +41,9 @@ export default function TodayTasks({ go, startFocus, now, cal }) {
   const anyTime = useMemo(() => unscheduled(tasks, today).sort(todayOrder(today)), [tasks, today])
   const list = tasks.filter(t => !t.done && bucketOf(t, today) === 'today').sort(todayOrder(today))
   const doneToday = tasks.filter(t => completionsOf(t).some(ts => keyOf(new Date(ts)) === today))
-  const closed = settings.taskShutdown === today // evening shutdown done (Shutdown.jsx)
+  // the one evening line: the recap that opens Close the day, then what closing did (Shutdown.jsx)
   const nudge = dayClose(new Date(now), data, settings.taskShutdown, dismissed)
-  const wrapDue = !closed && h >= 18 && list.length > 0
-  const showWrap = wrapDue && !nudge.show // the nudge line is the entry point until dismissed
   const dismissNudge = () => { try { localStorage.setItem(DISMISS_KEY, today) } catch { /* private mode */ } setDismissed(today) }
-  const plannedTmr = closed ? tasks.filter(t => !t.done && t.today === plusDays(today, 1)).length : 0
-  const names = l => l.slice(0, 3).map(t => t.title).join(', ') + (l.length > 3 ? ` +${l.length - 3}` : '')
 
   // the timeline: all-day events on one line, then timed things; only finished calendar events fold
   const allDay = items.filter(i => i.allDay), line = items.filter(i => !i.allDay)
@@ -97,27 +92,10 @@ export default function TodayTasks({ go, startFocus, now, cal }) {
 
       {nudge.show && (
         <div className="row-item day-nudge">
-          <button type="button" className="day-nudge-main" onClick={() => setShutting(true)}><span aria-hidden="true">🌙</span> {nudge.label}{'\u00a0'}· <b>{nudge.action}</b></button>
-          <button type="button" className="icon-btn sm" onClick={dismissNudge} aria-label="Hide for today"><Icon name="x" size={16} /></button>
-        </div>
-      )}
-
-      {showWrap && (
-        <div className="card ritual wrap-card">
-          <div className="ritual-head"><span className="ritual-emoji">🌙</span><div className="grow"><b>Wrap up the day</b>
-            <div className="muted small">{doneToday.length ? `You finished ${doneToday.length}: ${names(doneToday)}.` : 'Nothing checked off today. That’s okay; tomorrow is a fresh page.'}</div></div></div>
-          <div className="btn-row sd-wrap-btns">
-            <button className="primary small-btn" onClick={() => setShutting(true)}>Close the day</button>
-            <button className="ghost small-btn" onClick={() => act('snooze', list)}><Icon name="moon" size={15} /> Move {list.length} unfinished to tomorrow</button>
-          </div>
-        </div>
-      )}
-
-      {closed && (
-        <div className="card ritual wrap-card sd-closed">
-          <div className="ritual-head"><span className="ritual-emoji">🌙</span><div className="grow"><b>Day closed ✓</b>
-            <div className="muted small">{closedLine(doneToday.length, settings.taskShutdownSum?.moved || 0, plannedTmr)}</div>
-            {list.length > 0 && <button className="link small" onClick={() => setShutting(true)}>Decide the {list.length} still on today</button>}</div></div>
+          {nudge.action
+            ? <button type="button" className="day-nudge-main" onClick={() => setShutting(true)}><span aria-hidden="true">🌙</span> {nudge.label}{'\u00a0'}· <b>{nudge.action}</b></button>
+            : <p className="day-nudge-main" role="status" style={{ display: 'flex', alignItems: 'center', gap: '.3em', cursor: 'default' }}><span aria-hidden="true">🌙</span><span>{nudge.label}</span></p>}
+          {!nudge.closed && <button type="button" className="icon-btn sm" onClick={dismissNudge} aria-label="Hide for today"><Icon name="x" size={16} /></button>}
         </div>
       )}
       {shutting && <Shutdown today={today} onClose={() => setShutting(false)} />}
@@ -143,7 +121,7 @@ export default function TodayTasks({ go, startFocus, now, cal }) {
 
       <StuckCard today={today} act={act} />
 
-      {empty && !closed && (
+      {empty && !nudge.closed && (
         <button type="button" className="card next-card dl-empty" onClick={focusAdd}>
           <span className="row-icon"><Icon name={doneToday.length ? 'check' : 'sun'} size={20} /></span>
           <span className="grow"><b>{doneToday.length ? `All done: ${doneToday.length} finished today` : 'A clear day'}</b><span className="muted small block">{doneToday.length ? 'Add something else, or enjoy the rest of the day' : 'Tap to add the one thing that matters'}</span></span>

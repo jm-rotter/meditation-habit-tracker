@@ -1,4 +1,4 @@
-import { closeDay, closeSum, closedLine, leftoverWhere, mergeCounts, tomorrowPlan } from '../src/shutdown.js'
+import { closeDay, closeSum, closedLine, leftoverWhere, mergeSum, tomorrowPlan } from '../src/shutdown.js'
 import { bucketOf, nextDue, planSuggestions, snoozePatch } from '../src/taskDates.js'
 
 const TODAY = '2026-12-06', TMR = '2026-12-07'
@@ -26,7 +26,7 @@ eq('daily skips to next occurrence', c0.patches.find(p => p.id === 'r').patch, {
 eq('overdue weekly skips past today', c0.patches.find(p => p.id === 'w').patch.due > TODAY, true)
 eq('nobody stays on today', all.map(t => bucketOf(apply(t, c0.patches.find(p => p.id === t.id).patch), TODAY)).every(b => b !== 'today'), true)
 eq('no drops', c0.drops, [])
-eq('counts', c0.counts, { moved: 6, deleted: 0 })
+eq('counts', c0.counts, { moved: 6, someday: 0, deleted: 0 })
 
 // overrides
 const c1 = closeDay(all, TODAY, { a: 'someday', c: 'drop', r: 'someday', w: 'drop' })
@@ -35,7 +35,7 @@ eq('someday on repeating = default skip', c1.patches.find(p => p.id === 'r').pat
 eq('drop deletes', c1.drops, ['c'])
 eq('drop has no patch', c1.patches.some(p => p.id === 'c'), false)
 eq('drop on repeating = default skip (never deletes the series)', c1.patches.find(p => p.id === 'w').patch, c0.patches.find(p => p.id === 'w').patch)
-eq('override counts', c1.counts, { moved: 5, deleted: 1 })
+eq('override counts: Someday is not moved to tomorrow', c1.counts, { moved: 4, someday: 1, deleted: 1 })
 // the row label follows the branch closeDay takes
 const repAhead = { id: 'ra', title: 'Repeat, planned today, due later', today: TODAY, due: '2026-12-09', repeat: { every: 'week' }, done: false, created: 8 }
 eq('repeat due later = snooze', closeDay([repAhead], TODAY, {}).patches[0].patch, snoozePatch(repAhead, TODAY))
@@ -44,7 +44,7 @@ eq('where: repeat due', leftoverWhere(daily, TODAY), 'next')
 eq('where: repeat overdue', leftoverWhere(weekly, TODAY), 'next')
 eq('where: repeat due later', leftoverWhere(repAhead, TODAY), 'tomorrow')
 eq('unknown override = default', closeDay([planned], TODAY, { c: 'huh' }).patches[0].patch, snoozePatch(planned, TODAY))
-eq('no leftovers', closeDay([], TODAY, {}), { patches: [], drops: [], counts: { moved: 0, deleted: 0 } })
+eq('no leftovers', closeDay([], TODAY, {}), { patches: [], drops: [], counts: { moved: 0, someday: 0, deleted: 0 } })
 eq('done and future tasks are ignored', closeDay([{ ...planned, done: true }, { id: 'f', due: '2026-12-09' }, { id: 'n' }], TODAY, {}).patches, [])
 
 // tomorrowPlan: planSuggestions for tomorrow that are not on it yet; preselects enough to make 3 with what is already there
@@ -68,18 +68,24 @@ eq('leftovers just sorted are never picked again', tomorrowPlan([sent, ...rest],
 eq('plan undefined', tomorrowPlan(undefined, TODAY), { picks: [], load: 0, preselected: [] })
 
 // running sum for a day closed more than once
-eq('merge add', mergeCounts({ moved: 3, deleted: 0, planned: 2 }, { moved: 1, deleted: 1, planned: 1 }), { moved: 4, deleted: 1, planned: 3 })
-eq('merge from nothing', mergeCounts(undefined, { moved: 2 }), { moved: 2, deleted: 0, planned: 0 })
-// closing twice on the same day adds to the first sum, never replaces it with a smaller one
+eq('merge add', mergeSum({ moved: 3, someday: 0, deleted: 0, planned: 2 }, { moved: 1, someday: 1, deleted: 1, planned: 1 }), { moved: 4, someday: 1, deleted: 1, planned: 3 })
+eq('merge from nothing', mergeSum(undefined, { moved: 2 }), { moved: 2, someday: 0, deleted: 0, planned: 0 })
+// closing twice on the same day adds that pass's counts to the first sum, never overwrites it
 const first = closeSum({}, TODAY, { moved: 3, deleted: 1, planned: 3 })
-eq('first close sets today', first, { taskShutdown: TODAY, taskShutdownSum: { moved: 3, deleted: 1, planned: 3 } })
-const second = closeSum(first, TODAY, { moved: 1, planned: 1 })
-eq('second close same day adds', second.taskShutdownSum, { moved: 4, deleted: 1, planned: 4 })
+eq('first close sets today', first, { taskShutdown: TODAY, taskShutdownSum: { moved: 3, someday: 0, deleted: 1, planned: 3 } })
+const second = closeSum(first, TODAY, { moved: 2, planned: 1 })
+eq('second close same day adds the moved count', second.taskShutdownSum.moved, 5)
+eq('second close same day adds', second.taskShutdownSum, { moved: 5, someday: 0, deleted: 1, planned: 4 })
 eq('second close with nothing keeps the sum', closeSum(second, TODAY, { moved: 0 }).taskShutdownSum, second.taskShutdownSum)
-eq('new day starts fresh', closeSum(first, TMR, { moved: 1 }).taskShutdownSum, { moved: 1, deleted: 0, planned: 0 })
+eq('new day starts fresh', closeSum(first, TMR, { moved: 1 }).taskShutdownSum, { moved: 1, someday: 0, deleted: 0, planned: 0 })
 
-eq('closedLine all', closedLine(3, 2, 3), 'You finished 3, moved 2 and planned 3 for tomorrow. Rest well.')
-eq('closedLine none', closedLine(0, 0, 0), 'Rest well. Tomorrow is a fresh page.')
+// the closed line on Today
+eq('closedLine moved', closedLine({ moved: 2, someday: 0, deleted: 0, planned: 3 }), 'Day closed · 2 moved to tomorrow')
+eq('closedLine one moved', closedLine({ moved: 1 }), 'Day closed · 1 moved to tomorrow')
+eq('closedLine someday', closedLine({ moved: 1, someday: 2 }), 'Day closed · 1 moved to tomorrow · 2 to Someday')
+eq('closedLine nothing moved', closedLine({ moved: 0, deleted: 1 }), 'Day closed')
+eq('closedLine no sum', closedLine(undefined), 'Day closed')
+eq('closedLine after two closes', closedLine(second.taskShutdownSum), 'Day closed · 5 moved to tomorrow')
 
 console.log(fail ? `${fail} failed, ${pass} passed` : `${pass} passed`)
 if (fail) process.exit(1)
