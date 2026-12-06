@@ -7,7 +7,7 @@ import { useUX } from './ux.jsx'
 import Icon from './Icon.jsx'
 import JournalPrompt from './JournalPrompt.jsx'
 import { prompts, useCoachAnswer, useLocalAI } from './ai.js'
-import { GOOD_THINGS, entriesThisMonth, entryMonths, excerpt, filterEntries, joinGoodThings, journalStreak, onThisDay } from './journalStats.js'
+import { GOOD_THINGS, entryMonths, excerpt, filterEntries, joinGoodThings, journalStatsLine, onThisDay } from './journalStats.js'
 
 const fmtDay = k => parseKey(k).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 const fmtMonth = m => { const d = parseKey(m + '-01'); return d.toLocaleDateString(undefined, d.getFullYear() === new Date().getFullYear() ? { month: 'long' } : { month: 'short', year: 'numeric' }) }
@@ -113,13 +113,13 @@ export default function Journal() {
   const list = useMemo(() => many ? filterEntries(sorted, { mood, month, q }) : sorted, [sorted, many, mood, month, q])
   const months = useMemo(() => entryMonths(journal), [journal])
   const otd = useMemo(() => onThisDay(journal, todayKey)[0], [journal, todayKey])
-  const streak = journalStreak(journal, todayKey), thisMonth = entriesThisMonth(journal, todayKey)
+  const statsLine = journalStatsLine(journal, todayKey)
   const filtering = many && (q.trim() || mood || month)
   const clear = () => { setQ(''); setMood(null); setMonth(null) }
   const today = journal.filter(j => j.date === todayKey).length
   return (
     <div>
-      {(streak > 0 || thisMonth > 0) && <p className="muted small j-stats">{[streak > 0 && `${streak}-day streak`, `${thisMonth} ${thisMonth === 1 ? 'entry' : 'entries'} this month`].filter(Boolean).join(' · ')}</p>}
+      {statsLine && <p className="muted small j-stats">{statsLine}</p>}
       <button className="card write-card" onClick={() => setSheet({ isNew: true })}>
         <span className="write-icon">✍️</span>
         <div className="grow"><b>{today ? 'Add another entry' : 'Write today’s entry'}</b><div className="muted small">{JOURNAL_PROMPTS[Math.floor(Date.now() / 864e5) % JOURNAL_PROMPTS.length]}</div></div>

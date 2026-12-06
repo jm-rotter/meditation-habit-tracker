@@ -64,3 +64,14 @@ export function excerpt(text, max = 120) {
 export const GOOD_THINGS = 'Three good things'
 /** three gratitude lines -> '1. …\n2. …\n3. …' (blank lines dropped, renumbered; '' when all blank) */
 export const joinGoodThings = lines => lines.map(l => l.trim()).filter(Boolean).map((l, i) => `${i + 1}. ${l}`).join('\n')
+
+/** stats line above the journal: streak + month count, or a gentle "last entry" nudge after a break; null if never journaled */
+export function journalStatsLine(journal, today = new Date()) {
+  const key = keyOf(today)
+  const streak = journalStreak(journal, key), month = entriesThisMonth(journal, key)
+  if (streak > 0 || month > 0) return [streak > 0 && `${streak}-day streak`, month > 0 && `${month} ${month === 1 ? 'entry' : 'entries'} this month`].filter(Boolean).join(' · ')
+  const last = journal.map(j => j.date).filter(d => d && d <= key).sort().pop()
+  if (!last) return null
+  const n = Math.round((parseKey(key) - parseKey(last)) / 864e5)
+  return `Last entry ${n} ${n === 1 ? 'day' : 'days'} ago · write one today`
+}
