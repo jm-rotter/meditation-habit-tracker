@@ -7,7 +7,7 @@ import { haptic } from './ux.jsx'
 import { programProgress, ProgramCard } from './Programs.jsx'
 import GoalCard from './GoalCard.jsx'
 import Icon from './Icon.jsx'
-import { APK_URL, isAndroidWeb, isNative } from './native.js'
+import { APK_URL, isAndroidWeb, isFromPlay, isNative } from './native.js'
 import { isDue, scheduleLabel, scheduleOf, weekStartOf } from './habitStats.js'
 import { useHabitStep, useHabitToggle } from './habitToggle.js'
 import { countOn, goalOf } from './habitAmount.js'
@@ -47,7 +47,7 @@ export default function Home({ start, go, openSettings, openProgram, openSleep, 
         </div>
       </header>
 
-      {isAndroidWeb && !settings.apkBannerHidden && (
+      {isAndroidWeb && !isFromPlay && !settings.apkBannerHidden && (
         <div className="card apk-banner">
           <span className="apk-emoji">🤖</span>
           <div className="grow"><b>Get the full Android app</b><div className="muted small">Phone insights, the mindful app blocker and a home-screen widget. Export your data first (Settings) to bring it along.</div></div>

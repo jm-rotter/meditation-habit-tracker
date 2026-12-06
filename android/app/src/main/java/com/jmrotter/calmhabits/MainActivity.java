@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(PhoneUsagePlugin.class);
         registerPlugin(LocalAIPlugin.class);
+        registerPlugin(AppInfoPlugin.class);
         setIntent(shareToLink(getIntent()));
         super.onCreate(savedInstanceState);
     }

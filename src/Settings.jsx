@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useData } from './data.jsx'
 import { Chips, Sheet, Toggle } from './ui.jsx'
 import { VOICES } from './audio.js'
-import { APK_URL, isNative, localAI, saveFile, setReminder } from './native.js'
+import { APK_URL, isFromPlay, isNative, localAI, saveFile, setReminder } from './native.js'
 import Icon from './Icon.jsx'
 import { useUX } from './ux.jsx'
 import { AISetup } from './Coach.jsx'
@@ -63,7 +63,7 @@ export default function Settings({ onClose, installPrompt, onInstall, openBlocke
             <Toggle on={settings.reminder} onChange={async v => { const ok = await setReminder(v, settings.reminderTime); if (v && !ok) { setMsg('Notifications are blocked. Allow them in system settings.'); return } updateSettings({ reminder: v }) }} label="Reminder" /></div>
           {settings.reminder && <label className="field">Time<input type="time" value={settings.reminderTime} onChange={async e => { updateSettings({ reminderTime: e.target.value }); await setReminder(true, e.target.value) }} /></label>}
         </>}
-        {!isNative && <a className="settings-row" href={APK_URL} download><span>🤖</span><div className="grow"><b>Get the Android app</b><div className="muted small">Adds phone insights, the mindful app blocker and a home-screen widget</div></div><Icon name="download" size={18} /></a>}
+        {!isNative && !isFromPlay && <a className="settings-row" href={APK_URL} download><span>🤖</span><div className="grow"><b>Get the Android app</b><div className="muted small">Adds phone insights, the mindful app blocker and a home-screen widget</div></div><Icon name="download" size={18} /></a>}
         {installPrompt && <button className="primary" onClick={onInstall}><Icon name="download" size={18} /> Install app</button>}
         <h3 className="label">Home-screen widget</h3>
         <p className="muted small">{isNative ? 'Long-press your home screen → Widgets → Calm Habits to add today’s rings, streak and a one-tap breathing shortcut.' : 'Available in the Android app.'}</p>

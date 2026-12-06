@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useData } from './data.jsx'
 import { analyze, CATS, CAT_NAMES, fmtClock, fmtDur, fmtHour, isAttention } from './phone.js'
-import { APK_URL, RELEASES_URL, isNative, phone as nativePhone } from './native.js'
+import { APK_URL, RELEASES_URL, isFromPlay, isNative, phone as nativePhone } from './native.js'
 import { dayKey, parseKey } from './store.js'
 import { Chips, Ring, Sheet } from './ui.jsx'
 import Icon from './Icon.jsx'
@@ -23,8 +23,8 @@ function NotAvailable() {
         <li>Open it and allow installing from your browser when Android asks.</li>
         <li>Open Calm Habits → Insights → Phone and grant usage access.</li>
       </ol>
-      <a className="primary" href={APK_URL} download><Icon name="download" size={18} /> Download the Android app</a>
-      <a className="muted small" href={RELEASES_URL} target="_blank" rel="noreferrer">Release notes and older versions</a>
+      {!isFromPlay && <a className="primary" href={APK_URL} download><Icon name="download" size={18} /> Download the Android app</a>}
+      {!isFromPlay && <a className="muted small" href={RELEASES_URL} target="_blank" rel="noreferrer">Release notes and older versions</a>}
       <p className="muted small">Your data in this web version stays in this browser. Use Settings → Export / Import to move it into the app.</p>
     </div>
   )
