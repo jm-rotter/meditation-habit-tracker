@@ -18,20 +18,26 @@ export function habitWeek(habits, done, keys, { today = dayKey() } = {}) {
     const nDone = raw.filter(x => x === 'done').length
     const elapsed = raw.filter(x => x === 'done' || x === 'missed').length
     const due = s.type === 'weekly' ? Math.min(s.count, elapsed) : elapsed
-    // a weekly habit that hit its target has nothing left to miss
-    const days = keys.map((key, i) => ({ key, state: s.type === 'weekly' && raw[i] === 'missed' && nDone >= s.count ? 'off' : raw[i] }))
     const kept = Math.min(nDone, due)
+    // a weekly-count habit only "misses" as many days as it fell short of its target (the most recent
+    // open days); its other open days were optional, so they draw as 'off' and the dots agree with x/y
+    let short = s.type === 'weekly' ? due - kept : Infinity
+    const state = raw.slice()
+    for (let i = state.length - 1; i >= 0; i--) if (state[i] === 'missed') { if (short > 0) short--; else state[i] = 'off' }
+    const days = keys.map((key, i) => ({ key, state: state[i] }))
     dueAll += due; doneAll += kept
     return { id: h.id, name: h.name, icon: h.icon, color: h.color, done: kept, due, days }
   })
   return { rate: dueAll ? doneAll / dueAll : null, perHabit }
 }
 
-/** the habit with the best rate (ties: more due days), or null when none had anything due */
+/** the habit with the best rate (ties: more due days), or null when nothing was kept.
+ *  Habits due on 3+ days are preferred, so a 2/2 twice-a-week habit doesn't outrank a 5/6 daily one. */
 export function topHabit(perHabit) {
+  const kept = perHabit.filter(p => p.due && p.done > 0)
+  const solid = kept.filter(p => p.due >= 3)
   let best = null
-  for (const p of perHabit) {
-    if (!p.due) continue
+  for (const p of solid.length ? solid : kept) {
     const r = p.done / p.due, b = best && best.done / best.due
     if (!best || r > b || (r === b && p.due > best.due)) best = p
   }

@@ -41,6 +41,13 @@ function Delta({ cur, prev, invert, fmt = v => Math.round(v) }) {
 
 /** one habit's week: icon, name, 7 dots (done / missed / off-schedule), x/y */
 const DOT = { done: 'Done', missed: 'Missed', off: 'Off schedule', future: 'Not yet' }
+// done: filled; missed: ring; off: small muted dot (keeps the 7-day rhythm visible); future: dashed ring
+const DOT_STYLE = {
+  done: { width: 10, height: 10, borderRadius: '50%', background: 'var(--c)' },
+  missed: { width: 10, height: 10, borderRadius: '50%', boxSizing: 'border-box', border: '1.5px solid var(--muted)' },
+  off: { width: 4, height: 4, borderRadius: '50%', background: 'var(--muted)', opacity: .7 },
+  future: { width: 10, height: 10, borderRadius: '50%', boxSizing: 'border-box', border: '1.5px dashed var(--muted)', opacity: .7 },
+}
 function HabitWeekRow({ p, top }) {
   const label = k => parseKey(k).toLocaleDateString(undefined, { weekday: 'short' })
   return (
@@ -49,9 +56,8 @@ function HabitWeekRow({ p, top }) {
       <div className="grow">
         <b style={{ display: 'flex', alignItems: 'center', gap: '.4rem', minWidth: 0 }}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>{top && <span className="tag auto" style={{ flex: 'none' }}>most consistent</span>}</b>
         <div role="img" aria-label={p.days.map(x => `${label(x.key)} ${DOT[x.state].toLowerCase()}`).join(', ')} style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-          {p.days.map(x => <i key={x.key} title={`${label(x.key)}: ${DOT[x.state]}`} style={{ width: 10, height: 10, borderRadius: '50%', flex: 'none',
-            background: x.state === 'done' ? 'var(--c)' : 'var(--track)', opacity: x.state === 'off' ? .35 : x.state === 'future' ? .6 : 1,
-            boxShadow: x.state === 'missed' ? 'inset 0 0 0 1.5px var(--muted)' : 'none' }} />)}
+          {p.days.map(x => <span key={x.key} title={`${label(x.key)}: ${DOT[x.state]}`} style={{ width: 10, height: 10, flex: 'none', display: 'grid', placeItems: 'center' }}>
+            <i style={DOT_STYLE[x.state]} /></span>)}
         </div>
       </div>
       <b className="small" style={{ flex: 'none' }}>{p.due ? `${p.done}/${p.due}` : '–'}</b>
@@ -61,7 +67,7 @@ function HabitWeekRow({ p, top }) {
 
 export default function Weekly() {
   const d = useData()
-  const { addHabit, removeHabit, suggestFeedback } = d
+  const { addHabit, removeHabit, suggestFeedback, updateSettings } = d
   const { toast } = useUX()
   const [added, setAdded] = useState(() => new Set())
   const cur = keysFor(0), prev = keysFor(7)
@@ -107,11 +113,18 @@ export default function Weekly() {
   const addIdea = s => {
     const h = addHabit({ name: s.name, icon: s.icon, color: s.color, auto: s.auto || null, suggestKey: s.key })
     suggestFeedback('add', s.key, h.id)
+    // same as Habits' Suggestions: a screen-time idea also sets the limit its habit tracks
+    const prevGoal = d.settings.screenGoal
+    if (s.setGoal) updateSettings({ screenGoal: s.setGoal })
     setAdded(a => new Set(a).add(s.key))
-    toast(`Added “${s.name}” to your habits`, { icon: s.icon, action: { label: 'Undo', onClick: () => { removeHabit(h.id); setAdded(a => { const n = new Set(a); n.delete(s.key); return n }) } } })
+    toast(`Added “${s.name}” to your habits`, { icon: s.icon, action: { label: 'Undo', onClick: () => { removeHabit(h.id); if (s.setGoal) updateSettings({ screenGoal: prevGoal }); setAdded(a => { const n = new Set(a); n.delete(s.key); return n }) } } })
   }
-  const moodStrip = r.moodDays >= 3 && <div aria-label="Mood this week" role="img" style={{ display: 'flex', justifyContent: 'space-between', marginTop: '.5rem', fontSize: '.85rem' }}>
-    {cur.map(k => <span key={k} title={k} style={{ opacity: d.moods[k] ? 1 : .3 }}>{d.moods[k] ? MOODS[d.moods[k] - 1]?.[0] : '·'}</span>)}</div>
+  const dayLetter = k => parseKey(k).toLocaleDateString(undefined, { weekday: 'narrow' })
+  const moodStrip = r.moodDays >= 3 && <div role="img" aria-label={`Mood this week: ${cur.map(k => `${parseKey(k).toLocaleDateString(undefined, { weekday: 'short' })} ${d.moods[k] ? MOODS[d.moods[k] - 1]?.[1] || d.moods[k] : 'no entry'}`).join(', ')}`}
+    style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', width: '100%', alignSelf: 'stretch', marginTop: '.5rem', textAlign: 'center', lineHeight: 1.1 }}>
+    {cur.map(k => <span key={k} title={k} style={{ display: 'grid', justifyItems: 'center', gap: 2, minWidth: 0 }}>
+      <span style={{ fontSize: '.8rem', height: '1rem', display: 'grid', placeItems: 'center' }}>{d.moods[k] ? MOODS[d.moods[k] - 1]?.[0] : <i style={{ width: 4, height: 4, borderRadius: '50%', background: 'var(--muted)', opacity: .6 }} />}</span>
+      <small className="muted" style={{ fontSize: '.6rem' }}>{dayLetter(k)}</small></span>)}</div>
 
   const timeTop = Object.entries(r.timeTotals).sort((a, b) => b[1] - a[1]).slice(0, 5)
   const timeTotal = timeTop.reduce((s, [, v]) => s + v, 0)

@@ -79,6 +79,26 @@ t('rate pools due days across habits; topHabit picks the most consistent', () =>
   assert.equal(topHabit([]), null)
   assert.equal(topHabit([{ id: 'x', done: 0, due: 0 }]), null)
 })
+t('weekly count: dots show only as many misses as the shortfall', () => {
+  const p = habitWeek([mk('w', { type: 'weekly', count: 3 }, [])], done, keys, opts).perHabit[0]
+  assert.equal(p.due, 3); assert.equal(p.done, 0)
+  assert.equal(p.days.filter(x => x.state === 'missed').length, 3)
+  assert.equal(states(p), 'off off off missed missed missed future')
+  const q = habitWeek([mk('w', { type: 'weekly', count: 3 }, ['2026-12-01'])], done, keys, opts).perHabit[0]
+  assert.equal(q.days.filter(x => x.state === 'missed').length, 2)
+})
+t('topHabit: nobody at 0 kept gets the tag', () => {
+  const r = habitWeek([mk('a', { type: 'daily' }, []), mk('b', { type: 'daily' }, [])], done, keys, opts)
+  assert.equal(topHabit(r.perHabit), null)
+})
+t('topHabit: prefers habits due 3+ days over a 2/2 low-target habit', () => {
+  const r = habitWeek([
+    mk('daily', { type: 'daily' }, keys.slice(0, 5)), // 5/6
+    mk('twice', { type: 'weekly', count: 2 }, ['2026-12-01', '2026-12-03']), // 2/2
+  ], done, keys, opts)
+  assert.equal(topHabit(r.perHabit).id, 'daily')
+  assert.equal(topHabit([r.perHabit[1]]).id, 'twice')
+})
 t('auto-tracked habits: done predicate is used, not h.done', () => {
   const h = { id: 'auto', name: 'Meditate', created: '2026-10-01', done: {} }
   const r = habitWeek([h], (_, k) => k <= '2026-12-05', keys, opts)
