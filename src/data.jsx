@@ -1,4 +1,5 @@
 import { autoDone } from './habitAutoEval.js'
+import { moveId } from './habitGroups.js'
 import { createContext, useContext, useMemo } from 'react'
 import { useStored, dayKey, streakOf, uid } from './store.js'
 import { resolveVoice } from './audio.js'
@@ -119,6 +120,9 @@ export function DataProvider({ children }) {
       toggleMoodTag: tag => setMoodTags(m => { const k = dayKey(), cur = m[k] || []; return { ...m, [k]: cur.includes(tag) ? cur.filter(t => t !== tag) : [...cur, tag] } }),
       addHabit: h => habitsOps.add({ done: {}, created: dayKey(), ...h }),
       updateHabit: habitsOps.update, removeHabit: habitsOps.remove,
+      // feature: q-habit-grid · reorder one step; put a removed habit back where it was (Undo)
+      moveHabit: (id, dir) => setHabits(l => moveId(l.map(h => h.id), id, dir).map(i => l.find(h => h.id === i))),
+      restoreHabit: (h, index) => setHabits(l => [...l.slice(0, index), h, ...l.slice(index)]),
       toggleHabit: (id, date = dayKey()) => setHabits(l => l.map(h => {
         if (h.id !== id) return h
         const done = { ...h.done }, at = { ...h.at }
