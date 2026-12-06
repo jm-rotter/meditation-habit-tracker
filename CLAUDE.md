@@ -17,7 +17,7 @@ than basic paid apps. Not monetised. Everything stays on the device.**
 - Tasks: `taskParse.js` (natural language), `taskDates.js` (pure date logic), `QuickAdd.jsx`, `TaskItem.jsx`, `TaskEditor.jsx`, `TodayTasks.jsx`, `taskReminders.js`.
 - Habits: `habitStats.js` (schedules and streaks), `habitReminders.js`, `habitToggle.js`, `suggest.js` (on-device recommender).
 - AI coach: `ai.js` (data digest, prompts, hooks), `Coach.jsx`, `AIIdeas.jsx`; native `LocalAIPlugin.java` (LiteRT-LM, Qwen2.5-1.5B).
-- Adaptive tuning: `adapt.js` + `Tuned.jsx`. Native bridge: `native.js` → `PhoneUsagePlugin.java`, `LocalAIPlugin.java`.
+- Adaptive tuning: `adapt.js` + `Tuned.jsx`. Native bridge: `native.js` → `PhoneUsagePlugin.java`, `LocalAIPlugin.java`, `CalendarPlugin.java` (read-only events via `calendar.js`, never stored).
 - UI kit: `ui.jsx` (Sheet, Chips, Segmented, Toggle, Empty), `ux.jsx` (toast with `action` for Undo, confirm, haptic, useBack), `Icon.jsx`. All CSS is in `index.css` (CSS variables, dark + light).
 
 ## Hard constraints

@@ -45,17 +45,17 @@ export const livePicks = (state, tasks = [], today) =>
 
 /**
  * plannedForYou(data, now, frozen?) -> { day, tasks: [{ id, title, time, start, end, why }], habits, goals, empty } | null
- * data: { tasks, focus, sessions, habits, habitDone(h, k), goals: [{ id, title, status, paused }], settings }.
+ * data: { tasks, focus, sessions, events (calendar.js toAgendaItems), habits, habitDone(h, k), goals: [{ id, title, status, paused }], settings }.
  * With `frozen` (today's open state) the same tasks are kept; only their times follow the clock.
  */
 export function plannedForYou(data = {}, now = Date.now(), frozen = null) {
   const day = planDay(now)
   if (!day) return null
-  const { tasks = [], focus = [], sessions = [], habits = [], goals = [], settings = {} } = data
+  const { tasks = [], focus = [], sessions = [], events = [], habits = [], goals = [], settings = {} } = data
   const done = data.habitDone || ((h, k) => !!h.done?.[k])
   const focusLen = settings.focusLen || 25
   const picks = frozen?.day === day ? livePicks(frozen, tasks, day).map(t => ({ ...t, why: whyOf(t, day) })) : rankTasks(tasks, day).slice(0, MAX_TASKS)
-  const items = agendaFor({ tasks, focus, sessions, today: day, focusLen, now })
+  const items = agendaFor({ tasks, focus, sessions, events, today: day, focusLen, now })
   const { placed } = autoPlan({ tasks: picks, items, today: day, now, focusLen, endHour: DAY_END_HOUR })
   const out = picks.map(t => { const p = placed.find(x => x.id === t.id); return { id: t.id, title: t.title, time: p?.time || null, start: p?.start ?? null, end: p?.end ?? null, why: t.why } })
     .sort((a, b) => (a.start ?? Infinity) - (b.start ?? Infinity))

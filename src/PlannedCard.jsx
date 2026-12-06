@@ -11,6 +11,7 @@ import { useLocalAI } from './ai.js'
 import { localAI } from './native.js'
 import { statusWord } from './goalEval.js'
 import Icon from './Icon.jsx'
+import { useCalendarEvents } from './calendar.js'
 import { plannedForYou, shouldOffer, freezePlan, planDay, userPlanned, keepPatches, undoPatches, startedSince, showKept, summaryLine, explainPrompt, cleanSentence } from './plannedForYou.js'
 
 const WHY = { overdue: 'Overdue', due: 'Due today', important: 'Important' }
@@ -37,10 +38,11 @@ export default function PlannedCard() {
   const [adjust, setAdjust] = useState(false)
   const st = settings.dayPlan
   const day = planDay(now)
+  const { events } = useCalendarEvents(day)
   const data = useMemo(() => ({
-    tasks, focus: d.focus, sessions: d.sessions, habits: d.habits, habitDone: d.habitDone, settings,
+    tasks, focus: d.focus, sessions: d.sessions, events, habits: d.habits, habitDone: d.habitDone, settings,
     goals: goals.map(g => ({ id: g.id, title: goalTitle(g.rule), status: read(g).now.status, paused: g.paused })),
-  }), [tasks, d.focus, d.sessions, d.habits, d.habitDone, settings, goals, read])
+  }), [tasks, d.focus, d.sessions, events, d.habits, d.habitDone, settings, goals, read])
   const today = st?.day === day ? st : null
   const offer = shouldOffer(today, data, now)
   const plan = useMemo(() => (offer ? plannedForYou(data, now, today) : null), [offer, data, now, today])

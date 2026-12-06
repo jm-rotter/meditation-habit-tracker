@@ -146,5 +146,14 @@ eq('clean: wrong script is dropped', cleanSentence('先做报告。'), '')
 eq('clean: empty input', cleanSentence(''), '')
 eq('clean: long text is cut at a word', cleanSentence('word '.repeat(60)).length <= 141, true)
 
+// calendar events (toAgendaItems output) are busy time: a 10:00-11:00 meeting is never planned over
+{
+  const ev = { kind: 'event', id: 'e-1', title: 'Meeting', start: at('10:00'), end: at('11:00'), allDay: false }
+  const p = plannedForYou(D({ tasks: [T('a'), T('b'), T('c')], events: [ev] }), at('09:50'))
+  eq('plan: placed around a calendar event', p.tasks.filter(t => t.start != null && t.start < ev.end && ev.start < t.end), [])
+  eq('plan: first pick waits for the event', p.tasks[0].time, '11:15')
+}
+
+
 if (fail) { console.log(`${fail} of ${n} failed`); process.exit(1) }
 console.log(`plannedForYou ${n} passed`)

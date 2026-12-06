@@ -4,14 +4,15 @@ import { useUX, haptic } from './ux.jsx'
 import { Sheet, Toggle } from './ui.jsx'
 import { keyOf, fmtTime, fmtDay, todayOrder } from './taskDates.js'
 import { clock } from './timelog.js'
-import { agendaFor, nextUp, afterThat, relLabel, freeSlots, unscheduled, taskMinutes, schedulePatch, clashWith, fmtMins, hmOf } from './agenda.js'
+import { agendaFor, nextUp, afterThat, relLabel, freeSlots, unscheduled, taskMinutes, schedulePatch, clashWith, fmtMins, hmOf, isBusy } from './agenda.js'
+import { useCalendarEvents } from './calendar.js'
 import { autoPlan, applyPatches } from './autoPlan.js'
 import TaskEditor from './TaskEditor.jsx'
 import Icon from './Icon.jsx'
 
 const END_HOUR = 22, SHOW_PAST = 2, SHOW_TODO = 3
-const KIND = { focus: { icon: 'target', label: 'Focus' }, meditate: { icon: 'lotus', label: 'Meditation' } }
-const dotColor = i => (i.kind === 'task' ? `var(--q-${quadrantOf(i.task)})` : `var(--ag-${i.kind})`)
+const KIND = { focus: { icon: 'target', label: 'Focus' }, meditate: { icon: 'lotus', label: 'Meditation' }, event: { icon: 'calendar', label: 'Calendar' } }
+const dotColor = i => (i.kind === 'task' ? `var(--q-${quadrantOf(i.task)})` : i.kind === 'event' && i.color ? i.color : `var(--ag-${i.kind})`)
 
 /** one clock for the card: re-renders only this card, once a minute and when the app comes back */
 function useMinute() {
@@ -33,7 +34,8 @@ export default function Agenda({ onOpenTask }) {
   const now = useMinute()
   const today = keyOf(new Date(now))
   const focusLen = settings.focusLen || 25
-  const items = useMemo(() => agendaFor({ tasks, focus, sessions, today, focusLen, now }), [tasks, focus, sessions, today, focusLen, now])
+  const cal = useCalendarEvents(today)
+  const items = useMemo(() => agendaFor({ tasks, focus, sessions, events: cal.events, today, focusLen, now }), [tasks, focus, sessions, cal.events, today, focusLen, now])
   const todo = useMemo(() => unscheduled(tasks, today), [tasks, today])
   const [editId, setEditId] = useState(null)
   const [fitOpen, setFitOpen] = useState(false)
@@ -42,8 +44,8 @@ export default function Agenda({ onOpenTask }) {
   const [allTodo, setAllTodo] = useState(false)
 
   const canFit = useMemo(() => todo.length >= 2 && autoPlan({ tasks: todo, items, today, now, focusLen, endHour: END_HOUR }).placed.length > 0, [todo, items, today, now, focusLen])
-  const timed = items.filter(i => i.kind === 'task')
-  if (!timed.length && !todo.length) return null
+  const timed = items.filter(isBusy), allDay = items.filter(i => i.allDay), line = items.filter(i => !i.allDay)
+  if (!timed.length && !todo.length && !allDay.length) return null
 
   const next = nextUp(items, now)
   const then = next && afterThat(items, next.item)
@@ -52,7 +54,7 @@ export default function Agenda({ onOpenTask }) {
   const scheduling = schedId && tasks.find(t => t.id === schedId)
 
   // timeline: everything that started before now sits above the "now" marker
-  const before = items.filter(i => i.start <= now), after = items.filter(i => i.start > now)
+  const before = line.filter(i => i.start <= now), after = line.filter(i => i.start > now)
   const pastDone = before.filter(i => i.past)
   const hidden = allPast || pastDone.length <= SHOW_PAST + 1 ? 0 : pastDone.length - SHOW_PAST
   // fold only the oldest finished items; never the task in progress
@@ -69,14 +71,14 @@ export default function Agenda({ onOpenTask }) {
   }
 
   const row = i => {
-    const cur = i.kind === 'task' && i.start <= now && now < i.end
+    const cur = isBusy(i) && i.start <= now && now < i.end
     const len = fmtMins(Math.round((i.end - i.start) / 60000))
     const body = <>
       <span className="ag-time"><b>{clock(i.start)}</b><small>{clock(i.end)}</small></span>
       <span className="ag-rail" aria-hidden="true"><i style={{ '--c': dotColor(i) }} /></span>
       <span className="ag-what">
         <span className="ag-title">{i.title}</span>
-        <span className="muted small">{i.kind !== 'task' ? `${KIND[i.kind].label} · ${len}` : cur ? `Now · ${len}` : len}</span>
+        <span className="muted small">{cur ? `Now · ${len}` : i.kind !== 'task' ? `${KIND[i.kind].label} · ${len}` : len}</span>
       </span>
       {i.kind !== 'task' && <Icon name={KIND[i.kind].icon} size={16} />}
     </>
@@ -92,15 +94,20 @@ export default function Agenda({ onOpenTask }) {
     <>
       <h2 className="section">Now &amp; next</h2>
       <section className="card agenda" aria-label="Now and next">
-        {next ? (
-          <button type="button" className="ag-head" onClick={() => open(next.item.task)} aria-label={`${next.item.title}, ${relLabel(next)}. Edit task`}>
+        {allDay.length > 0 && <p className="ag-allday"><Icon name="calendar" size={15} /><span className="ag-title"><span className="muted">All day ·</span> {allDay.map(i => i.title).join(', ')}</span></p>}
+        {next ? (() => {
+          const head = <>
             <span className="ag-big-dot" style={{ '--c': dotColor(next.item) }} aria-hidden="true" />
             <span className="grow">
               <span className="ag-next"><b>{next.item.title}</b> <span className="ag-rel"><span className="muted">·</span> {relLabel(next)}</span></span>
               <span className="muted small block">{clock(next.item.start)} – {clock(next.item.end)}{then ? ` · then ${then.title} at ${clock(then.start)}` : ''}</span>
             </span>
-          </button>
-        ) : (
+            {next.item.kind === 'event' && <Icon name="calendar" size={16} />}
+          </>
+          return next.item.kind === 'task'
+            ? <button type="button" className="ag-head" onClick={() => open(next.item.task)} aria-label={`${next.item.title}, ${relLabel(next)}. Edit task`}>{head}</button>
+            : <div className="ag-head">{head}</div>
+        })() : (
           <div className="ag-head ag-free">
             <span className="ag-big-dot" style={{ '--c': 'var(--accent)' }} aria-hidden="true" />
             <span className="grow"><b>{timed.length ? 'Nothing else on the clock today' : 'Nothing on the clock yet'}</b>
@@ -108,7 +115,7 @@ export default function Agenda({ onOpenTask }) {
           </div>
         )}
 
-        {items.length > 0 && (
+        {line.length > 0 && (
           <ol className="ag-line" aria-label="Today’s timeline">
             {hidden > 0 && <li><button type="button" className="link ag-more" onClick={() => setAllPast(true)}>Show {hidden} earlier</button></li>}
             {shownBefore.map(row)}
@@ -130,6 +137,7 @@ export default function Agenda({ onOpenTask }) {
             {todo.length > SHOW_TODO && <button type="button" className="link ag-more" onClick={() => setAllTodo(v => !v)}>{allTodo ? 'Show fewer' : `Show ${todo.length - SHOW_TODO} more`}</button>}
           </div>
         )}
+        {cal.canAsk && <button type="button" className="link ag-more ag-cal-ask" onClick={cal.request}>Show your calendar</button>}
       </section>
 
       {scheduling && <ScheduleSheet task={scheduling} items={items} now={now} today={today} focusLen={focusLen} onPick={time => schedule(scheduling, time)} onClose={() => setSchedId(null)} />}
