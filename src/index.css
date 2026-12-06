@@ -1080,3 +1080,7 @@ button.ag-item { border-radius: 12px; }
 
 /* feature: q-auto-backup */
 .backup-card { display: grid; gap: .5rem; padding: .8rem; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); } .backup-card .btn-row { margin-top: 0; } .backup-card .ghost, .backup-card .primary { min-height: 44px; font-size: .9rem; white-space: nowrap; }
+
+/* feature: q-sleep-links */
+.sleep-stats .stat-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.sleep-sub { margin: 0; font-size: .95rem; font-weight: 600; }
