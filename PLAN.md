@@ -82,3 +82,4 @@ fills it in before starting agents. Each agent reads `CLAUDE.md` plus its own se
 | feat/q-onboarding-goals | APPROVE (nits: sentence splitter splits on abbreviations like "e.g."; confirm header generic "Start with 3 items"; finish() mapping not unit-tested) | merged; full gate green on 4600/9600 |
 | feat/q-app-habits | APPROVE (previous run) | already in trunk (via 7c39752); full gate green on 4600/9600 |
 | feat/q-coach-do | APPROVE (nits: Coach not in smoke screenshots; stored due dates fixed at send time; Added state has no button, Undo via toast) | merged; conflicts in Home.jsx imports and index.css kept both; full gate green on 4600/9600 |
+| feat/q-consistency | APPROVE (nits: missed days look like rest days; bedtime 100% from few nights; habit-detail sheet not scrolled to row) | merged; conflict in index.css (kept both); full gate green on 4600/9600 |

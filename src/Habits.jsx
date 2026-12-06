@@ -7,6 +7,7 @@ import { AUTO_TYPES } from './habitAuto.js'
 import { canRest as canRestDay, pausedLabel } from './habitRest.js'
 import { learnModel, suggestHabits, topInterests } from './suggest.js'
 import { weekTotals, autoBlocks } from './timelog.js'
+import { ConsistencySheet } from './Consistency.jsx'
 import { Chips, Empty, Segmented, Sheet, Toggle } from './ui.jsx'
 import { useUX } from './ux.jsx'
 import Journal from './Journal.jsx'
@@ -224,6 +225,7 @@ function HabitDetail({ habit: h, onClose, onEdit }) {
   const { habitDone, settings, updateHabit } = useData()
   const { toast } = useUX()
   const toggle = useHabitToggle(), step = useHabitStep()
+  const [steady, setSteady] = useState(false)
   const weekStart = weekStartOf(settings)
   const done = k => habitDone(h, k)
   const g = goalOf(h), x = g && countOn(h, dayKey())
@@ -268,9 +270,11 @@ function HabitDetail({ habit: h, onClose, onEdit }) {
       </div>
       <div className="btn-row">
         <button type="button" className="ghost hd-edit grow" onClick={onEdit}><Icon name="edit" size={18} /> Edit habit</button>
+        <button type="button" className="ghost hd-edit grow" onClick={() => setSteady(true)}><Icon name="chart" size={18} /> Consistency</button>
         {canRest && <button type="button" className="ghost hd-edit grow" onClick={rest} disabled={capped || !!paused} aria-pressed={resting}>{paused || (resting ? 'Undo rest' : '🌙 Rest today')}</button>}
       </div>
       {canRest && capped && !paused && <p className="muted small" style={{ marginTop: 10 }}>{REST_CAP} rest days used in the last 30 days. Rest days are for the odd off day.</p>}
+      {steady && <ConsistencySheet habitId={h.id} onClose={() => setSteady(false)} />}
     </Sheet>
   )
 }
