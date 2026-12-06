@@ -744,3 +744,5 @@ button.ag-item { border-radius: 12px; }
 .qa-chip.static svg:last-child { opacity: 1; }
 .qa-batch-empty, .qa-batch-note { margin: 0; padding: 0 .2rem; }
 .qa-batch .btn-row { margin-top: .1rem; } .qa-batch .btn-row .primary:disabled { opacity: .45; box-shadow: none; cursor: default; }
+/* feature: q-repeat-intervals */
+.ed-every { display: flex; align-items: center; gap: .6rem; font-weight: 600; }

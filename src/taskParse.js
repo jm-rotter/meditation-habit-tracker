@@ -9,8 +9,10 @@
 //   "sat", "sun" and "wed" alone are too ambiguous ("sun cream"), so they need on/by/next/this/every/due.
 // - times: "5pm", "5:30pm", "5:30 pm", "17:00", "at 9", "@9", "noon", "midnight". A bare "at N" with no am/pm
 //   means 7-11 am, 12 noon, 1-6 pm. A time with no date means today, or tomorrow if that time has passed.
-// - repeat: every day|weekday|week|month, every monday (and "every mon, wed and fri"), daily, weekdays, weekly,
-//   monthly. A repeat with no date starts at its first occurrence from today.
+// - repeat: every day|weekday|week|month|year, every monday (and "every mon, wed and fri"), daily, weekdays, weekly,
+//   monthly, yearly/annually. Intervals: "every 3 days", "every other week", "every 2 weeks on mon and thu",
+//   "every 2 fridays", "every other monday", "biweekly"/"fortnightly", "every 2 months", "every 2 years"
+//   ("other"/"second" = 2, also "third", "two".."six", "3rd"). A repeat with no date starts at its first occurrence from today.
 // - priority: a standalone "!" = important, "!!" (or more) = urgent + important.
 // - tags: "#tag" (letters, digits, - and _), lower-cased.
 // Parsed parts are removed from the title. `opts.skip` (['date','time','repeat','priority','tags']) leaves
@@ -78,9 +80,27 @@ export function parseTask(text, now = new Date(), opts = {}) {
   // repeat
   if (!skip.has('repeat')) {
     const wdList = `(?:${WD_ALL})(?:(?:\\s*(?:,|and|&)\\s*|\\s+)(?:${WD_ALL}))*`
-    take(new RegExp(`${B}every\\s+(${wdList})${E}`, 'iu'), (m, list) => {
-      const days = [...new Set(list.toLowerCase().split(/\s*(?:,|and|&)\s*|\s+/).filter(Boolean).map(wdIndex).filter(i => i >= 0))].sort()
-      out.repeat = { every: 'week', days }
+    const wdsList = `(?:${WD_ALL})s?(?:(?:\\s*(?:,|and|&)\\s*|\\s+)(?:${WD_ALL})s?)*` // also "fridays", "mondays and thursdays"
+    const daysOf = list => [...new Set(list.toLowerCase().split(/\s*(?:,|and|&)\s*|\s+/).filter(Boolean).map(w => wdIndex(w) >= 0 ? wdIndex(w) : wdIndex(w.replace(/s$/, ''))).filter(i => i >= 0))].sort()
+    const mk = (every, n, days) => ({ every, ...(n > 1 ? { n } : {}), ...(days ? { days } : {}) }) // n = 1 is stored without n, like older repeats
+    const NUM = `other|second|third|fourth|two|three|four|five|six|\\d{1,2}(?:st|nd|rd|th)?`
+    const numOf = w => ({ other: 2, second: 2, third: 3, fourth: 4, two: 2, three: 3, four: 4, five: 5, six: 6 })[w.toLowerCase()] ?? parseInt(w, 10)
+    // "every 3 days", "every other week", "every 2 weeks on mon and thu", "every 2 months", "every 2 years"
+    take(new RegExp(`${B}every\\s+(${NUM})\\s+(?:(day|month|year)s?|weeks?(?:\\s+(?:on\\s+)?(${wdList}))?)${E}`, 'iu'), (m, num, unit, list) => {
+      const n = numOf(num)
+      if (!(n >= 1)) return false
+      out.repeat = mk(unit ? unit.toLowerCase() : 'week', n, list ? daysOf(list) : null)
+    })
+    // "every 2 fridays", "every other monday"
+    if (!out.repeat) take(new RegExp(`${B}every\\s+(${NUM})\\s+(${wdsList})${E}`, 'iu'), (m, num, list) => {
+      const n = numOf(num), days = daysOf(list)
+      if (!(n >= 1) || !days.length) return false
+      out.repeat = mk('week', n, days)
+    })
+    if (!out.repeat) take(new RegExp(`${B}(?:bi-?weekly|fortnightly|every\\s+fortnight)${E}`, 'iu'), () => { out.repeat = { every: 'week', n: 2 } })
+    if (!out.repeat) take(new RegExp(`${B}(?:every\\s+(?:single\\s+)?year|yearly|annually)${E}`, 'iu'), () => { out.repeat = { every: 'year' } })
+    if (!out.repeat) take(new RegExp(`${B}every\\s+(${wdList})${E}`, 'iu'), (m, list) => {
+      out.repeat = { every: 'week', days: daysOf(list) }
     })
     if (!out.repeat) take(new RegExp(`${B}(?:every\\s+(?:single\\s+)?(day|weekday|week|month)|(daily)|(weekdays)|(weekly)|(monthly))${E}`, 'iu'), (m, unit, daily, wkdays, weekly, monthly) => {
       out.repeat = { every: daily ? 'day' : wkdays ? 'weekday' : weekly ? 'week' : monthly ? 'month' : unit.toLowerCase() }
@@ -159,9 +179,10 @@ export function parseTask(text, now = new Date(), opts = {}) {
   if (tonight && !out.time) out.time = '20:00'
   else if (tonight && out.time < '12:00') out.time = hm(+out.time.slice(0, 2) + 12, +out.time.slice(3)) // "tonight at 9" is 21:00
   // a time with no date: today, or tomorrow if it has already passed
-  if (out.time && !out.due) out.due = out.time > hm(now.getHours(), now.getMinutes()) ? today : plusDays(today, 1)
-  // a repeat with no date starts at its first occurrence
-  if (out.repeat && !out.due) out.due = firstOccurrence(out.repeat, today)
+  const from = out.time && out.time <= hm(now.getHours(), now.getMinutes()) ? plusDays(today, 1) : today
+  // a repeat with no date starts at its first occurrence ("every friday 10am" is due on a Friday)
+  if (out.repeat && !out.due) out.due = firstOccurrence(out.repeat, from)
+  if (out.time && !out.due) out.due = from
   // a weekly repeat with no days repeats on the weekday it starts
   if (out.repeat?.every === 'week' && !out.repeat.days) out.repeat.days = [new Date(out.due + 'T12:00').getDay()]
 
