@@ -5,7 +5,7 @@
 //
 // Needs Google Chrome or Chromium on PATH. Used by scripts/check.sh and by review agents.
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -17,13 +17,17 @@ if (typeof WebSocket === 'undefined') { console.error('screens: run with node --
 if (!process.argv.includes('--no-build')) spawnSync('npm', ['run', 'build'], { stdio: 'inherit' })
 mkdirSync(OUT, { recursive: true })
 
-const preview = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock'], { stdio: 'ignore' })
-const procs = [preview]
+// detached: own process group, so killing it also stops the node child behind npx (otherwise previews pile up)
+const preview = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock'], { stdio: 'ignore', detached: true })
+const procs = [preview], profiles = []
+// sweep Chrome profiles left by runs that were killed before they could clean up (pid no longer alive)
+const alive = pid => { try { process.kill(pid, 0); return true } catch { return false } }
+for (const n of readdirSync(tmpdir())) { const m = /^ch-screens-.*-(\d+)$/.exec(n); if (m && !alive(Number(m[1]))) try { rmSync(join(tmpdir(), n), { recursive: true, force: true }) } catch { /* ignore */ } }
 let finishing = false
-const done = code => { finishing = true; procs.forEach(p => p.kill()); process.exit(code) }
+const done = code => { finishing = true; procs.forEach(p => { try { process.kill(-p.pid) } catch { p.kill() } }); profiles.forEach(d => { try { rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) } catch { /* Chrome still closing; the next run's sweep removes it */ } }); process.exit(code) }
 // if our own preview dies (e.g. the port is taken), stop instead of screenshotting someone else's server
 preview.on('exit', code => { if (!finishing) { console.error(`screens: vite preview on port ${PORT} exited (${code}); is the port in use? set SCREENS_PORT`); done(1) } })
-process.on('SIGINT', () => done(130))
+process.on('SIGINT', () => done(130)); process.on('SIGTERM', () => done(143)); process.on('SIGHUP', () => done(129))
 
 // ---- seed data: a realistic user a few weeks in ----
 const key = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
@@ -60,7 +64,8 @@ const SEED = {
 // ---- tiny CDP client ----
 async function run(theme) {
   const base = Number(process.env.SCREENS_CDP || 9334); const port = theme === 'dark' ? base : base + 1
-  const chrome = spawn(browser, ['--headless=new', `--remote-debugging-port=${port}`, '--no-first-run', '--no-sandbox', `--user-data-dir=${join(tmpdir(), `ch-screens-${theme}-${process.pid}`)}`, 'about:blank'], { stdio: 'ignore' })
+  const profile = join(tmpdir(), `ch-screens-${theme}-${process.pid}`); profiles.push(profile)
+  const chrome = spawn(browser, ['--headless=new', `--remote-debugging-port=${port}`, '--no-first-run', '--no-sandbox', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore', detached: true })
   procs.push(chrome)
   let tabs
   for (let i = 0; i < 40 && !tabs; i++) { await sleep(250); tabs = await fetch(`http://127.0.0.1:${port}/json`).then(r => r.json()).catch(() => null) }
