@@ -7,6 +7,7 @@ import { useFocusOn, useRoundsByTask, useTaskAct } from './taskHooks.js'
 import QuickAdd from './QuickAdd.jsx'
 import TaskEditor from './TaskEditor.jsx'
 import Icon from './Icon.jsx'
+import StuckCard from './StuckCard.jsx'
 import Shutdown from './Shutdown.jsx'
 import { closedLine } from './shutdown.js'
 import { dayClose, DISMISS_KEY } from './dayClose.js'
@@ -106,6 +107,8 @@ export default function TodayTasks({ go, startFocus }) {
         {shown.slice(0, HOME_MAX).map(t => <TaskItem key={t.id} t={t} today={today} rounds={rounds[t.id] || 0} act={act} onOpen={setEdit} hideDay={today} onFocus={focusOn} />)}
       </div>}
       {shown.length > HOME_MAX && <button className="link more-link" onClick={() => go('focus', 'Tasks')}>+{shown.length - HOME_MAX} more for today</button>}
+
+      <StuckCard today={today} act={act} />
 
       {list.length === 0 && !showPlan && !closed && (
         <button className="card next-card next-empty" onClick={() => setAdding(true)}>
