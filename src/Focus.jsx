@@ -8,7 +8,8 @@ import { Chips, Ring, Segmented, Toggle } from './ui.jsx'
 import { haptic, useBack, useUX } from './ux.jsx'
 import Icon from './Icon.jsx'
 import { useTaskOps } from './taskHooks.js'
-import { bucketOf } from './taskDates.js'
+import { bucketOf, keyOf } from './taskDates.js'
+import { focusByTask, toggleSub, upNext } from './focusPick.js'
 
 const PRESETS = [[25, 5], [50, 10], [90, 15]]
 const SOUNDS = [['none', '🔇 Silence'], ['mix:deep', '🎧 Deep focus'], ['rain', '🌧️ Rain'], ['stream', '💧 Stream'], ['brown', '🌑 Brown noise'], ['mix:cabin', '🏡 Rainy cabin']]
@@ -35,7 +36,7 @@ export function loadFocusRun() {
  * of each round and a lock-screen countdown shows the time left.
  */
 export function FocusRunner({ config, resume, onClose }) {
-  const { addFocus, addBlock, settings, blocker, tasks } = useData()
+  const { addFocus, addBlock, settings, blocker, tasks, updateTask } = useData()
   const { toast } = useUX()
   const taskOps = useTaskOps()
   const task = config.taskId ? tasks.find(t => t.id === config.taskId) : null
@@ -134,6 +135,7 @@ export function FocusRunner({ config, resume, onClose }) {
           <div className="focus-label">{st.phase === 'focus' ? config.label : ready ? `${st.round} round${st.round > 1 ? 's' : ''} done` : 'Stretch, breathe, look away from screens'}</div>
         </Ring>
       </div>
+      {task?.subtasks?.length > 0 && <Steps task={task} onToggle={id => updateTask(task.id, { subtasks: toggleSub(task.subtasks, id) })} />}
       {st.phase === 'focus' && blocking && <p className="focus-note">🛡️ Distracting apps are blocked until this round ends</p>}
       {st.phase === 'focus' && isNative && !paused && <p className="focus-note">📵 You can lock your phone and put it away. It will ring when the round ends.</p>}
       {paused && <p className="focus-note">Paused</p>}
@@ -153,6 +155,38 @@ export function FocusRunner({ config, resume, onClose }) {
   )
 }
 
+const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s)
+const Q_DOT = { do: '🔴', plan: '🟢', delegate: '🟡', drop: '⚪' }
+
+/** the task's steps under the ring, tickable during focus and break (saved right away) */
+function Steps({ task, onToggle }) {
+  const subs = task.subtasks, done = subs.filter(s => s.done).length
+  return (
+    <div className="focus-note" style={{ width: '100%', maxWidth: 420, textAlign: 'center' }}>
+      <div style={{ marginBottom: '.35rem' }} aria-live="polite">Steps · {done}/{subs.length}</div>
+      <div className="chips wrap" role="group" aria-label={`Steps for ${task.title}`} style={{ justifyContent: 'center', padding: 0 }}>
+        {subs.map(s => (
+          <button key={s.id} type="button" className="chip small-chip glass-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', minHeight: 40 }}
+            onClick={() => { haptic(10); onToggle(s.id) }} aria-pressed={!!s.done} aria-label={`${s.done ? 'Untick' : 'Tick'} step: ${s.title}`}>
+            {s.done && <Icon name="check" size={12} stroke={3} />}{s.done ? <s>{clip(s.title, 28)}</s> : clip(s.title, 28)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** one row of the "What are you working on?" picker */
+function PickRow({ on, onPick, title, sub, q }) {
+  return (
+    <button type="button" className="plan-row" aria-pressed={on} onClick={onPick}>
+      {/* radio-style dot, not the filled check used for done/planned tasks elsewhere */}
+      <span className={`plan-tog q-${q}`}>{on && <i style={{ width: 10, height: 10, borderRadius: '50%', background: 'currentColor' }} />}</span>
+      <span className="grow">{title}{sub && <span className="muted small block">{sub}</span>}</span>
+    </button>
+  )
+}
+
 export default function Focus({ startFocus }) {
   const { tasks, focus, focusByDay, settings, updateSettings, blocker } = useData()
   const [preset, setPreset] = useState(PRESETS.findIndex(p => p[0] === settings.focusLen) >= 0 ? PRESETS.findIndex(p => p[0] === settings.focusLen) : 0)
@@ -160,19 +194,23 @@ export default function Focus({ startFocus }) {
   const [taskId, setTaskId] = useState('')
   const [sound, setSound] = useState('mix:deep')
   const [block, setBlock] = useState(settings.focusBlock)
-  // today's tasks first, then by priority
-  const open = tasks.filter(t => !t.done).sort((a, b) => (bucketOf(b) === 'today') - (bucketOf(a) === 'today') || ['do', 'plan', 'delegate', 'drop'].indexOf(quadrantOf(a)) - ['do', 'plan', 'delegate', 'drop'].indexOf(quadrantOf(b)))
+  const tk = keyOf()
+  const { cont, picks } = useMemo(() => upNext(tasks, focus, tk, 4), [tasks, focus, tk])
+  const shown = new Set([cont, ...picks].filter(Boolean).map(t => t.id))
+  // everything else for "Other task…": today's tasks first, then by priority
+  const Q = ['do', 'plan', 'delegate', 'drop']
+  const others = tasks.filter(t => !t.done && !shown.has(t.id)).sort((a, b) => (bucketOf(b, tk) === 'today') - (bucketOf(a, tk) === 'today') || Q.indexOf(quadrantOf(a)) - Q.indexOf(quadrantOf(b)))
+  const stepsOf = t => (t.subtasks?.length ? `${t.subtasks.filter(s => s.done).length}/${t.subtasks.length} steps` : '')
+  const whenOf = t => (t.due && t.due < tk ? 'Overdue' : t.due === tk ? 'Due today' : t.today && t.today <= tk ? 'Planned today' : '')
+  const subOf = (...parts) => parts.filter(Boolean).join(' · ')
   const [fLen, bLen] = preset === 3 ? [custom, Math.max(3, Math.round(custom / 5))] : PRESETS[preset]
   const week = lastDays(7)
   const maxDay = Math.max(25, ...week.map(k => focusByDay[k] || 0))
   const today = focusByDay[dayKey()] || 0
   const streak = streakOf(k => (focusByDay[k] || 0) >= 25)
-  const perTask = useMemo(() => {
-    const m = {}
-    focus.forEach(f => { const k = f.label || 'Untitled'; m[k] = (m[k] || 0) + f.minutes })
-    return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 5)
-  }, [focus])
-  const label = taskId ? tasks.find(t => t.id === taskId)?.title : 'Deep work'
+  const perTask = useMemo(() => focusByTask(focus, tasks), [focus, tasks])
+  const picked = taskId ? tasks.find(t => t.id === taskId && !t.done) : null
+  const label = picked ? picked.title : 'Deep work'
 
   return (
     <div>
@@ -180,12 +218,19 @@ export default function Focus({ startFocus }) {
         <Segmented options={[0, 1, 2, 3]} value={preset} onChange={setPreset} render={i => (i === 3 ? 'Custom' : `${PRESETS[i][0]}/${PRESETS[i][1]}`)} />
         {preset === 3 && <label className="field">Focus length: <b>{custom} min</b><input type="range" min="5" max="120" step="5" value={custom} onChange={e => setCustom(+e.target.value)} /></label>}
         <div className="focus-preview"><b>{fLen}</b><span>min focus</span><i>·</i><b>{bLen}</b><span>min break</span></div>
-        <label className="field">What are you working on?
-          <select value={taskId} onChange={e => setTaskId(e.target.value)}>
-            <option value="">Deep work (no task)</option>
-            {open.map(t => <option key={t.id} value={t.id}>{({ do: '🔴', plan: '🟢', delegate: '🟡', drop: '⚪' })[quadrantOf(t)]} {t.title}</option>)}
+        <h3 className="label" id="focus-pick">What are you working on?</h3>
+        <div className="plan-list" role="group" aria-labelledby="focus-pick">
+          {cont && <PickRow on={picked?.id === cont.id} onPick={() => setTaskId(cont.id)} q={quadrantOf(cont)} title={`Continue: ${cont.title}`} sub={subOf('Last focus', stepsOf(cont))} />}
+          {picks.map(t => <PickRow key={t.id} on={picked?.id === t.id} onPick={() => setTaskId(t.id)} q={quadrantOf(t)} title={t.title} sub={subOf(whenOf(t), stepsOf(t))} />)}
+          <PickRow on={!picked} onPick={() => setTaskId('')} q="drop" title="Deep work" sub="No task, just focus" />
+        </div>
+        {!shown.size && !others.length && <p className="muted small">Add tasks in the Tasks tab and they’ll show up here, one tap to focus on.</p>}
+        {others.length > 0 && <label className="field">Other task…
+          <select value={picked && !shown.has(picked.id) ? picked.id : ''} onChange={e => setTaskId(e.target.value)}>
+            <option value="">{picked && shown.has(picked.id) ? 'Pick another task' : 'Choose a task'}</option>
+            {others.map(t => <option key={t.id} value={t.id}>{Q_DOT[quadrantOf(t)]} {t.title}</option>)}
           </select>
-        </label>
+        </label>}
         <h3 className="label">Sound</h3>
         <Chips options={SOUNDS.map(s => s[0])} value={sound} onChange={setSound} render={id => SOUNDS.find(s => s[0] === id)[1]} />
         {isNative && (
@@ -194,7 +239,7 @@ export default function Focus({ startFocus }) {
         )}
         <div className="row-between"><div><strong>Keep screen on</strong><div className="muted small">{isNative ? 'Off is best: lock your phone and it rings when the round ends' : 'Keep this tab open; the bell rings at the end'}</div></div>
           <Toggle on={!!settings.focusKeepAwake} onChange={v => updateSettings({ focusKeepAwake: v })} label="Keep screen on" /></div>
-        <button className="primary big" onClick={async () => { updateSettings({ focusLen: fLen }); if (isNative) await focusTimer.ensurePermission(); startFocus({ focus: fLen, brk: bLen, taskId, label, sound, block }) }}><Icon name="play" size={18} fill stroke={0} /> Start focus</button>
+        <button className="primary big" style={{ minWidth: 0 }} onClick={async () => { updateSettings({ focusLen: fLen }); if (isNative) await focusTimer.ensurePermission(); startFocus({ focus: fLen, brk: bLen, taskId: picked ? picked.id : '', label, sound, block }) }}><span style={{ display: 'inline-flex', flex: 'none' }}><Icon name="play" size={18} fill stroke={0} /></span> <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{picked ? `Start: ${picked.title}` : 'Start focus'}</span></button>
       </div>
 
       <h2 className="section">Focus stats</h2>
@@ -209,7 +254,7 @@ export default function Focus({ startFocus }) {
         <p className="muted small">Minutes of focus per day</p>
       </div>
       {perTask.length > 0 && <><h2 className="section">Where your focus went</h2>
-        <div className="card list-card">{perTask.map(([n, m]) => <div key={n} className="row-item"><span className="grow">{n}</span><b>{fmtSpan(m * 60000)}</b></div>)}</div></>}
+        <div className="card list-card">{perTask.map(([n, m], i) => <div key={`${i}:${n}`} className="row-item"><span className="grow">{n}</span><b>{fmtSpan(m * 60000)}</b></div>)}</div></>}
     </div>
   )
 }
