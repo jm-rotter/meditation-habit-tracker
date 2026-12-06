@@ -92,7 +92,7 @@ export function DataProvider({ children }) {
     const habitsOps = listOps(setHabits), timeOps = listOps(setTime), taskOps = listOps(setTasks)
     const plansOps = listOps(setPlans), journalOps = listOps(setJournal)
     return {
-      updateSettings: patch => setSettings(s => ({ ...s, ...patch })),
+      updateSettings: patch => setSettings(s => ({ ...s, ...(typeof patch === 'function' ? patch(s) : patch) })), // feature: q-evening-shutdown (function form)
       updateBlocker: patch => setBlocker(s => ({ ...DEFAULT_BLOCKER, ...s, ...patch })),
       // feedback for the on-device habit recommender (see suggest.js)
       suggestFeedback: (type, key, habitId) => setSuggest(s => ({
