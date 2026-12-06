@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PhoneUsagePlugin.class);
         registerPlugin(LocalAIPlugin.class);
         registerPlugin(AppInfoPlugin.class);
+        registerPlugin(CalendarPlugin.class);
         setIntent(shareToLink(getIntent()));
         super.onCreate(savedInstanceState);
     }

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { calendar } from './native.js'
 import { dateOf, plusDays } from './taskDates.js'
 
-const MIN = 60000, MAX = 100
+const MIN = 60000, MAX = 100, NONE = []
 const COLOR = /^#[0-9a-f]{6}$/i
 const localDay = ms => { const d = new Date(ms); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime() }
 
@@ -41,7 +41,7 @@ let declined = false
  * Re-reads when the day changes and whenever the app comes back to the foreground (events may have changed).
  */
 export function useCalendarEvents(day) {
-  const [state, setState] = useState(() => ({ day, access: calendar.available ? 'unknown' : 'web', events: [] }))
+  const [state, setState] = useState(() => ({ day, access: calendar.available ? 'unknown' : 'web', events: NONE }))
   const [hide, setHide] = useState(declined)
   const seq = useRef(0)
   const load = useCallback(async () => {
@@ -65,6 +65,6 @@ export function useCalendarEvents(day) {
     declined = true
     setHide(true)
   }, [load])
-  const events = state.day === day ? state.events : []
+  const events = state.day === day ? state.events : NONE
   return { events, access: state.access, canAsk: state.access === 'off' && !hide, request }
 }

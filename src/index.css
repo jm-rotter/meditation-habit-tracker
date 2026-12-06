@@ -967,6 +967,7 @@ button.ag-item { border-radius: 12px; }
 .ag-allday .ag-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .ag-head > svg { flex: none; color: var(--muted); }
 .ag-cal-ask { display: block; margin-top: .25rem; }
+
 /* feature: q-onboarding-goals */
 .ob-theme, .ob-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: .45rem; width: 100%; }
 .ob-text { width: 100%; min-height: 7rem; resize: none; padding: .85rem 1rem; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; line-height: 1.4; }
