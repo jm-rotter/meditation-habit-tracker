@@ -103,7 +103,7 @@ async function run(theme) {
   await ev(`localStorage.clear(); ${seed} location.reload()`); await sleep(2000)
   await shot('today')
   if (await ev(`(() => { const b = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Fit into my day')); b?.click(); return !!b })()`)) { await sleep(500); await shot('today-fit'); await ev(`document.querySelector('.sheet-close, [aria-label="Close"]')?.click()`); await sleep(300) }
-  const screens = [['Habits', null, 'habits'], ['Habits', 'Journal', 'journal'], ['Focus', 'Focus', 'focus'], ['Focus', 'Tasks', 'tasks'], ['Mind', null, 'mind'], ['Insights', 'Week', 'insights-week'], ['Insights', 'Phone', 'insights-phone']]
+  const screens = [['Habits', null, 'habits'], ['Habits', 'Journal', 'journal'], ['Focus', 'Focus', 'focus'], ['Focus', 'Tasks', 'tasks'], ['Focus', 'Log', 'focus-log'], ['Mind', null, 'mind'], ['Insights', 'Week', 'insights-week'], ['Insights', 'Phone', 'insights-phone']]
   for (const [t, s, name] of screens) {
     if (!(await tab(t))) problems.push(`missing tab ${t}`)
     await sleep(500)
