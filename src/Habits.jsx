@@ -11,7 +11,8 @@ import { useUX } from './ux.jsx'
 import Journal from './Journal.jsx'
 import Icon from './Icon.jsx'
 import AIIdeas from './AIIdeas.jsx'
-import { WEEKDAYS, habitStats, isDue, isScheduled, isSkipped, scheduleLabel, scheduleOf, weekProgress, weekStartOf } from './habitStats.js'
+import HabitSlipCard from './HabitSlipCard.jsx'
+import { WEEKDAYS, habitStats, isDue, isPaused, isScheduled, isSkipped, scheduleLabel, scheduleOf, weekProgress, weekStartOf } from './habitStats.js'
 import { ensureReminderPermission } from './habitReminders.js'
 import { useHabitStep, useHabitToggle } from './habitToggle.js'
 import { COUNT_MAX, GOAL_MAX, GOAL_MIN, UNIT_MAX, countOn, goalOf } from './habitAmount.js'
@@ -151,7 +152,7 @@ function Suggestions() {
 const shortDate = k => parseKey(k).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 /** rest days: a soft cap per habit, UI only (habitStats.js stays pure) */
 const REST_CAP = 4
-const restsIn30 = (h, done) => lastDays(30).filter(k => isSkipped(h, k) && !done(k) && isScheduled(h, k)).length
+const restsIn30 = (h, done) => lastDays(30).filter(k => isSkipped(h, k) && !isPaused(h, k) && !done(k) && isScheduled(h, k)).length
 const dayState = (h, k, done) => (done(k) ? 'done' : isSkipped(h, k) ? 'rest day' : 'not done')
 const restCls = (h, k, done) => (isSkipped(h, k) && !done(k) ? 'skip' : '')
 /** amount habits: a day with some steps but short of the goal */
@@ -258,6 +259,7 @@ function HabitList() {
 
   return (
     <div>
+      <HabitSlipCard onEdit={setSheet} />
       <AIIdeas />
       <Suggestions />
       {habits.length === 0 && <Empty emoji="🌱" title="Plant your first habit" text="Pick a suggestion above or add your own. Consistency beats intensity." />}
