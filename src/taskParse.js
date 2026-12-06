@@ -179,7 +179,8 @@ export function buildTask(text, { skip = [], defaults = {} } = {}, now = new Dat
   const title = p.title || (urls[0] ? urls[0].replace(/^https?:\/\/(www\.)?/, '').slice(0, 80) : '')
   const prio = p.urgent || p.important || skip.includes('priority') // removing the priority chip clears defaults too
   return {
-    title, notes: urls.join('\n'), due: p.due || (!skip.includes('date') && defaults.due) || null, time: p.time, repeat: p.repeat, tags: p.tags,
+    title, notes: urls.join('\n'), due: p.due || (!skip.includes('date') && defaults.due) || null, time: p.time, repeat: p.repeat,
+    tags: defaults.tags?.length && !skip.includes('tags') ? [...new Set([...defaults.tags, ...p.tags])] : p.tags, // default tags (from a tag search) unless removed
     urgent: prio ? p.urgent : !!defaults.urgent, important: prio ? p.important : !!defaults.important,
     today: !p.due && defaults.today && !skip.includes('plan') ? defaults.today : null,
   }

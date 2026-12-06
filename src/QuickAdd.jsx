@@ -59,7 +59,8 @@ export function QuickAddInput({ initialText = '', defaults, autoFocus, onAdded, 
         </div>
       )}
       {!has && added && <div className="qa-added" role="status"><Icon name="check" size={14} stroke={3} /> Added “{added.length > 40 ? added.slice(0, 39) + '…' : added}”</div>}
-      {!has && !added && big && <div className="qa-hint muted small">Try “{hint}”</div>}
+      {!has && !added && defaults?.tags?.length > 0 && <div className="qa-hint muted small">Will be tagged {defaults.tags.map(x => '#' + x).join(' ')}</div>}
+      {!has && !added && big && !defaults?.tags?.length && <div className="qa-hint muted small">Try “{hint}”</div>}
     </form>
   )
 }
