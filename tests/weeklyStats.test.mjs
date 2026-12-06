@@ -104,4 +104,18 @@ t('auto-tracked habits: done predicate is used, not h.done', () => {
   const r = habitWeek([h], (_, k) => k <= '2026-12-05', keys, opts)
   assert.equal(r.rate, 1)
 })
+t('topHabit is null when the best habit has a 0 rate', () => {
+  assert.equal(topHabit([{ id: 'a', due: 5, done: 0 }, { id: 'b', due: 3, done: 0 }]), null)
+  assert.equal(topHabit([{ id: 'a', due: 5, done: 2 }]).id, 'a')
+})
+t('paused days are off, not missed, and stay out of the rate', () => {
+  const h = { ...mk('p', { type: 'daily' }, ['2026-11-30']), pausedFrom: '2026-12-01', pausedUntil: '2026-12-06' }
+  const p = habitWeek([h], done, keys, opts).perHabit[0]
+  assert.equal(states(p), 'done off off off off off off')
+  assert.equal(p.due, 1)
+})
+t('habit with no pause fields still counts misses', () => {
+  const p = habitWeek([mk('q', { type: 'daily' }, [])], done, keys, opts).perHabit[0]
+  assert.equal(p.due, 6)
+})
 console.log(`# ${n} passed`)

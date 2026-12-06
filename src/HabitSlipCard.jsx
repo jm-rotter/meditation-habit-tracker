@@ -3,7 +3,7 @@ import { useData } from './data.jsx'
 import { useUX } from './ux.jsx'
 import { addDays, dayKey, parseKey } from './store.js'
 import { GOAL_MIN, goalOf } from './habitAmount.js'
-import { habitSlip } from './habitSlip.js'
+import { habitSlip, pausedHabit } from './habitSlip.js'
 
 /** a kind check-in for the habit that has slipped the most: make it smaller, pause a week, or keep going */
 export default function HabitSlipCard({ onEdit }) {
@@ -11,7 +11,8 @@ export default function HabitSlipCard({ onEdit }) {
   const { toast } = useUX()
   const today = dayKey()
   const slip = useMemo(() => habitSlip(habits, habitDone, today)[0], [habits, habitDone, today])
-  const h = slip && habits.find(x => x.id === slip.id)
+  const paused = !slip && pausedHabit(habits, today)
+  const h = slip ? habits.find(x => x.id === slip.id) : paused
   if (!h) return null
   const g = goalOf(h)
   const undo = (patch, text) => {
@@ -19,6 +20,14 @@ export default function HabitSlipCard({ onEdit }) {
     updateHabit(h.id, patch)
     toast(text, { action: { label: 'Undo', onClick: () => updateHabit(h.id, prev) } })
   }
+  if (paused) return (
+    <section className="card slip-card" aria-label="Paused habit">
+      <p className="slip-text"><b>{h.name}</b> is paused until {parseKey(h.pausedUntil).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}.</p>
+      <div className="slip-actions">
+        <button type="button" className="ghost" onClick={() => undo({ pausedFrom: null, pausedUntil: null }, `${h.name} resumed`)}>Resume</button>
+      </div>
+    </section>
+  )
   const smaller = () => {
     if (!g || g.n <= GOAL_MIN) return onEdit(h)
     const n = Math.max(GOAL_MIN, Math.ceil(g.n / 2))
