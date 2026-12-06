@@ -1,5 +1,8 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useData } from './data.jsx'
+import { useUX } from './ux.jsx'
+import { weekStartOf } from './habitStats.js'
+import { habitWeek, topHabit } from './weeklyStats.js'
 import { analyze, fmtDur } from './phone.js'
 import { evaluateBadges } from './badges.js'
 import { suggestHabits } from './suggest.js'
@@ -36,8 +39,31 @@ function Delta({ cur, prev, invert, fmt = v => Math.round(v) }) {
   return <span className={`delta ${good ? 'good' : 'warn'}`}>{diff > 0 ? '▲' : '▼'} {fmt(Math.abs(diff))} vs last week</span>
 }
 
+/** one habit's week: icon, name, 7 dots (done / missed / off-schedule), x/y */
+const DOT = { done: 'Done', missed: 'Missed', off: 'Off schedule', future: 'Not yet' }
+function HabitWeekRow({ p, top }) {
+  const label = k => parseKey(k).toLocaleDateString(undefined, { weekday: 'short' })
+  return (
+    <div className="row-item" style={{ '--c': p.color || 'var(--accent)' }}>
+      <span className="big-emoji" aria-hidden="true">{p.icon}</span>
+      <div className="grow">
+        <b style={{ display: 'flex', alignItems: 'center', gap: '.4rem', minWidth: 0 }}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>{top && <span className="tag auto" style={{ flex: 'none' }}>most consistent</span>}</b>
+        <div role="img" aria-label={p.days.map(x => `${label(x.key)} ${DOT[x.state].toLowerCase()}`).join(', ')} style={{ display: 'flex', gap: 4, marginTop: 6 }}>
+          {p.days.map(x => <i key={x.key} title={`${label(x.key)}: ${DOT[x.state]}`} style={{ width: 10, height: 10, borderRadius: '50%', flex: 'none',
+            background: x.state === 'done' ? 'var(--c)' : 'var(--track)', opacity: x.state === 'off' ? .35 : x.state === 'future' ? .6 : 1,
+            boxShadow: x.state === 'missed' ? 'inset 0 0 0 1.5px var(--muted)' : 'none' }} />)}
+        </div>
+      </div>
+      <b className="small" style={{ flex: 'none' }}>{p.due ? `${p.done}/${p.due}` : '–'}</b>
+    </div>
+  )
+}
+
 export default function Weekly() {
   const d = useData()
+  const { addHabit, removeHabit, suggestFeedback } = d
+  const { toast } = useUX()
+  const [added, setAdded] = useState(() => new Set())
   const cur = keysFor(0), prev = keysFor(7)
   const r = useMemo(() => {
     const med = sumOver(cur, d.minutesByDay), medP = sumOver(prev, d.minutesByDay)
@@ -49,8 +75,11 @@ export default function Weekly() {
     const moodVals = keys => keys.map(k => d.moods[k]).filter(Boolean)
     const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null)
     const mood = avg(moodVals(cur)), moodP = avg(moodVals(prev))
-    const habitRate = d.habits.length ? cur.reduce((s, k) => s + d.habits.filter(h => d.habitDone(h, k)).length, 0) / (d.habits.length * 7) : null
-    const habitRateP = d.habits.length ? prev.reduce((s, k) => s + d.habits.filter(h => d.habitDone(h, k)).length, 0) / (d.habits.length * 7) : null
+    // schedule-aware: only days a habit was actually due count (see weeklyStats.js)
+    const ws = weekStartOf(d.settings)
+    const hw = habitWeek(d.habits, d.habitDone, cur, { weekStart: ws }), hwP = habitWeek(d.habits, d.habitDone, prev, { weekStart: ws })
+    const habitRate = hw.rate, habitRateP = hwP.rate
+    const moodDays = cur.filter(k => d.moods[k]).length
     const A = analyze({ phoneDays: d.phone.days, apps: d.phone.apps, overrides: d.phone.overrides, n: 7, sessionMinutes: d.minutesByDay, moods: d.moods, screenGoalMin: d.settings.screenGoal })
     const allBlocks = [...d.time, ...autoBlocks(d.sessions)]
     const timeTotals = {}
@@ -60,7 +89,7 @@ export default function Weekly() {
     const journal = d.journal.filter(j => cur.includes(j.date)).length
     const ideas = suggestHabits({ habits: d.habits, habitDone: d.habitDone, A, sessions: d.sessions, moods: d.moods, moodTags: d.moodTags, tasks: d.tasks, focus: d.focus, journal: d.journal, learn: d.suggest, timeWeek: cur.map(k => ({ key: k, totals: totalsOf(segmentsForDay(allBlocks, k)) })), settings: d.settings }).slice(0, 3)
     const daysMeditated = cur.filter(k => d.minutesByDay[k] > 0).length
-    return { med, medP, foc, focP, tasks, tasksP, mood, moodP, habitRate, habitRateP, A, timeTotals, bestDay, newBadges, journal, ideas, daysMeditated }
+    return { med, medP, foc, focP, tasks, tasksP, mood, moodP, habitRate, habitRateP, hw, top: topHabit(hw.perHabit), moodDays, A, timeTotals, bestDay, newBadges, journal, ideas, daysMeditated }
   }, [d]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const range = `${parseKey(cur[0]).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${parseKey(cur[6]).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
@@ -73,6 +102,16 @@ export default function Weekly() {
     r.habitRate != null ? `📈 ${Math.round(r.habitRate * 100)}% of habits kept` : null,
     r.A.haveData ? `📱 ${fmtDur(r.A.avgDaily)} screen time/day` : null,
   ].filter(Boolean).join('\n')
+
+  const ideas = r.ideas.filter(s => !added.has(s.key))
+  const addIdea = s => {
+    const h = addHabit({ name: s.name, icon: s.icon, color: s.color, auto: s.auto || null, suggestKey: s.key })
+    suggestFeedback('add', s.key, h.id)
+    setAdded(a => new Set(a).add(s.key))
+    toast(`Added “${s.name}” to your habits`, { icon: s.icon, action: { label: 'Undo', onClick: () => { removeHabit(h.id); setAdded(a => { const n = new Set(a); n.delete(s.key); return n }) } } })
+  }
+  const moodStrip = r.moodDays >= 3 && <div aria-label="Mood this week" role="img" style={{ display: 'flex', justifyContent: 'space-between', marginTop: '.5rem', fontSize: '.85rem' }}>
+    {cur.map(k => <span key={k} title={k} style={{ opacity: d.moods[k] ? 1 : .3 }}>{d.moods[k] ? MOODS[d.moods[k] - 1]?.[0] : '·'}</span>)}</div>
 
   const timeTop = Object.entries(r.timeTotals).sort((a, b) => b[1] - a[1]).slice(0, 5)
   const timeTotal = timeTop.reduce((s, [, v]) => s + v, 0)
@@ -89,10 +128,13 @@ export default function Weekly() {
         <div className="card stat-tile"><Icon name="lotus" /><b>{r.med}m</b><span>meditation</span><Delta cur={r.med} prev={r.medP} fmt={v => `${Math.round(v)}m`} /></div>
         <div className="card stat-tile"><Icon name="clock" /><b>{fmtDur(r.foc * 60000)}</b><span>focus</span><Delta cur={r.foc} prev={r.focP} fmt={v => fmtDur(v * 60000)} /></div>
         <div className="card stat-tile"><Icon name="circleCheck" /><b>{r.tasks}</b><span>tasks done</span><Delta cur={r.tasks} prev={r.tasksP} /></div>
-        <div className="card stat-tile"><Icon name="check" /><b>{r.habitRate == null ? '–' : `${Math.round(r.habitRate * 100)}%`}</b><span>habits kept</span>{r.habitRate != null && <Delta cur={r.habitRate * 100} prev={r.habitRateP * 100} fmt={v => `${Math.round(v)} pts`} />}</div>
-        <div className="card stat-tile"><span className="big-emoji">{r.mood ? MOODS[Math.round(r.mood) - 1][0] : '–'}</span><b>{r.mood ? r.mood.toFixed(1) : '–'}</b><span>average mood</span>{r.mood && r.moodP && <Delta cur={r.mood} prev={r.moodP} fmt={v => v.toFixed(1)} />}</div>
+        <div className="card stat-tile"><Icon name="check" /><b>{r.habitRate == null ? '–' : `${Math.round(r.habitRate * 100)}%`}</b><span>habits kept</span>{r.habitRate != null && r.habitRateP != null && <Delta cur={r.habitRate * 100} prev={r.habitRateP * 100} fmt={v => `${Math.round(v)} pts`} />}</div>
+        <div className="card stat-tile"><span className="big-emoji">{r.mood ? MOODS[Math.round(r.mood) - 1][0] : '–'}</span><b>{r.mood ? r.mood.toFixed(1) : '–'}</b><span>average mood</span>{r.mood && r.moodP && <Delta cur={r.mood} prev={r.moodP} fmt={v => v.toFixed(1)} />}{moodStrip}</div>
         <div className="card stat-tile"><Icon name="sparkle" /><b>{r.A.haveData ? fmtDur(r.A.avgDaily) : '–'}</b><span>screen time / day</span>{r.A.prevAvgDaily && <Delta cur={r.A.avgDaily} prev={r.A.prevAvgDaily} invert fmt={v => fmtDur(v)} />}</div>
       </div>
+
+      {r.hw.perHabit.length > 0 && <><h2 className="section">Habits this week</h2>
+        <div className="card list-card">{r.hw.perHabit.map(p => <HabitWeekRow key={p.id} p={p} top={r.top?.id === p.id && r.hw.perHabit.length > 1} />)}</div></>}
 
       {timeTop.length > 0 && <><h2 className="section">Where your week went</h2>
         <div className="card"><div className="stack">{timeTop.map(([c, ms]) => <i key={c} style={{ width: `${(ms / timeTotal) * 100}%`, background: TIME_CATS[c]?.color }} />)}</div>
@@ -108,9 +150,9 @@ export default function Weekly() {
         {r.A.insights?.slice(0, 2).map((x, i) => <div key={i} className={`card insight ${x.tone}`}><span className="insight-emoji">{x.emoji}</span><p>{x.text}</p></div>)}
       </div>
 
-      {r.ideas.length > 0 && <><h2 className="section">For next week</h2>
-        <div className="card list-card">{r.ideas.map(s => <div key={s.key} className="row-item"><span className="big-emoji">{s.icon}</span><div className="grow"><b>{s.name}</b><div className="muted small">{s.why}</div></div></div>)}</div>
-        <p className="muted small center">Add any of these from the Habits tab.</p></>}
+      {ideas.length > 0 && <><h2 className="section">For next week</h2>
+        <div className="card list-card">{ideas.map(s => <div key={s.key} className="row-item"><span className="big-emoji" aria-hidden="true">{s.icon}</span><div className="grow"><b>{s.name}</b><div className="muted small">{s.why}</div></div>
+          <button type="button" className="ghost" style={{ flex: 'none', padding: '.45rem .8rem' }} onClick={() => addIdea(s)} aria-label={`Add ${s.name} as a habit`}><Icon name="plus" size={16} stroke={2.4} /> Add</button></div>)}</div></>}
 
       <button className="ghost share-btn" onClick={() => shareText(summary)}><Icon name="upload" size={18} /> Share my week{!isNative && ' (copies text)'}</button>
     </div>
