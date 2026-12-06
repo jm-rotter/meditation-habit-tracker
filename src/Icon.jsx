@@ -30,6 +30,7 @@ const P = {
   inbox: 'M3.5 13.5 6 5h12l2.5 8.5v5.5h-17zM3.5 13.5H9l1 2h4l1-2h5.5',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4.5 4.5',
   sparkle: 'M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800L12 3Z',
+  heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z',
 }
 export default function Icon({ name, size = 22, fill = false, stroke = 1.8, className }) {
   return (
