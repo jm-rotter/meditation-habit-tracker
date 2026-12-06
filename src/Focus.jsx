@@ -10,6 +10,7 @@ import Icon from './Icon.jsx'
 import { useTaskOps } from './taskHooks.js'
 import { bucketOf, keyOf } from './taskDates.js'
 import { focusByTask, toggleSub, upNext } from './focusPick.js'
+import { planLoad } from './planLoad.js'
 
 const PRESETS = [[25, 5], [50, 10], [90, 15]]
 const SOUNDS = [['none', '🔇 Silence'], ['mix:deep', '🎧 Deep focus'], ['rain', '🌧️ Rain'], ['stream', '💧 Stream'], ['brown', '🌑 Brown noise'], ['mix:cabin', '🏡 Rainy cabin']]
@@ -176,6 +177,21 @@ function Steps({ task, onToggle }) {
   )
 }
 
+/** "Today: 2 of 5 planned rounds" with a thin bar (only when today has planned rounds) */
+function PlanProgress({ load }) {
+  if (!load.rounds) return null
+  const { doneRounds: x, rounds: y } = load
+  return (
+    <div className="plan-progress">
+      <div className="row-between muted small"><span id="plan-progress-l">Today: {x} of {y} planned round{y === 1 ? '' : 's'}</span>
+        {load.leftRounds > 0 && <span>~{fmtSpan(load.leftMin * 60000)} to go</span>}</div>
+      <div className="plan-bar" role="progressbar" aria-labelledby="plan-progress-l" aria-valuemin={0} aria-valuemax={y} aria-valuenow={x}>
+        <i style={{ width: `${Math.min(100, (x / y) * 100)}%` }} />
+      </div>
+    </div>
+  )
+}
+
 /** one row of the "What are you working on?" picker */
 function PickRow({ on, onPick, title, sub, q }) {
   return (
@@ -209,6 +225,8 @@ export default function Focus({ startFocus }) {
   const today = focusByDay[dayKey()] || 0
   const streak = streakOf(k => (focusByDay[k] || 0) >= 25)
   const perTask = useMemo(() => focusByTask(focus, tasks), [focus, tasks])
+  // the length on screen (fLen), not the saved one: settings.focusLen only changes when Start is pressed
+  const load = useMemo(() => planLoad({ tasks, focus, today: tk, focusLen: fLen, now: Date.now() }), [tasks, focus, tk, fLen])
   const picked = taskId ? tasks.find(t => t.id === taskId && !t.done) : null
   const label = picked ? picked.title : 'Deep work'
 
@@ -224,6 +242,7 @@ export default function Focus({ startFocus }) {
           {picks.map(t => <PickRow key={t.id} on={picked?.id === t.id} onPick={() => setTaskId(t.id)} q={quadrantOf(t)} title={t.title} sub={subOf(whenOf(t), stepsOf(t))} />)}
           <PickRow on={!picked} onPick={() => setTaskId('')} q="drop" title="Deep work" sub="No task, just focus" />
         </div>
+        <PlanProgress load={load} />
         {!shown.size && !others.length && <p className="muted small">Add tasks in the Tasks tab and they’ll show up here, one tap to focus on.</p>}
         {others.length > 0 && <label className="field">Other task…
           <select value={picked && !shown.has(picked.id) ? picked.id : ''} onChange={e => setTaskId(e.target.value)}>

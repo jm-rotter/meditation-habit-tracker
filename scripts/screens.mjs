@@ -5,7 +5,7 @@
 //
 // Needs Google Chrome or Chromium on PATH. Used by scripts/check.sh and by review agents.
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -17,13 +17,17 @@ if (typeof WebSocket === 'undefined') { console.error('screens: run with node --
 if (!process.argv.includes('--no-build')) spawnSync('npm', ['run', 'build'], { stdio: 'inherit' })
 mkdirSync(OUT, { recursive: true })
 
-const preview = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock'], { stdio: 'ignore' })
-const procs = [preview]
+// detached: own process group, so killing it also stops the node child behind npx (otherwise previews pile up)
+const preview = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock'], { stdio: 'ignore', detached: true })
+const procs = [preview], profiles = []
+// sweep Chrome profiles left by runs that were killed before they could clean up (pid no longer alive)
+const alive = pid => { try { process.kill(pid, 0); return true } catch { return false } }
+for (const n of readdirSync(tmpdir())) { const m = /^ch-screens-.*-(\d+)$/.exec(n); if (m && !alive(Number(m[1]))) try { rmSync(join(tmpdir(), n), { recursive: true, force: true }) } catch { /* ignore */ } }
 let finishing = false
-const done = code => { finishing = true; procs.forEach(p => p.kill()); process.exit(code) }
+const done = code => { finishing = true; procs.forEach(p => { try { process.kill(-p.pid) } catch { p.kill() } }); profiles.forEach(d => { try { rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) } catch { /* Chrome still closing; the next run's sweep removes it */ } }); process.exit(code) }
 // if our own preview dies (e.g. the port is taken), stop instead of screenshotting someone else's server
 preview.on('exit', code => { if (!finishing) { console.error(`screens: vite preview on port ${PORT} exited (${code}); is the port in use? set SCREENS_PORT`); done(1) } })
-process.on('SIGINT', () => done(130))
+process.on('SIGINT', () => done(130)); process.on('SIGTERM', () => done(143)); process.on('SIGHUP', () => done(129))
 
 // ---- seed data: a realistic user a few weeks in ----
 const key = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
@@ -44,16 +48,24 @@ const SEED = {
     { id: 't5', title: 'Read “Deep Work”', important: true, done: false, created: now - 1e7 },
     { id: 't6', title: 'Reply to Sam', urgent: true, done: true, doneAt: now - 3600e3, created: now - 9e7 },
   ],
-  'ch.sessions': [1, 2, 3, 5, 6].map(i => ({ id: `m${i}`, date: key(-i), ts: now - i * 864e5, minutes: 10, title: 'Breath basics', kind: 'guided', completed: true })),
+  'ch.sessions': [[1, 'Mindful Breathing', 'guided'], [2, 'Calm Breath', 'breath'], [3, 'Morning Clarity', 'guided'], [5, 'Mindful Breathing', 'guided'], [6, 'Silent Timer', 'silent']].map(([i, title, kind]) => ({ id: `m${i}`, date: key(-i), ts: now - i * 864e5, minutes: 10, title, kind, completed: true })),
+  'ch.programs': { calm7: { started: now - 3 * 864e5, done: { 0: key(-3), 1: key(-1) } } },
   'ch.focus': [1, 2, 4].map(i => ({ id: `f${i}`, date: key(-i), ts: now - i * 864e5, minutes: 25, label: 'Finish the project proposal', taskId: 't1', completed: true })),
   'ch.moods': { [key(-1)]: 4, [key(-2)]: 3, [key(-3)]: 4, [key(-5)]: 2 },
-  'ch.journal': [{ id: 'j1', date: key(-1), ts: now - 864e5, prompt: 'What went well today?', text: 'Got the outline done and went for a run.', mood: 4 }],
+  'ch.journal': [
+    { id: 'j1', date: key(-1), ts: now - 864e5, prompt: 'What went well today?', text: 'Got the outline done and went for a run.', mood: 4 },
+    { id: 'j2', date: key(-2), ts: now - 2 * 864e5, prompt: 'Three good things', text: '1. Sunny walk at lunch\n2. Sam called\n3. Fresh bread', mood: 3 },
+    { id: 'j3', date: key(-3), ts: now - 3 * 864e5, prompt: '', text: 'Slow day. Tired, but I kept the evening stretch going.', mood: 2 },
+    { id: 'j4', date: key(-7), ts: now - 7 * 864e5, prompt: 'What are you looking forward to?', text: 'The weekend trip to the coast. I want to leave my phone in the bag and just look at the sea for a while, then find a good café for lunch.', mood: 5 },
+    { id: 'j5', date: key(-40), ts: now - 40 * 864e5, prompt: '', text: 'Started journaling again. Keeping it short.', mood: 3 },
+  ],
 }
 
 // ---- tiny CDP client ----
 async function run(theme) {
   const base = Number(process.env.SCREENS_CDP || 9334); const port = theme === 'dark' ? base : base + 1
-  const chrome = spawn(browser, ['--headless=new', `--remote-debugging-port=${port}`, '--no-first-run', '--no-sandbox', `--user-data-dir=${join(tmpdir(), `ch-screens-${theme}-${process.pid}`)}`, 'about:blank'], { stdio: 'ignore' })
+  const profile = join(tmpdir(), `ch-screens-${theme}-${process.pid}`); profiles.push(profile)
+  const chrome = spawn(browser, ['--headless=new', `--remote-debugging-port=${port}`, '--no-first-run', '--no-sandbox', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore', detached: true })
   procs.push(chrome)
   let tabs
   for (let i = 0; i < 40 && !tabs; i++) { await sleep(250); tabs = await fetch(`http://127.0.0.1:${port}/json`).then(r => r.json()).catch(() => null) }
@@ -98,6 +110,11 @@ async function run(theme) {
     await sleep(500)
     await shot(name)
   }
+  // journal sheet: mood picker + 'Three good things' mode (closing an empty sheet saves nothing)
+  await tab('Habits'); await sleep(400); await seg('Journal'); await sleep(400)
+  await ev(`document.querySelector('.write-card')?.click()`); await sleep(500)
+  await ev(`[...document.querySelectorAll('.prompt-card .link')].find(b => b.textContent.includes('Three good things'))?.click()`)
+  await shot('journal-sheet')
   ws.close(); chrome.kill()
   return problems
 }

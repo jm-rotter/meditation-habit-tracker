@@ -1,0 +1,66 @@
+// Pure journal helpers (no React), shared by Journal.jsx and tests/journalStats.test.mjs.
+import { addDays, dayKey, parseKey } from './store.js'
+
+/** lowercase, accents stripped: 'Café' -> 'cafe' (same approach as taskSearch.js) */
+const norm = s => String(s || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+const keyOf = d => typeof d === 'string' ? d : dayKey(d)
+
+/** consecutive days with an entry, ending today (or yesterday if nothing is written today yet) */
+export function journalStreak(journal, today = new Date()) {
+  const days = new Set(journal.map(j => j.date))
+  let d = parseKey(keyOf(today))
+  if (!days.has(dayKey(d))) d = addDays(d, -1)
+  let n = 0
+  while (days.has(dayKey(d))) { n++; d = addDays(d, -1) }
+  return n
+}
+
+/** entries written in today's calendar month */
+export function entriesThisMonth(journal, today = new Date()) {
+  const m = keyOf(today).slice(0, 7)
+  return journal.filter(j => j.date?.startsWith(m)).length
+}
+
+/** same day `months` months earlier, clamped to the month's last day (Mar 31 -> Feb 28/29) */
+const monthsBack = (d, months) => {
+  const y = d.getFullYear(), m = d.getMonth() - months
+  const last = new Date(y, m + 1, 0).getDate()
+  return new Date(y, m, Math.min(d.getDate(), last))
+}
+
+/** 'On this day' look-back: [{ label, entry }] for a week, a month and a year ago (latest entry of each day) */
+export function onThisDay(journal, today = new Date()) {
+  const t = parseKey(keyOf(today))
+  const offsets = [['A week ago', addDays(t, -7)], ['A month ago', monthsBack(t, 1)], ['A year ago', monthsBack(t, 12)]]
+  return offsets.flatMap(([label, d]) => {
+    const k = dayKey(d)
+    const hits = journal.filter(j => j.date === k)
+    if (!hits.length) return []
+    return [{ label, entry: hits.reduce((a, b) => ((b.ts || 0) > (a.ts || 0) ? b : a)) }]
+  })
+}
+
+/** filter by mood value, month ('YYYY-MM') and text query (every word, case- and accent-insensitive); keeps order */
+export function filterEntries(list, { mood = null, month = null, q = '' } = {}) {
+  const words = norm(q).split(/\s+/).filter(Boolean)
+  return list.filter(j => {
+    if (mood && j.mood !== mood) return false
+    if (month && !j.date?.startsWith(month)) return false
+    if (!words.length) return true
+    const h = norm(`${j.text || ''}\n${j.prompt || ''}`)
+    return words.every(w => h.includes(w))
+  })
+}
+
+/** months that have entries ('YYYY-MM'), newest first */
+export const entryMonths = journal => [...new Set(journal.map(j => j.date?.slice(0, 7)).filter(Boolean))].sort().reverse()
+
+/** one-line preview of an entry, at most `max` characters plus an ellipsis */
+export function excerpt(text, max = 120) {
+  const s = String(text || '').replace(/\s+/g, ' ').trim()
+  return s.length > max ? s.slice(0, max).trimEnd() + '…' : s
+}
+
+export const GOOD_THINGS = 'Three good things'
+/** three gratitude lines -> '1. …\n2. …\n3. …' (blank lines dropped, renumbered; '' when all blank) */
+export const joinGoodThings = lines => lines.map(l => l.trim()).filter(Boolean).map((l, i) => `${i + 1}. ${l}`).join('\n')

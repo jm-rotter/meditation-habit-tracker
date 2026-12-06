@@ -18,28 +18,37 @@ function plusMonths(k, n) {
   return keyOf(t)
 }
 
+/** how many units a repeat steps by ({ every, n }); old repeats have no `n` and step by 1 */
+const stepsOf = repeat => Math.max(1, (repeat.n | 0) || 1)
+/** Monday of the week `k` falls in (weeks start on Monday) */
+const mondayOf = k => plusDays(k, -((weekdayOf(k) + 6) % 7))
+
 /** the next date after `k` that matches the repeat rule */
 function step(repeat, k) {
+  const n = stepsOf(repeat)
   switch (repeat.every) {
-    case 'day': return plusDays(k, 1)
-    case 'weekday': { let n = plusDays(k, 1); while ([0, 6].includes(weekdayOf(n))) n = plusDays(n, 1); return n }
+    case 'day': return plusDays(k, n)
+    case 'weekday': { let x = plusDays(k, 1); while ([0, 6].includes(weekdayOf(x))) x = plusDays(x, 1); return x }
     case 'week': {
       const days = repeat.days?.length ? repeat.days : null
-      if (!days) return plusDays(k, 7)
-      let n = plusDays(k, 1)
-      for (let i = 0; i < 7 && !days.includes(weekdayOf(n)); i++) n = plusDays(n, 1)
-      return n
+      if (!days) return plusDays(k, 7 * n)
+      // a later matching day in the same (Monday-start) week, else the first one n weeks on
+      const sunday = plusDays(mondayOf(k), 6)
+      for (let x = plusDays(k, 1); x <= sunday; x = plusDays(x, 1)) if (days.includes(weekdayOf(x))) return x
+      let x = plusDays(mondayOf(k), 7 * n)
+      for (let i = 0; i < 6 && !days.includes(weekdayOf(x)); i++) x = plusDays(x, 1)
+      return x
     }
-    case 'month': return plusMonths(k, 1)
+    case 'month': return plusMonths(k, n)
+    case 'year': return plusMonths(k, 12 * n) // clamps 29 Feb to 28 Feb
     default: return plusDays(k, 1)
   }
 }
 const matches = (repeat, k) => repeat.every === 'weekday' ? ![0, 6].includes(weekdayOf(k))
   : repeat.every === 'week' && repeat.days?.length ? repeat.days.includes(weekdayOf(k)) : true
-
 /** first occurrence on or after `from` (used when a repeat is set on an undated task) */
 export function firstOccurrence(repeat, from = keyOf()) {
-  return matches(repeat, from) ? from : step(repeat, from)
+  return matches(repeat, from) ? from : step({ ...repeat, n: 1 }, from) // the next matching day, whatever the interval
 }
 
 /**
@@ -114,11 +123,16 @@ export function fmtTime(hm) {
   const [h, m] = hm.split(':').map(Number)
   return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 }
-export const REPEAT_LABEL = { day: 'Daily', weekday: 'Weekdays', week: 'Weekly', month: 'Monthly' }
+export const REPEAT_LABEL = { day: 'Daily', weekday: 'Weekdays', week: 'Weekly', month: 'Monthly', year: 'Yearly' }
 const SHORT_WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const UNIT = { day: 'days', week: 'weeks', month: 'months', year: 'years' }
+/** 'Daily', 'Every Mon, Wed', 'Every 3 days', 'Every 2 weeks on Mon, Thu', 'Every 2 months', 'Yearly' */
 export function repeatLabel(r) {
   if (!r) return ''
-  if (r.every === 'week' && r.days?.length) return r.days.length === 7 ? 'Daily' : 'Every ' + [...r.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => SHORT_WD[d]).join(', ')
+  const n = stepsOf(r)
+  const days = r.every === 'week' && r.days?.length ? [...r.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => SHORT_WD[d]).join(', ') : null
+  if (n > 1 && UNIT[r.every]) return `Every ${n} ${UNIT[r.every]}${days ? ' on ' + days : ''}`
+  if (days) return r.days.length === 7 ? 'Daily' : 'Every ' + days
   return REPEAT_LABEL[r.every] || 'Repeats'
 }
 
