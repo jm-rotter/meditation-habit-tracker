@@ -80,28 +80,19 @@ export function sleepFor(k) {
 export const needsCheckin = (sleep, today, hour, skippedDay) => !sleep?.[today] && skippedDay !== today && hour >= 4 && hour < 18
 
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length
-const split = (rows, val, threshold) => {
-  const long = [], short = []
-  for (const [k, e] of rows) { const v = val(k); if (v != null) (e.ms >= threshold ? long : short).push(v) }
-  return long.length >= 2 && short.length >= 2 ? { long: mean(long), short: mean(short), nLong: long.length, nShort: short.length } : null
-}
 
-/** 7/30-day averages, bedtime consistency, debt vs target (hours), and next-day mood/focus by sleep length. */
-export function trends(sleep, { today, target = 8, moods = {}, focusByDay = {} }) {
+/** 7/30-day averages and bedtime spread. */
+export function trends(sleep, { today }) {
   const t = parseKey(today)
   const window = n => { const from = dayKey(addDays(t, -(n - 1))); return Object.entries(sleep || {}).filter(([k, e]) => k >= from && k <= today && e?.ms > 0).sort(([a], [b]) => (a < b ? -1 : 1)) }
-  const w7 = window(7), w30 = window(30), threshold = (target - 1) * H
+  const w7 = window(7), w30 = window(30)
   const beds = w7.filter(([, e]) => e.bed > 0).map(([, e]) => bedMinutes(e.bed))
   const bm = beds.length ? mean(beds) : null
   return {
     n7: w7.length, n30: w30.length,
     avg7: w7.length ? mean(w7.map(([, e]) => e.ms)) : null,
     avg30: w30.length ? mean(w30.map(([, e]) => e.ms)) : null,
-    debt: Math.max(0, w7.reduce((s, [, e]) => s + target * H - e.ms, 0)),
     spread: beds.length >= 3 ? Math.round(Math.sqrt(mean(beds.map(x => (x - bm) ** 2)))) : null,
     bedAvg: bm == null ? null : Math.round(bm) % 1440,
-    mood: split(w30, k => moods[k] ?? null, threshold),
-    focus: split(w30.filter(([k]) => k !== today), k => focusByDay[k] || 0, threshold),
-    threshold,
   }
 }
