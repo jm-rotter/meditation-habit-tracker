@@ -45,7 +45,7 @@ export default function Agenda({ onOpenTask }) {
 
   const canFit = useMemo(() => todo.length >= 2 && autoPlan({ tasks: todo, items, today, now, focusLen, endHour: END_HOUR }).placed.length > 0, [todo, items, today, now, focusLen])
   const timed = items.filter(isBusy), allDay = items.filter(i => i.allDay), line = items.filter(i => !i.allDay)
-  if (!timed.length && !todo.length && !allDay.length) return null
+  if (!timed.length && !todo.length && !allDay.length && !cal.canAsk) return null
 
   const next = nextUp(items, now)
   const then = next && afterThat(items, next.item)
