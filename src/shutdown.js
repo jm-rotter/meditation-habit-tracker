@@ -48,6 +48,13 @@ export function shutdownCounts(plan) {
   return c
 }
 
+/** adds (sign 1) or takes away (sign -1) one shutdown's counts from the day's running sum; never below 0 */
+export function mergeCounts(prev, add, sign = 1) {
+  const out = {}
+  for (const k of ['moved', 'done', 'deleted', 'planned']) out[k] = Math.max(0, ((prev && prev[k]) || 0) + sign * ((add && add[k]) || 0))
+  return out
+}
+
 /** '2 moved · 1 done' for the toast and the sheet */
 export const countsText = ({ moved = 0, done = 0, deleted = 0 }) =>
   [moved && `${moved} moved`, done && `${done} done`, deleted && `${deleted} deleted`].filter(Boolean).join(' · ')

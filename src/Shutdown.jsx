@@ -4,7 +4,7 @@ import { Sheet } from './ui.jsx'
 import { haptic, useUX } from './ux.jsx'
 import { dayKey } from './store.js'
 import { fmtDay, plusDays, repeatLabel } from './taskDates.js'
-import { countsText, decisionPatch, planShutdown, shutdownCounts, tomorrowPicks } from './shutdown.js'
+import { countsText, decisionPatch, mergeCounts, planShutdown, shutdownCounts, tomorrowPicks } from './shutdown.js'
 import Icon from './Icon.jsx'
 
 const STEPS = ['Decide', 'Top 3', 'Reflect']
@@ -64,7 +64,7 @@ function DecideRow({ t, d, today, onDecide }) {
  * 2) pick tomorrow's top 3, 3) one line on what went well. Saves settings.taskShutdown = today.
  */
 export default function Shutdown({ list, today, onClose }) {
-  const { tasks, moods, toggleTask, updateTask, removeTask, planTasks, restoreTasks, addJournal, updateSettings } = useData()
+  const { tasks, moods, settings, toggleTask, updateTask, removeTask, planTasks, restoreTasks, addJournal, updateSettings } = useData()
   const { toast } = useUX()
   const [step, setStep] = useState(0)
   const [ids] = useState(() => list.map(t => t.id)) // the rows stay put while you decide
@@ -75,6 +75,7 @@ export default function Shutdown({ list, today, onClose }) {
   const [note, setNote] = useState('')
   const tmr = plusDays(today, 1)
   const lastApply = useRef(null) // which apply the newest toast's Undo belongs to
+  const finished = useRef(false) // finish() has already added this run's counts to the day's sum
 
   const byId = useMemo(() => new Map(tasks.map(t => [t.id, t])), [tasks])
   const rows = ids.map(id => byId.get(id)).filter(t => t && !t.done)
@@ -105,11 +106,14 @@ export default function Shutdown({ list, today, onClose }) {
     const token = {}
     lastApply.current = token
     const undo = () => {
-      restoreTasks(snaps); haptic(8)
+      // an older toast (superseded by the in-sheet Undo or a later apply) does nothing, so two Undos never disagree
       if (lastApply.current !== token) return
+      restoreTasks(snaps); haptic(8)
       lastApply.current = 'undone' // the summary no longer counts these, even if the sheet is already closed
-      setApplied(a => a && { ...a, snaps: [], counts: shutdownCounts([]) })
-      updateSettings({ taskShutdownSum: { ...shutdownCounts([]), planned: planned.current } })
+      if (finished.current) updateSettings(s => (s.taskShutdown === today ? { taskShutdownSum: mergeCounts(s.taskShutdownSum, counts, -1) } : {}))
+      // sheet still open: forget the moves too, so 'Plan N for tomorrow' can't put them back
+      setApplied(a => a && { ...a, snaps: [], counts: shutdownCounts([]), movedIds: [] })
+      setChosen(c => c.filter(id => !movedIds.includes(id)))
     }
     toast(`Day sorted · ${countsText(counts)}`, { icon: '🌙', ms: 8000, action: { label: 'Undo', onClick: undo } })
     toTop3({ snaps, counts, movedIds })
@@ -123,7 +127,10 @@ export default function Shutdown({ list, today, onClose }) {
     const text = note.trim()
     if (text) addJournal({ prompt: WENT_WELL, text, mood: moods[dayKey()] || null })
     const counts = lastApply.current === 'undone' ? shutdownCounts([]) : applied?.counts || shutdownCounts([])
-    updateSettings({ taskShutdown: today, taskShutdownSum: { ...counts, planned: planned.current } })
+    // a second shutdown on the same day adds to the first one's numbers
+    const base = settings.taskShutdown === today ? settings.taskShutdownSum : null
+    updateSettings({ taskShutdown: today, taskShutdownSum: mergeCounts(base, { ...counts, planned: planned.current }) })
+    finished.current = true
     haptic(18)
     onClose()
   }
@@ -146,8 +153,9 @@ export default function Shutdown({ list, today, onClose }) {
             <ul className="sd-list">{rows.map(t => <DecideRow key={t.id} t={t} d={dec[t.id]} today={today} onDecide={decide} />)}</ul>
           </> : <p className="sd-empty muted">Nothing left on today. Nice work.</p>}
           <div className="btn-row sd-foot">
-            {!plan.length && <button type="button" className="ghost grow small-btn" onClick={apply}>{rows.length ? 'Skip' : 'Next'}</button>}
-            {(plan.length > 0 || rows.length > 0) &&             <button type="button" className="primary grow small-btn" onClick={apply} disabled={!plan.length}>{plan.length ? `Apply ${plural(plan.length, 'decision')}` : 'Apply'}</button>}
+            {plan.length
+              ? <button type="button" className="primary grow small-btn" onClick={apply}>Apply {plural(plan.length, 'decision')}</button>
+              : <button type="button" className="ghost grow small-btn" onClick={apply}>{rows.length ? 'Skip' : 'Next'}</button>}
           </div>
           {plan.length > 0 && open > 0 && <p className="muted small center sd-note">{open} undecided will stay on today as they are.</p>}
         </>}

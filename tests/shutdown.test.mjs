@@ -1,4 +1,4 @@
-import { closedLine, countsText, decisionPatch, isMove, planShutdown, shutdownCounts, tomorrowPicks } from '../src/shutdown.js'
+import { closedLine, countsText, decisionPatch, isMove, mergeCounts, planShutdown, shutdownCounts, tomorrowPicks } from '../src/shutdown.js'
 import { bucketOf, planSuggestions, snoozePatch } from '../src/taskDates.js'
 
 const TODAY = '2026-12-06', TMR = '2026-12-07'
@@ -77,6 +77,12 @@ eq('picks no moved', tomorrowPicks(after, TODAY, []).map(t => t.id), sugIds)
 eq('picks skip done/missing moved', tomorrowPicks(after, TODAY, ['z', 'gone', 'w']).map(t => t.id), ['w', 'a', 'x', 'y'])
 eq('picks empty', tomorrowPicks([], TODAY, []), [])
 eq('picks undefined', tomorrowPicks(undefined, TODAY), [])
+
+// running sum for a day closed more than once
+eq('merge add', mergeCounts({ moved: 3, done: 1, deleted: 0, planned: 2 }, { moved: 1, done: 0, deleted: 1, planned: 1 }), { moved: 4, done: 1, deleted: 1, planned: 3 })
+eq('merge from nothing', mergeCounts(undefined, { moved: 2 }), { moved: 2, done: 0, deleted: 0, planned: 0 })
+eq('merge take away', mergeCounts({ moved: 4, done: 1, deleted: 1, planned: 3 }, { moved: 1, deleted: 1 }, -1), { moved: 3, done: 1, deleted: 0, planned: 3 })
+eq('merge never below 0', mergeCounts({ moved: 1 }, { moved: 3, done: 2 }, -1), { moved: 0, done: 0, deleted: 0, planned: 0 })
 
 // summary lines
 eq('countsText', countsText({ moved: 2, done: 1, deleted: 0 }), '2 moved · 1 done')
