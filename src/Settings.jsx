@@ -7,6 +7,7 @@ import Icon from './Icon.jsx'
 import { useUX } from './ux.jsx'
 import { AISetup } from './Coach.jsx'
 import { useLocalAI } from './ai.js'
+import { setDigest } from './digestNotify.js'
 
 export default function Settings({ onClose, installPrompt, onInstall, openBlocker }) {
   const { settings, updateSettings, exportAll, importAll, resetAll, blocker } = useData()
@@ -49,7 +50,15 @@ export default function Settings({ onClose, installPrompt, onInstall, openBlocke
         {isNative && <>
           <h3 className="label">Attention</h3>
           <button className="settings-row" onClick={openBlocker}><span>🛡️</span><div className="grow"><b>Mindful app blocker</b><div className="muted small">{blocker.enabled ? `On · ${blocker.apps.length} apps` : 'Pause before distracting apps open'}</div></div><Icon name="chevron" /></button>
-          <h3 className="label">Daily reminder</h3>
+          <h3 className="label">Notifications</h3>
+          <div className="row-between"><div><strong>Morning digest</strong><div className="muted small">One note each morning with your tasks, habits and goals. Your other reminders stay as they are.</div></div>
+            <Toggle on={!!settings.digest} onChange={async v => { if (v && !(await setDigest(true))) { setMsg('Notifications are blocked. Allow them in system settings.'); return } updateSettings({ digest: v }) }} label="Morning digest" /></div>
+          {settings.digest && <label className="field">Digest time<input type="time" value={settings.digestTime} onChange={e => e.target.value && updateSettings({ digestTime: e.target.value })} /></label>}
+          <div className="row-between"><div><strong>Quiet hours</strong><div className="muted small">Habit and task reminders wait until they end.</div></div>
+            <Toggle on={!!settings.quiet} onChange={v => updateSettings({ quiet: v })} label="Quiet hours" /></div>
+          {settings.quiet && <div className="btn-row digest-quiet">
+            <label className="field grow">From<input type="time" value={settings.quietFrom} onChange={e => e.target.value && updateSettings({ quietFrom: e.target.value })} /></label>
+            <label className="field grow">Until<input type="time" value={settings.quietTo} onChange={e => e.target.value && updateSettings({ quietTo: e.target.value })} /></label></div>}
           <div className="row-between"><strong>Remind me to meditate</strong>
             <Toggle on={settings.reminder} onChange={async v => { const ok = await setReminder(v, settings.reminderTime); if (v && !ok) { setMsg('Notifications are blocked. Allow them in system settings.'); return } updateSettings({ reminder: v }) }} label="Reminder" /></div>
           {settings.reminder && <label className="field">Time<input type="time" value={settings.reminderTime} onChange={async e => { updateSettings({ reminderTime: e.target.value }); await setReminder(true, e.target.value) }} /></label>}
