@@ -2,7 +2,7 @@
 // Pure. Status: 'ok' (on track / met) | 'risk' (at risk, still within) | 'broken' | 'na' (not trackable) | 'off' (not scheduled)
 // ctx: { days: phone.days, apps, overrides, native, now (ms), sleepFor?(k) -> ms, wakeFor?(k) -> ms epoch,
 //        habitDone?(k), habitDue?(k) }   (sleep/wake come from the sleep log when that feature is present)
-import { categorize } from './phone.js'
+import { categorize, firstUseOf, appHourly, longestNightGap } from './phone.js'
 import { addDays, dayKey, parseKey } from './store.js'
 import { resolveApps, fmtMin, fmtTime } from './goalParse.js'
 
@@ -18,12 +18,9 @@ const shift = (k, n) => dayKey(addDays(parseKey(k), n))
 const epoch = (k, m) => { const d = parseKey(k); d.setHours(0, m, 0, 0); return d.getTime() }
 const minOfDay = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes() }
 const sum = a => a.reduce((s, x) => s + x, 0)
-const res = (status, note = '', approx = false) => ({ status, note, approx })
-
-// per-app timing fields from newer Android builds (same contract as phone.js firstUseOf/appHourly in
-// feature q-native-usage-timing); older stored days lack them and fall back to the all-apps hourly approximation
-const firstUseOf = (day, pkg) => { const t = day?.apps?.[pkg]?.firstUse; return typeof t === 'number' && t > 0 ? t : null }
-const appHourly = (day, pkg) => { const h = day?.apps?.[pkg]?.hourly; return Array.isArray(h) && h.length === 24 ? h : null }
+const res = (status, note = '', approx = false, extra = null) => (extra ? { status, note, approx, ...extra } : { status, note, approx })
+/** the one package a rule watches (so it can be blocked), or null for several apps, categories or the whole phone */
+const soleApp = (rule, ctx) => { const t = targets(rule, ctx); return !t.whole && t.pkgs.length === 1 ? t.pkgs[0] : null }
 
 /** minutes of use between two minute-of-day marks from 24 hourly ms buckets (partial hours pro-rated) */
 export function appMinutesIn(hourly, from, to) {
@@ -51,25 +48,17 @@ function targets(rule, ctx) {
 }
 const appMs = (day, pkgs) => sum(pkgs.map(p => day?.apps?.[p]?.ms || 0))
 
-/** longest screen-off gap overlapping the night before `k` (18:00 the day before to 12:00), or null */
-function nightGap(ctx, k) {
-  const prev = ctx.days?.[shift(k, -1)], cur = ctx.days?.[k]
-  const from = epoch(shift(k, -1), 18 * 60), to = epoch(k, 12 * 60)
-  let best = null
-  for (const g of [...(prev?.screenOff || []), ...(cur?.screenOff || [])]) {
-    if (!Array.isArray(g) || !(g[1] > g[0]) || g[0] >= to || g[1] <= from) continue
-    if (!best || g[1] - g[0] > best.ms) best = { start: g[0], end: g[1], ms: g[1] - g[0] }
-  }
-  return best
-}
+/** longest screen-off gap overlapping the night before `k` (phone.js), or null */
+const nightGap = (ctx, k) => longestNightGap(ctx.days?.[shift(k, -1)], ctx.days?.[k])
 
 // ---- per kind: (rule, ctx, k, live) where live = minute of day now if k is today, else null (whole day) ----
 function appLimit(rule, ctx, k, live) {
   const day = ctx.days?.[k], t = targets(rule, ctx)
   const used = (t.whole ? day.totalMs || 0 : appMs(day, t.pkgs)) / M
   const cap = rule.minutes
-  if (cap === 0) return used > GRACE ? res('broken', `${fmtMin(used)} used`) : res('ok', live != null ? 'Not opened today' : 'Not opened')
-  if (used > cap) return res('broken', `${fmtMin(used)} used · ${fmtMin(used - cap)} over`)
+  const app = soleApp(rule, ctx)
+  if (cap === 0) return used > GRACE ? res('broken', `${fmtMin(used)} used`, false, { over: used, app }) : res('ok', live != null ? 'Not opened today' : 'Not opened')
+  if (used > cap) return res('broken', `${fmtMin(used)} used · ${fmtMin(used - cap)} over`, false, { over: used - cap, app })
   return res(used >= cap * 0.8 ? 'risk' : 'ok', `${fmtMin(used)} used · ${fmtMin(cap - used)} left`)
 }
 
@@ -99,7 +88,7 @@ function appWindow(rule, ctx, k, live) {
   if (rule.before) {
     const end = mins(rule.before), to = live != null ? Math.min(live, end) : end
     const { used, approx } = live != null && live < end ? usedSoFar(rule, ctx, k) : usedIn(rule, ctx, k, DAY_START, to)
-    if (used > GRACE) return res('broken', `${name} used before ${fmtTime(rule.before)}`, approx)
+    if (used > GRACE) return res('broken', `${name} used before ${fmtTime(rule.before)}`, approx, { before: rule.before, name, app: soleApp(rule, ctx) })
     return res('ok', live != null && live < end ? `${fmtMin(end - live)} to go` : `Kept until ${fmtTime(rule.before)}`, approx)
   }
   const start = mins(rule.after)

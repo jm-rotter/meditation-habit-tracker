@@ -912,3 +912,9 @@ button.ag-item { border-radius: 12px; }
 /* feature: q-journal-prompts */
 .jp-row { align-items: center; gap: .5rem; flex-wrap: wrap; }
 .jp-text { flex: 1 1 12rem; min-width: 0; color: var(--muted, inherit); }
+
+/* feature: q-goals-checkin */
+.goal-entry + .goal-entry { border-top: 1px solid var(--border); }
+.goal-entry .row-item + .goal-checkin { margin-top: -.2rem; }
+.goal-checkin { display: grid; gap: .5rem; padding: 0 1rem .8rem 2.4rem; color: var(--muted); }
+.goal-checkin-btns { display: flex; flex-wrap: wrap; gap: .5rem; }

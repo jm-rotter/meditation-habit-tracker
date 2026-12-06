@@ -2,14 +2,14 @@
 import { useState } from 'react'
 import { useData } from './data.jsx'
 import Icon from './Icon.jsx'
-import Goals, { useGoals, statusLine, goalTitle } from './Goals.jsx'
+import Goals, { useGoals, statusLine, goalTitle, Checkin } from './Goals.jsx'
 
 const ORDER = { broken: 0, risk: 1, ok: 2, na: 3, off: 4 }
 const SHOWN = 3
 
 export default function GoalCard() {
   const { goals } = useData()
-  const { read } = useGoals()
+  const { read, today } = useGoals()
   const [open, setOpen] = useState(false)
   const active = goals.filter(g => !g.paused).map(g => ({ g, s: read(g).now }))
   // what needs attention first; rest days last
@@ -30,10 +30,13 @@ export default function GoalCard() {
           </button>
         )}
         {shown.map(({ g, s }) => (
-          <button key={g.id} className="row-item goal-trk" onClick={() => setOpen(true)}>
-            <span className={`goal-dot ${s.status}`} aria-hidden="true" />
-            <span className="grow"><b className="goal-title">{goalTitle(g.rule)}</b><span className="muted small block">{statusLine(s)}</span></span>
-          </button>
+          <div key={g.id} className="goal-entry">
+            <button type="button" className="row-item goal-trk" onClick={() => setOpen(true)}>
+              <span className={`goal-dot ${s.status}`} aria-hidden="true" />
+              <span className="grow"><b className="goal-title">{goalTitle(g.rule)}</b><span className="muted small block">{statusLine(s)}</span></span>
+            </button>
+            <Checkin g={g} s={s} today={today} />
+          </div>
         ))}
         {active.length > SHOWN && <button className="row-item link-row muted small" onClick={() => setOpen(true)}>+{active.length - SHOWN} more goals</button>}
       </div>
