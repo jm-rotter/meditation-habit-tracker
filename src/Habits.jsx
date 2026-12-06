@@ -19,6 +19,9 @@ import { useHabitStep, useHabitToggle } from './habitToggle.js'
 import { COUNT_MAX, GOAL_MAX, GOAL_MIN, UNIT_MAX, countOn, goalOf } from './habitAmount.js'
 import { isNative, phone as nativePhone } from './native.js'
 import { autoApps } from './habitAutoApps.js'
+import { autoLabel } from './habitInfer.js'
+import InferCard from './InferCard.jsx'
+const APPY = k => k === 'app' || k === 'limit'
 
 function HabitSheet({ habit, onClose }) {
   const { addHabit, updateHabit, removeHabit, settings, phone } = useData()
@@ -33,7 +36,7 @@ function HabitSheet({ habit, onClose }) {
   const [autoTime, setAutoTime] = useState(habit?.autoTime || '07:00')
   const [access, setAccess] = useState(true)
   const appList = useMemo(() => autoApps(phone), [phone])
-  useEffect(() => { if (isNative && auto === 'app') nativePhone.hasAccess().then(setAccess, () => {}) }, [auto])
+  useEffect(() => { if (isNative && APPY(auto)) nativePhone.hasAccess().then(setAccess, () => {}) }, [auto])
   const s0 = scheduleOf(habit)
   const [type, setType] = useState(s0.type)
   const [days, setDays] = useState(s0.days || [1, 3, 5])
@@ -48,10 +51,10 @@ function HabitSheet({ habit, onClose }) {
   const toggleDay = d => setDays(l => (l.includes(d) ? (l.length > 1 ? l.filter(x => x !== d) : l) : [...l, d].sort()))
   const save = async e => {
     e.preventDefault()
-    if (!name.trim() || (auto === 'app' && !autoApp)) return
+    if (!name.trim() || (APPY(auto) && !autoApp)) return
     const schedule = type === 'days' ? { type, days } : type === 'weekly' ? { type, count } : { type: 'daily' }
     const goal = amt && !auto ? { n: goalN, unit: unit.trim() || 'times' } : null // counts are kept either way
-    const data = { name: name.trim(), icon, color, auto: auto || null, autoApp: auto === 'app' ? autoApp || null : null, autoMin: auto === 'app' ? autoMin : null, autoHours: auto === 'sleep' ? autoHours : null, autoTime: auto === 'wake' ? autoTime : null, schedule, remind: remind || null, ...(goal || habit?.goal ? { goal } : {}) }
+    const data = { name: name.trim(), icon, color, auto: auto || null, autoApp: APPY(auto) ? autoApp || null : null, autoMin: APPY(auto) ? autoMin : null, autoHours: auto === 'sleep' ? autoHours : null, autoTime: auto === 'wake' || auto === 'off' ? autoTime : null, schedule, remind: remind || null, ...(goal || habit?.goal ? { goal } : {}) }
     habit ? updateHabit(habit.id, data) : addHabit(data)
     onClose()
     if (remind && remind !== habit?.remind && !(await ensureReminderPermission())) toast('Notifications are off. Allow them in system settings to get reminders.', { icon: '🔕', ms: 4500 })
@@ -100,15 +103,15 @@ function HabitSheet({ habit, onClose }) {
           {remind && <p className="muted small">{type === 'days' ? 'On your chosen days' : 'Every day'}, with a Done button right in the notification.</p>}
         </>}
         <h3 className="label">Tracking</h3>
-        <Chips options={['', ...Object.keys(AUTO_TYPES).filter(k => isNative || k !== 'app')]} value={auto} onChange={setAuto} render={k => (k ? AUTO_TYPES[k].label : 'Manual')} />
+        <Chips options={['', ...Object.keys(AUTO_TYPES).filter(k => isNative || !APPY(k))]} value={auto} onChange={k => { setAuto(k); if (k === 'off' && !habit?.autoTime) setAutoTime('22:00') }} render={k => (k ? AUTO_TYPES[k].label : 'Manual')} />
         <p className="muted small">{auto ? AUTO_TYPES[auto].hint + '. You can still tick it by hand.' : 'You tick it off yourself.'}</p>
-        {auto === 'app' && <div className="auto-cfg">
+        {APPY(auto) && <div className="auto-cfg">
           {!access && <div className="auto-need"><span className="grow">Needs phone usage access</span><button type="button" className="ghost small-btn" onClick={() => nativePhone.openSettings()}>Grant access</button></div>}
           {appList.length ? <select value={autoApp} onChange={e => setAutoApp(e.target.value)} aria-label="App">
             <option value="">Choose an app</option>
             {appList.map(a => <option key={a.pkg} value={a.pkg}>{a.label}</option>)}
           </select> : <p className="muted small">{access ? 'No apps seen yet. Open the Insights tab once to load them.' : 'Apps appear here after you grant access.'}</p>}
-          <div className="auto-step"><span className="muted small">Minutes a day</span><div className="stepper">
+          <div className="auto-step"><span className="muted small">{auto === 'limit' ? 'At most, minutes a day' : 'Minutes a day'}</span><div className="stepper">
             <button type="button" className="icon-btn" disabled={autoMin <= 5} onClick={() => setAutoMin(m => Math.max(5, m - 5))} aria-label="Fewer minutes">−</button>
             <b aria-live="polite">{autoMin}</b>
             <button type="button" className="icon-btn" disabled={autoMin >= 240} onClick={() => setAutoMin(m => Math.min(240, m + 5))} aria-label="More minutes"><Icon name="plus" size={18} stroke={2.4} /></button>
@@ -119,8 +122,8 @@ function HabitSheet({ habit, onClose }) {
           <b aria-live="polite">{autoHours}</b>
           <button type="button" className="icon-btn" disabled={autoHours >= 12} onClick={() => setAutoHours(h => Math.min(12, h + 0.5))} aria-label="More hours"><Icon name="plus" size={18} stroke={2.4} /></button>
         </div></div></div>}
-        {auto === 'wake' && <div className="auto-cfg"><div className="auto-step"><span className="muted small">Up by</span>
-          <input type="time" value={autoTime} onChange={e => setAutoTime(e.target.value)} aria-label="Up by time" /></div></div>}
+        {(auto === 'wake' || auto === 'off') && <div className="auto-cfg"><div className="auto-step"><span className="muted small">{auto === 'off' ? 'Phone down from' : 'Up by'}</span>
+          <input type="time" value={autoTime} onChange={e => setAutoTime(e.target.value)} aria-label={auto === 'off' ? 'Phone down from time' : 'Up by time'} /></div></div>}
         <div className="btn-row">
           {habit && <button type="button" className="danger" onClick={async () => { if (await confirm({ title: `Delete “${habit.name}”?`, body: 'Its history will be removed too.', danger: true, ok: 'Delete' })) { removeHabit(habit.id); onClose() } }}><Icon name="trash" size={18} /> Delete</button>}
           <button className="primary grow" type="submit">{habit ? 'Save' : 'Add habit'}</button>
@@ -221,7 +224,7 @@ function Heatmap({ h, done, onToggle, weekStart }) {
 }
 
 function HabitDetail({ habit: h, onClose, onEdit }) {
-  const { habitDone, settings, updateHabit } = useData()
+  const { habitDone, settings, updateHabit, phone } = useData()
   const { toast } = useUX()
   const toggle = useHabitToggle(), step = useHabitStep()
   const weekStart = weekStartOf(settings)
@@ -244,7 +247,7 @@ function HabitDetail({ habit: h, onClose, onEdit }) {
       <div className="hd-head" style={{ '--c': h.color }}>
         <span className="hd-icon">{h.icon}</span>
         <div className="grow"><h2 className="serif">{h.name}</h2>
-          <p className="muted small">{scheduleLabel(h)}{g ? ` · ${g.n} ${g.unit} a day` : ''}{isNative && h.remind ? ` · ⏰ ${h.remind}` : ''}{h.auto ? ' · auto-tracked' : ''}</p></div>
+          <p className="muted small">{scheduleLabel(h)}{g ? ` · ${g.n} ${g.unit} a day` : ''}{isNative && h.remind ? ` · ⏰ ${h.remind}` : ''}{h.auto ? ` · auto: ${autoLabel(h, phone.apps)}` : ''}</p></div>
       </div>
       {g && <div className="amt-today card" style={{ '--c': h.color }}>
         <span className="grow"><b>Today</b><span className="muted small block">{x >= g.n ? 'Goal reached ✓' : `${g.n - x} to go`}</span></span>
@@ -276,7 +279,7 @@ function HabitDetail({ habit: h, onClose, onEdit }) {
 }
 
 function HabitList() {
-  const { habits, habitDone, settings } = useData()
+  const { habits, habitDone, settings, phone } = useData()
   const toggle = useHabitToggle(), step = useHabitStep()
   const [sheet, setSheet] = useState(null)
   const [open, setOpen] = useState(null)
@@ -287,6 +290,7 @@ function HabitList() {
 
   return (
     <div>
+      <InferCard />
       <HabitSlipCard onEdit={setSheet} />
       <AIIdeas />
       <Suggestions />
@@ -303,7 +307,7 @@ function HabitList() {
               <div className="habit-top">
                 <button className="habit-main" onClick={() => setOpen(h.id)} aria-label={`Open ${h.name}`}>
                   <span className="habit-icon">{h.icon}</span>
-                  <span className="grow"><span className="habit-name">{h.name} {h.auto && <span className="tag auto">auto</span>}</span>
+                  <span className="grow"><span className="habit-name">{h.name} {h.auto && <span className="tag auto" title={`Ticks itself: ${autoLabel(h, phone.apps)}`}>auto · {autoLabel(h, phone.apps)}</span>}</span>
                     <span className="muted small"><Icon name="flame" size={13} fill /> {st.streak} {units} · {g ? `${x}/${g.n} ${g.unit} today · ${wp ? `${wp.done}/${wp.count} this week` : `${st.rate}% (30d)`}` : wp ? `${wp.count}/week · ${wp.done} this week` : `${s.type === 'days' ? scheduleLabel(h) : `best ${st.best}`} · ${st.rate}% (30d)`}{rests ? ` · ${rests} rest` : ''}</span></span>
                 </button>
                 {g

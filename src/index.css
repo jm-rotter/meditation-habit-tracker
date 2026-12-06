@@ -971,3 +971,10 @@ button.ag-item { border-radius: 12px; }
 .auto-cfg select, .auto-cfg input[type='time'] { min-height: 44px; }
 .auto-step { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
 .auto-need { display: flex; align-items: center; gap: .6rem; background: var(--surface2); border-radius: 12px; padding: .5rem .7rem; font-size: .9rem; }
+
+/* feature: q-auto-infer */
+.infer-card { margin-bottom: .9rem; display: grid; gap: .35rem; }
+.infer-card p { margin: 0; }
+.infer-title { font-weight: 650; line-height: 1.35; }
+.infer-card .slip-actions { margin-top: .4rem; }
+.habit-name .tag.auto { white-space: nowrap; vertical-align: 1px; }

@@ -48,4 +48,32 @@ t('other auto types and bad input never throw, return false', () => {
   assert.equal(autoDone({}, ctx, D), false)
   assert.equal(autoDone(null, null, D), false)
 })
+const hr = h => { const a = Array(24).fill(0); for (const [i, v] of Object.entries(h)) a[i] = v; return a }
+const PREV = '2026-12-04', NOW = at(12, 0)
+const c2 = {
+  now: NOW,
+  phoneDays: {
+    [PREV]: { available: true, hourly: hr({ 9: 30 * 60000, 21: 20 * 60000, 22: 2 * 60000 }), apps: { 'com.instagram.android': { ms: 25 * 60000 } } },
+    [D]: { available: true, hourly: hr({ 9: 5 * 60000 }), apps: { 'com.instagram.android': { ms: 5 * 60000 } } },
+  },
+}
+t('limit done on a past day under the app minutes', () => {
+  assert.equal(autoDone({ auto: 'limit', autoApp: 'com.instagram.android', autoMin: 30 }, c2, PREV), true)
+  assert.equal(autoDone({ auto: 'limit', autoApp: 'com.instagram.android', autoMin: 20 }, c2, PREV), false)
+})
+t('limit counts an unused app as under', () => assert.equal(autoDone({ auto: 'limit', autoApp: 'com.none', autoMin: 30 }, c2, PREV), true))
+t('limit is not judged today before 9 pm, nor on days without data', () => {
+  assert.equal(autoDone({ auto: 'limit', autoApp: 'com.instagram.android', autoMin: 30 }, c2, D), false)
+  assert.equal(autoDone({ auto: 'limit', autoApp: 'com.instagram.android', autoMin: 30 }, { ...c2, now: at(21, 30) }, D), true)
+  assert.equal(autoDone({ auto: 'limit', autoApp: 'com.instagram.android', autoMin: 30 }, c2, '2026-11-01'), false)
+})
+t('off: phone-free from a time counts use in the hours after it', () => {
+  assert.equal(autoDone({ auto: 'off', autoTime: '22:00' }, c2, PREV), true) // 2 min after 10 pm is under 5
+  assert.equal(autoDone({ auto: 'off', autoTime: '21:00' }, c2, PREV), false)
+})
+t('off is only judged once the day is over', () => {
+  assert.equal(autoDone({ auto: 'off', autoTime: '22:00' }, c2, D), false)
+  assert.equal(autoDone({ auto: 'off', autoTime: 'x' }, c2, PREV), false)
+  assert.equal(autoDone({ auto: 'off', autoTime: '22:00' }, { phoneDays: { [PREV]: { available: true } }, now: NOW }, PREV), false)
+})
 console.log(`${n} passed`)

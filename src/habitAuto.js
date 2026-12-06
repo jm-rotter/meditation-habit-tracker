@@ -8,6 +8,8 @@ export const AUTO_TYPES = {
   focus: { label: 'Focus 25 min', hint: 'Done after 25+ minutes of focus sessions' },
   journal: { label: 'Journal', hint: 'Done when you write a journal entry' },
   app: { label: 'Use an app', hint: 'Done when you use the app for your target minutes' },
+  limit: { label: 'App limit', hint: 'Done on days you use the app less than your minutes' },
+  off: { label: 'Phone down by', hint: 'Done when your phone stays down from this time until midnight' },
   sleep: { label: 'Sleep', hint: 'Done when you sleep at least your target hours' },
   wake: { label: 'Up by', hint: 'Done when your phone first wakes before this time' },
 }
