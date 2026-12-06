@@ -80,3 +80,4 @@ fills it in before starting agents. Each agent reads `CLAUDE.md` plus its own se
 | feat/q-planned-for-you | APPROVE (should-fix: auto-keep fired on any check-off/focus -> now only planned tasks, test added; nits: AI sentence asked once/day, planned + Now&next cards list same tasks) | merged; full gate green on 4600/9600 |
 | feat/q-play-policy | APPROVE (nits: !isFromPlay guards on web-only paths; exactAlarms/openAlarmSettings not yet reachable from Settings; dialog and settings round-trip unverified on device) | merged; full gate green on 4600/9600; android.yml not run (Merger A, native not built here) |
 | feat/q-onboarding-goals | APPROVE (nits: sentence splitter splits on abbreviations like "e.g."; confirm header generic "Start with 3 items"; finish() mapping not unit-tested) | merged; full gate green on 4600/9600 |
+| feat/q-app-habits | APPROVE (previous run) | already in trunk (via 7c39752); full gate green on 4600/9600 |
