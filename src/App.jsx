@@ -180,7 +180,7 @@ function Shell() {
     habits: <Habits initial={sub.habits} key={'hab' + (sub.habits || '')} />,
     focus: <FocusTab startFocus={setFocusRun} initial={sub.focus} key={'foc' + (sub.focus || '')} />,
     mind: <Meditate start={setPick} openProgram={setProgram} openSleep={() => setSleep(true)} />,
-    insights: <Insights initial={sub.insights} key={'ins' + (sub.insights || '')} openBlocker={() => setShowBlocker(true)} />,
+    insights: <Insights initial={sub.insights} key={'ins' + (sub.insights || '')} openBlocker={() => setShowBlocker(true)} go={go} />,
   }
   return (
     <div className="app">
