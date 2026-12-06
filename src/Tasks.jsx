@@ -1,17 +1,38 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useData, quadrantOf, QUADRANTS } from './data.jsx'
 import { Empty, Sheet } from './ui.jsx'
-import { bucketOf, completedBetween, dateOf, daysAgoTs, dayFor, keyOf, planSuggestions, plusDays, priorityOrder, todayOrder } from './taskDates.js'
+import { bucketOf, completedBetween, dateOf, daysAgoTs, dayFor, fmtTime, keyOf, planSuggestions, plusDays, priorityOrder, todayOrder } from './taskDates.js'
 import { TaskItem } from './TaskItem.jsx'
 import { useFocusOn, useRoundsByTask, useTaskAct } from './taskHooks.js'
 import { QuickAddInput } from './QuickAdd.jsx'
 import QuickAdd from './QuickAdd.jsx'
 import TaskEditor from './TaskEditor.jsx'
 import Icon from './Icon.jsx'
+import { logbook, logbookSize, logDay, searchTasks } from './taskSearch.js'
 
 const VIEWS = ['Today', 'Upcoming', 'Anytime', 'Matrix']
 const VIEW_KEY = 'ch.taskview'
 const DONE_PAGE = 25
+/** magnifier drawn like Icon.jsx (kept local so Icon.jsx stays untouched) */
+const SearchGlyph = ({ size = 17 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4.5 4.5" />
+  </svg>
+)
+
+/** a past completion of a repeating task: read-only, the live task shows elsewhere */
+function PastRow({ t, ts }) {
+  const hm = new Date(ts).toTimeString().slice(0, 5)
+  return (
+    <div className="trow-wrap" aria-label={`${t.title}, done at ${fmtTime(hm)}`}>
+      <div className="trow done past">
+        <span className="tcheck on" aria-hidden="true"><Icon name="check" size={14} stroke={3.2} /></span>
+        <span className="trow-body"><span className="trow-title">{t.title}</span>
+          <span className="trow-meta"><span className="tm"><Icon name="repeat" size={12} />{fmtTime(hm)}</span></span></span>
+      </div>
+    </div>
+  )
+}
 
 /** pick tasks for today: what's planned, then suggestions, then everything else */
 function PlanSheet({ tasks, today, onClose }) {
@@ -55,7 +76,13 @@ export default function Tasks({ startFocus }) {
   const [plan, setPlan] = useState(false)
   const [doneN, setDoneN] = useState(0)        // completed shown (0 = collapsed)
   const [over, setOver] = useState(null)
+  const [query, setQuery] = useState(null)     // null = search closed
+  const [addText, setAddText] = useState('')   // QuickAdd prefill (from "no results")
+  const searchBtn = useRef(null)
   const today = keyOf()
+  const q = query?.trim() || ''
+  const results = useMemo(() => searchTasks(tasks, q), [tasks, q])
+  const closeSearch = () => { setQuery(null); setTimeout(() => searchBtn.current?.focus(), 0) }
 
   const d = useMemo(() => {
     const tags = [...new Set(tasks.flatMap(t => t.tags || []))].sort()
@@ -71,10 +98,10 @@ export default function Tasks({ startFocus }) {
       if (k > horizon) later.push(t)
       else { if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t) }
     }
-    done.sort((x, y) => (y.doneAt || 0) - (x.doneAt || 0))
     const doneToday = done.filter(t => t.doneAt && keyOf(new Date(t.doneAt)) === today)
-    return { tags, b, groups: [...groups], later, done, doneToday, open: pick.filter(t => !t.done) }
+    return { tags, b, groups: [...groups], later, pick, logN: logbookSize(pick), doneToday, open: pick.filter(t => !t.done) }
   }, [tasks, tag, today])
+  const log = useMemo(() => (doneN ? logbook(d.pick, today, doneN) : []), [d.pick, today, doneN])
   const doneWeek = useMemo(() => completedBetween(tasks, daysAgoTs(7)), [tasks])
   const counts = { Today: d.b.today.length, Upcoming: d.b.upcoming.length, Anytime: d.b.anytime.length, Matrix: d.open.length }
 
@@ -98,11 +125,34 @@ export default function Tasks({ startFocus }) {
         ))}
       </div>
 
-      {d.tags.length > 0 && (
-        <div className="chips tag-filter" role="group" aria-label="Filter by tag">
-          {d.tags.map(x => <button key={x} className={`chip small-chip ${tag === x ? 'on' : ''}`} aria-pressed={tag === x} onClick={() => setTag(tag === x ? null : x)}>#{x}</button>)}
+      {query === null ? (
+        <div className="tv-head tsearch-row">
+          {d.tags.length > 0 ? (
+            <div className="chips tag-filter" role="group" aria-label="Filter by tag" style={{ flex: 1, minWidth: 0, margin: 0, paddingBottom: '.2rem' }}>
+              {d.tags.map(x => <button key={x} className={`chip small-chip ${tag === x ? 'on' : ''}`} aria-pressed={tag === x} onClick={() => setTag(tag === x ? null : x)}>#{x}</button>)}
+            </div>
+          ) : <span />}
+          <button ref={searchBtn} className="icon-btn sm" onClick={() => setQuery('')} aria-label="Search tasks"><SearchGlyph /></button>
+        </div>
+      ) : (
+        <div className="tv-head tsearch-row" role="search">
+          <input className="search" style={{ margin: 0, flex: 1, minWidth: 0 }} type="search" value={query} autoFocus autoComplete="off" enterKeyHint="search"
+            onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); closeSearch() } }}
+            placeholder="Search titles, notes, #tags…" aria-label="Search tasks" maxLength={200} />
+          <button className="icon-btn sm" onClick={closeSearch} aria-label="Close search"><Icon name="x" size={17} /></button>
         </div>
       )}
+
+      {q && <>
+        <p className="muted small tv-sub" aria-live="polite">{results.length ? `${results.length} ${results.length === 1 ? 'task' : 'tasks'}` : 'No matches'}</p>
+        {results.length === 0 && <>
+          <Empty emoji="🔍" title="Nothing found" text="Try fewer words, or capture it now." />
+          <div className="btn-row"><button className="primary grow" onClick={() => { setAddText(q); setAdding({}) }}>Add “{q.length > 30 ? q.slice(0, 29) + '…' : q}” as a task</button></div>
+        </>}
+        <div className="tlist">{results.map(t => row(t, t.done ? { snooze: false } : {}))}</div>
+      </>}
+
+      {!q && <>
 
       {view === 'Today' && <>
         <div className="tv-head">
@@ -143,16 +193,22 @@ export default function Tasks({ startFocus }) {
         <p className="muted small center">Tap a task to edit · drag between boxes on desktop</p>
       </>}
 
-      {d.done.length > 0 && (
-        <div className="tgroup">
-          <button className="link" onClick={() => setDoneN(n => (n ? 0 : DONE_PAGE))}>{doneN ? 'Hide' : 'Show'} completed ({d.done.length})</button>
-          {doneN > 0 && <div className="tlist">{d.done.slice(0, doneN).map(t => row(t, { snooze: false }))}</div>}
-          {doneN > 0 && d.done.length > doneN && <button className="link" onClick={() => setDoneN(n => n + DONE_PAGE * 2)}>Show more</button>}
+      {d.logN > 0 && (
+        <div className="tgroup logbook">
+          <button className="link" onClick={() => setDoneN(n => (n ? 0 : DONE_PAGE))} aria-expanded={doneN > 0}>{doneN ? 'Hide' : 'Show'} logbook ({d.logN} done)</button>
+          {log.map(([k, es]) => (
+            <div key={k} className="tgroup">
+              <div className="tgroup-head"><b>{logDay(k, today)}</b><span>{es.length} done</span></div>
+              <div className="tlist">{es.map(e => (e.past ? <PastRow key={`${e.t.id}-${e.ts}`} t={e.t} ts={e.ts} /> : row(e.t, { snooze: false })))}</div>
+            </div>
+          ))}
+          {doneN > 0 && d.logN > doneN && <button className="link" onClick={() => setDoneN(n => n + DONE_PAGE * 2)}>Show more</button>}
         </div>
       )}
+      </>}
 
       {edit && <TaskEditor task={edit.preset ? null : edit} preset={edit.preset} onClose={() => setEdit(null)} />}
-      {adding && <QuickAdd defaults={adding} onClose={() => setAdding(null)} />}
+      {adding && <QuickAdd defaults={adding} initialText={addText} onClose={() => { setAdding(null); setAddText('') }} />}
       {plan && <PlanSheet tasks={tasks} today={today} onClose={() => setPlan(false)} />}
     </div>
   )
