@@ -111,7 +111,6 @@ export function DataProvider({ children }) {
       adaptDismiss: id => setAdapt(a => ({ ...a, dismissed: { ...(a.dismissed || {}), [id]: Date.now() } })),
       adaptLog: entry => setAdapt(a => ({ ...a, log: [...(a.log || []), { ts: Date.now(), ...entry }].slice(-50) })),
       adaptMarkUndone: ts => setAdapt(a => ({ ...a, log: (a.log || []).map(e => (e.ts === ts ? { ...e, undone: true } : e)) })),
-      restoreSuggestions: () => setSuggest(s => ({ ...s, hidden: {} })),
       setMixState: patch => setMix(s => ({ ...s, ...patch })),
       addSession: s => setSessions(list => [...list, { id: uid(), date: dayKey(), ts: Date.now(), ...s }]),
       setMood: v => setMoods(m => ({ ...m, [dayKey()]: v })),

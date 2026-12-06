@@ -23,6 +23,3 @@ export function habitSlip(habits, done, today = dayKey()) {
   }
   return out.sort((a, b) => b.missed - a.missed)
 }
-
-/** the habit currently paused (through today or later), so the card can offer Resume; old data has no pause fields */
-export const pausedHabit = (habits, today = dayKey()) => (habits || []).find(h => h.pausedUntil && h.pausedUntil >= today) || null
