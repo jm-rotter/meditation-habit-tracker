@@ -7,6 +7,17 @@ export const RELEASES_URL = 'https://github.com/jm-rotter/meditation-habit-track
 export const isAndroidWeb = !isNative && typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)
 const PhoneUsage = isNative ? registerPlugin('PhoneUsage') : null
 const safe = p => (p ? p.catch(() => null) : Promise.resolve(null))
+const AppInfo = isNative ? registerPlugin('AppInfo') : null
+const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v) } catch { return null } }
+
+/**
+ * Install source (AppInfoPlugin.java): 'play' | 'sideload' | 'web'. Older native builds without the plugin
+ * report 'sideload'. Play builds must not offer APK downloads or updates.
+ */
+export const installSource = async () => (isNative ? (await safe(AppInfo.installSource()))?.source || 'sideload' : 'web')
+// Sync flag for render guards: last known answer (cached across launches), refreshed once at startup.
+export let isFromPlay = isNative && ls('ch.installSource') === 'play'
+if (isNative) installSource().then(s => { isFromPlay = s === 'play'; ls('ch.installSource', s) })
 
 /**
  * Phone usage (PhoneUsagePlugin.java). On web every call resolves to an empty answer.
@@ -45,9 +56,14 @@ export const focusTimer = {
     if (!isNative) return false
     const { LocalNotifications } = await import('@capacitor/local-notifications')
     const p = await LocalNotifications.checkPermissions().catch(() => null)
-    if (p?.display === 'granted') return true
-    return (await LocalNotifications.requestPermissions().catch(() => null))?.display === 'granted'
+    const ok = p?.display === 'granted' || (await LocalNotifications.requestPermissions().catch(() => null))?.display === 'granted'
+    // Android 12+: explain "Alarms & reminders" once; without it the round-end alarm is inexact and may ring a little late
+    if (ok && !ls('ch.exactAlarmAsked')) { const r = await safe(AppInfo.promptExactAlarm()); if (r?.prompted) ls('ch.exactAlarmAsked', '1') }
+    return ok
   },
+  /** true when the round-end alarm can ring exactly (always true on web, old Android, or builds without AppInfo) */
+  exactAlarms: async () => (isNative ? (await safe(AppInfo.exactAlarmStatus()))?.granted ?? true : true),
+  openAlarmSettings: () => safe(AppInfo?.openExactAlarmSettings()),
 }
 
 // ---- home-screen widget ----
