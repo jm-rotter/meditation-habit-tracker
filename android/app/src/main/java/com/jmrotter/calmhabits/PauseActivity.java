@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -86,6 +87,10 @@ public class PauseActivity extends Activity {
         col.addView(buttons, new LinearLayout.LayoutParams(-1, -2));
         renderButtons();
         setContentView(root);
+        // Android 16 (target 36) no longer calls onBackPressed(): back goes through OnBackInvokedCallback.
+        // Older targets/devices ignore this registration and keep calling onBackPressed(), so it never fires twice.
+        if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::closeByBack);
         h.postDelayed(countdown, 1000);
     }
 
@@ -145,5 +150,6 @@ public class PauseActivity extends Activity {
     @Override protected void onPause() { super.onPause(); visible = false; }
     @Override protected void onDestroy() { h.removeCallbacksAndMessages(null); if (breath != null) breath.cancel(); visible = false; super.onDestroy(); }
     @SuppressWarnings("deprecation")
-    @Override public void onBackPressed() { BlockerPrefs.bump(this, pkg, "closed"); goHome(); }
+    @Override public void onBackPressed() { closeByBack(); }
+    private void closeByBack() { BlockerPrefs.bump(this, pkg, "closed"); goHome(); }
 }
