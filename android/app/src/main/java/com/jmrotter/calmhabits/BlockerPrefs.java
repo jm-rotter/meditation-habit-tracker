@@ -7,8 +7,13 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Date;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /** Persistent blocker config, allow-windows and daily stats (shared by service, pause screen and plugin). */
 final class BlockerPrefs {
@@ -22,15 +27,89 @@ final class BlockerPrefs {
     static boolean enabled(Context c) { return config(c).optBoolean("enabled", false); }
 
     /** {pkg -> {label, limit}} for the chosen apps */
-    static JSONObject appMap(Context c) {
+    static JSONObject appMap(Context c) { return appMap(config(c)); }
+    static JSONObject appMap(JSONObject cfg) {
         JSONObject out = new JSONObject();
-        JSONArray a = config(c).optJSONArray("apps");
+        JSONArray a = cfg.optJSONArray("apps");
         if (a == null) return out;
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
             if (o != null) try { out.put(o.optString("pkg"), o); } catch (Exception ignored) {}
         }
         return out;
+    }
+
+    /** A goal rule enforced by the blocker: a time window ("no Instagram before 11:00") or a shared daily limit. */
+    static final class Block {
+        final Set<String> pkgs = new HashSet<>();
+        int from = -1, to = -1, minutes = 0; // minutes of day for windows; daily minutes for limits
+        Set<Integer> days = null;             // 0 = Sunday; null = every day
+        String text = "", toText = "";
+
+        private boolean on(int dow) { return days == null || days.contains(dow); }
+        /** window holding now? to < from wraps past midnight and belongs to the day it started */
+        boolean activeAt(Calendar c) {
+            if (from < 0 || to < 0 || from == to) return false;
+            int now = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE), dow = c.get(Calendar.DAY_OF_WEEK) - 1;
+            if (from < to) return now >= from && now < to && on(dow);
+            return (now >= from && on(dow)) || (now < to && on((dow + 6) % 7));
+        }
+        boolean today(Calendar c) { return on(c.get(Calendar.DAY_OF_WEEK) - 1); }
+    }
+
+    /** Parsed config, cached by its JSON string so the 700 ms tick doesn't re-parse it. */
+    static final class Parsed {
+        final JSONObject cfg, apps;
+        final List<Block> windows = new ArrayList<>(), limits = new ArrayList<>();
+        final Set<String> watched = new HashSet<>(); // chosen apps + every goal-enforced package
+        Parsed(JSONObject cfg) {
+            this.cfg = cfg;
+            apps = appMap(cfg);
+            for (java.util.Iterator<String> it = apps.keys(); it.hasNext(); ) watched.add(it.next());
+            read(cfg.optJSONArray("windows"), windows, true);
+            read(cfg.optJSONArray("limits"), limits, false);
+        }
+        private void read(JSONArray a, List<Block> out, boolean window) {
+            if (a == null) return;
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                Block b = new Block();
+                JSONArray p = o.optJSONArray("pkgs");
+                if (p != null) for (int j = 0; j < p.length(); j++) { String s = p.optString(j, ""); if (!s.isEmpty()) b.pkgs.add(s); }
+                JSONArray d = o.optJSONArray("days");
+                if (d != null) { b.days = new HashSet<>(); for (int j = 0; j < d.length(); j++) b.days.add(d.optInt(j, -1)); }
+                b.text = o.optString("text", "");
+                if (window) { b.from = hm(o.optString("from", "")); b.to = hm(o.optString("to", "")); b.toText = o.optString("to", ""); if (b.from < 0 || b.to < 0) continue; }
+                else { b.minutes = o.optInt("minutes", 0); if (b.minutes <= 0) continue; }
+                if (b.pkgs.isEmpty()) continue;
+                out.add(b); watched.addAll(b.pkgs);
+            }
+        }
+        /** the first window holding for pkg now, or null */
+        Block window(String pkg, Calendar c) {
+            for (Block b : windows) if (b.pkgs.contains(pkg) && b.activeAt(c)) return b;
+            return null;
+        }
+    }
+    private static String parsedSrc = null;
+    private static Parsed parsed = null;
+    static synchronized Parsed parsed(Context c) {
+        String s = p(c).getString("config", "{}");
+        if (parsed == null || !s.equals(parsedSrc)) {
+            JSONObject cfg;
+            try { cfg = new JSONObject(s); } catch (Exception e) { cfg = new JSONObject(); }
+            parsed = new Parsed(cfg); parsedSrc = s;
+        }
+        return parsed;
+    }
+    /** "HH:MM" -> minutes of day (24:00 allowed as end of day), or -1 */
+    static int hm(String s) {
+        try {
+            String[] p = s.split(":");
+            int h = Integer.parseInt(p[0]), m = Integer.parseInt(p[1]);
+            return p.length == 2 && h >= 0 && m >= 0 && m < 60 && h * 60 + m <= 24 * 60 ? h * 60 + m : -1;
+        } catch (Exception e) { return -1; }
     }
 
     static long allowUntil(Context c, String pkg) { return p(c).getLong("allow_" + pkg, 0); }

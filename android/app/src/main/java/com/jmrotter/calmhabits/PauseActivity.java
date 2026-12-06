@@ -50,10 +50,17 @@ public class PauseActivity extends Activity {
         col.setPadding(dp(28), dp(56), dp(28), dp(36));
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
-        TextView title = text(mode.equals("limit") ? "Daily limit reached" : mode.equals("focus") ? "You’re in a focus session" : "Take a breath", 26, true);
+        String goal = in.getStringExtra("goal"), until = in.getStringExtra("until");
+        int once = in.getIntExtra("once", 0);
+        String head;
+        if (mode.equals("window")) head = "24:00".equals(until) ? label + " is off today" : label + " opens at " + clock(until);
+        else head = mode.equals("limit") ? "Daily limit reached" : mode.equals("focus") ? "You’re in a focus session" : "Take a breath";
+        TextView title = text(head, 26, true);
         col.addView(title);
         String msg;
-        if (mode.equals("limit")) msg = "You’ve used " + label + " for " + used + " min today (limit " + limit + " min).";
+        String why = (goal != null && !goal.isEmpty() ? "\nYour goal: " + goal : "") + (once > 0 ? "\nJust this once: " + once + "× today" : "");
+        if (mode.equals("window")) msg = "Breathe instead?" + why;
+        else if (mode.equals("limit")) msg = "You’ve used " + label + " for " + used + " min today (limit " + limit + " min)." + why;
         else if (mode.equals("focus")) msg = label + " is blocked until your focus round ends.";
         else msg = "You’re about to open " + label + (opens > 1 ? " (" + opens + "× today)" : "") + ".\nIs this what you want to do right now?";
         sub = text(msg, 16, false); sub.setAlpha(.8f); sub.setPadding(0, dp(12), 0, 0);
@@ -97,8 +104,19 @@ public class PauseActivity extends Activity {
         }
     };
 
+    /** "11:00" -> the phone's own time format (11:00 AM or 11:00) */
+    private String clock(String hhmm) {
+        try {
+            String[] p = hhmm.split(":");
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.set(java.util.Calendar.HOUR_OF_DAY, Integer.parseInt(p[0])); c.set(java.util.Calendar.MINUTE, Integer.parseInt(p[1]));
+            return android.text.format.DateFormat.getTimeFormat(this).format(c.getTime());
+        } catch (Exception e) { return hhmm == null ? "" : hhmm; }
+    }
+
     private void renderButtons() {
         buttons.removeAllViews();
+        if (mode.equals("window")) { renderWindowButtons(); return; }
         Button close = button(mode.equals("pause") ? "I don’t need " + label : "Close " + label, true);
         close.setOnClickListener(v -> { BlockerPrefs.bump(this, pkg, "closed"); goHome(); });
         buttons.addView(close);
@@ -109,11 +127,33 @@ public class PauseActivity extends Activity {
         open.setEnabled(left <= 0); open.setAlpha(left <= 0 ? 1f : .45f);
         open.setOnClickListener(v -> {
             BlockerPrefs.bump(this, pkg, "opened");
+            if (mode.equals("limit")) BlockerPrefs.bump(this, pkg, "once");
             BlockerPrefs.allow(this, pkg, System.currentTimeMillis() + (mode.equals("limit") ? 5 : allowMin) * 60_000L);
             finish();
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(10);
         buttons.addView(open, lp);
+    }
+
+    /** a goal's time window: breathe instead (opens the app's breathing screen), or a counted 5-minute escape */
+    private void renderWindowButtons() {
+        Button breathe = button("Breathe instead", true);
+        breathe.setOnClickListener(v -> {
+            BlockerPrefs.bump(this, pkg, "closed");
+            Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("calmhabits://breathe"), this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try { startActivity(i); finish(); } catch (Exception e) { goHome(); }
+        });
+        buttons.addView(breathe);
+        Button once = button(left > 0 ? "Just this once in " + left + "s" : "Just this once (5 min)", false);
+        once.setEnabled(left <= 0); once.setAlpha(left <= 0 ? 1f : .45f);
+        once.setOnClickListener(v -> {
+            BlockerPrefs.bump(this, pkg, "opened");
+            BlockerPrefs.bump(this, pkg, "once");
+            BlockerPrefs.allow(this, pkg, System.currentTimeMillis() + 5 * 60_000L);
+            finish();
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(10);
+        buttons.addView(once, lp);
     }
 
     private void goHome() {

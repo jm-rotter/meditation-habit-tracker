@@ -9,7 +9,7 @@ import { dayKey } from './store.js'
 import { isDue } from './habitStats.js'
 import { parseGoalDetailed, describeRule } from './goalParse.js'
 import { checkin } from './goalCheckin.js'
-import BlockerSetup from './Blocker.jsx'
+import BlockerSetup, { EnforceGoal } from './Blocker.jsx'
 import { goalStatus, goalHistory, statusWord, historyLine } from './goalEval.js'
 
 // the sleep log is a separate feature: use it when it's there
@@ -146,6 +146,7 @@ function GoalItem({ g, info, onEdit }) {
           {!g.paused && line && <span className="muted small goal-hist"><WeekDots days={info.hist.days} />{line}</span>}
         </div>
       </div>
+      <EnforceGoal g={g} />
       <div className="goal-actions">
         <button type="button" className="icon-btn sm" onClick={() => onEdit(g.id)} aria-label={`Edit goal: ${words}`}><Icon name="edit" size={16} /></button>
         <button type="button" className="icon-btn sm" onClick={pause} aria-label={`${g.paused ? 'Resume' : 'Pause'} goal: ${words}`}><Icon name={g.paused ? 'play' : 'pause'} size={16} /></button>
