@@ -11,7 +11,6 @@ import { APK_URL, isAndroidWeb, isFromPlay, isNative } from './native.js'
 import { isDue, scheduleLabel, scheduleOf, weekStartOf } from './habitStats.js'
 import { useHabitStep, useHabitToggle } from './habitToggle.js'
 import { countOn, goalOf } from './habitAmount.js'
-import TunedCard from './Tuned.jsx'
 import TodayTasks from './TodayTasks.jsx'
 import Agenda from './Agenda.jsx'
 import SleepCheckin from './SleepCheckin.jsx'
@@ -21,7 +20,7 @@ import PlannedCard from './PlannedCard.jsx'
 const FOCUS_TARGET = 50
 const HOME_HABITS = 6
 
-export default function Home({ start, go, openSettings, openProgram, openSleep, startFocus, breathe, openCoach }) {
+export default function Home({ start, go, openSettings, openProgram, startFocus, openCoach }) {
   const { settings, updateSettings, todayMinutes, todayFocus, streak, moods, moodTags, setMood, toggleMoodTag, habits, habitDone, programs, phone } = useData()
   const today = dayKey()
   const h = new Date().getHours()
@@ -63,14 +62,6 @@ export default function Home({ start, go, openSettings, openProgram, openSleep, 
       <TodaySummary habits={{ done: doneHabits, total: dueHabits.length }} mindMin={todayMinutes} focusMin={todayFocus} mindGoal={settings.goal} focusGoal={FOCUS_TARGET} streak={streak} screenMs={screen} allHabits={habits.length} go={go} />
 
       <SleepCheckin />
-      <div className="quick-row">
-        <button className="quick-pill" onClick={breathe} aria-label="Breathe for one minute"><span>🌬️</span> Breathe</button>
-        <button className="quick-pill" onClick={openSleep}><span>🌙</span> Sleep</button>
-        <button className="quick-pill" onClick={() => go('habits', 'Journal')}><span>✍️</span> Journal</button>
-      </div>
-
-      <TunedCard />
-
       <h2 className="section">{mood ? 'Today you feel' : 'How are you feeling?'}</h2>
       <div className="moods">
         {MOODS.map(([e, l], i) => (

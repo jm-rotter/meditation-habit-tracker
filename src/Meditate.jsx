@@ -12,6 +12,7 @@ import WindDownCard from './WindDownCard.jsx'
 
 const TIME_LABEL = { any: 'Any', 5: '5 min', 10: '10 min', '15+': '15+ min' }
 const KIND_LABEL = { breath: 'Breath', silent: 'Timer' }
+const BROWSE = [...CATEGORIES, 'Breathing', 'Unguided']
 const range = d => `${d[0]}${d.length > 1 ? `–${d[d.length - 1]}` : ''} min`
 
 export function SessionSheet({ item, onClose, onBegin, initialMinutes }) {
@@ -113,7 +114,6 @@ export default function Meditate({ start, openProgram, openSleep }) {
   const [time, setTime] = useState('any')
   const inCat = MEDITATIONS.filter(m => cat === 'All' ? m.category !== 'Stories' : m.category === cat)
   const guided = inCat.filter(m => fitsTime(m, time))
-  const stories = MEDITATIONS.filter(m => m.category === 'Stories')
   const mk = (m, kind) => ({ ...m, kind })
   const tag = m => `${m.category} · ${range(m.durations)}`
   const cont = useMemo(() => continueProgram(programs, PROGRAMS, dayKey()), [programs])
@@ -135,31 +135,25 @@ export default function Meditate({ start, openProgram, openSleep }) {
           <Icon name="chevron" />
         </button>
       </>}
-      <h2 className="section">Sessions</h2>
-      <Chips options={CATEGORIES} value={cat} onChange={setCat} />
-      <div className="time-chips" role="group" aria-label="Session length">
-        <Chips options={TIME_BUCKETS} value={time} onChange={setTime} render={t => TIME_LABEL[t]} />
-      </div>
-      {guided.length ? (
-        <div className="grid-cards">
-          {guided.map(m => <Card key={m.id} item={m} tag={tag(m)} onClick={() => start(mk(m, 'guided'))} />)}
-        </div>
-      ) : (
-        <div className="fy-empty">
-          <Empty emoji="🕊️" title="Nothing at this length" text={`No ${cat === 'All' ? '' : `${cat.toLowerCase()} `}sessions fit ${TIME_LABEL[time].toLowerCase()}. Try another length or category.`} />
-          <button type="button" className="ghost" onClick={reset}>Show all</button>
-        </div>
-      )}
-      {cat === 'All' && <>
-        <h2 className="section">Sleep stories</h2>
-        <div className="hscroll">{stories.map(m => <Card key={m.id} item={m} tag={tag(m)} onClick={() => start(mk(m, 'guided'))} />)}</div>
-        <h2 className="section">Breathing</h2>
-        <div className="hscroll">
-          {BREATHING.map(b => <Card key={b.id} item={b} tag="Breathing" onClick={() => start(mk(b, 'breath'))} />)}
-        </div>
-        <h2 className="section">Unguided</h2>
-        <Card item={SILENT} tag="Timer" onClick={() => start(mk(SILENT, 'silent'))} />
-      </>}
+      <h2 className="section">Browse</h2>
+      <Chips options={BROWSE} value={cat} onChange={c => { setCat(c); if (c === 'Breathing' || c === 'Unguided') setTime('any') }} />
+      {cat === 'Breathing' ? <div className="grid-cards">{BREATHING.map(b => <Card key={b.id} item={b} tag="Breathing" onClick={() => start(mk(b, 'breath'))} />)}</div>
+        : cat === 'Unguided' ? <Card item={SILENT} tag="Timer" onClick={() => start(mk(SILENT, 'silent'))} />
+        : <>
+          <div className="time-chips" role="group" aria-label="Session length">
+            <Chips options={TIME_BUCKETS} value={time} onChange={setTime} render={t => TIME_LABEL[t]} />
+          </div>
+          {guided.length ? (
+            <div className="grid-cards">
+              {guided.map(m => <Card key={m.id} item={m} tag={tag(m)} onClick={() => start(mk(m, 'guided'))} />)}
+            </div>
+          ) : (
+            <div className="fy-empty">
+              <Empty emoji="🕊️" title="Nothing at this length" text={`No ${cat === 'All' ? '' : `${cat.toLowerCase()} `}sessions fit ${TIME_LABEL[time].toLowerCase()}. Try another length or category.`} />
+              <button type="button" className="ghost" onClick={reset}>Show all</button>
+            </div>
+          )}
+        </>}
     </section>
   )
 }
