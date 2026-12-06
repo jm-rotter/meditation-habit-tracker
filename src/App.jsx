@@ -24,8 +24,9 @@ import { blocker as nativeBlocker, initNative, isNative, setStatusBar, updateWid
 import { dayKey } from './store.js'
 import { widgetPayload } from './widgetData.js'
 import { listenHabitReminders, syncHabitReminders } from './habitReminders.js'
-import { syncDigest } from './digestNotify.js' // feature: q-daily-digest
+import { syncDigest, NOTIFY_EVENT } from './digestNotify.js' // feature: q-daily-digest
 import { quietOf } from './digest.js'
+import { briefTime } from './notifyTimes.js'
 import { bedOf, listenBedtimeNudge, syncBedtimeNudge } from './bedtimeNudge.js' // feature: q-bedtime-nudge
 import { reslotMessage, reslotMissed, rollMessage, rollMorning } from './autoRoll.js' // feature: q-auto-reschedule
 import { agendaFor } from './agenda.js'
@@ -127,14 +128,16 @@ function Shell() {
   // per-habit reminders: reschedule when anything that shapes them changes; Done action ticks the habit
   const reminderSig = JSON.stringify(habits.map(h => [h.id, h.remind, h.schedule, h.name, h.icon, h.pausedFrom, h.pausedUntil]))
   // feature: q-daily-digest. quiet hours hold per-item reminders; the digest is rescheduled whenever its content changes
-  const quiet = quietOf(settings), quietSig = quiet ? `${quiet.from}-${quiet.to}` : ''
+  const times = { sleep: data.sleep, phoneDays: phone.days, now: new Date() }, quiet = quietOf(settings, times), quietSig = quiet ? `${quiet.from}-${quiet.to}` : ''
   useEffect(() => { if (isNative) syncHabitReminders(habits, quiet) }, [reminderSig, quietSig]) // eslint-disable-line react-hooks/exhaustive-deps
   const taskSig = JSON.stringify(tasks.filter(t => t.time && !t.done).map(t => [t.id, t.title, t.due, t.time, t.subtasks?.length]))
   useEffect(() => { if (isNative) syncTaskReminders(tasks, quiet) }, [taskSig, quietSig]) // eslint-disable-line react-hooks/exhaustive-deps
-  const digestSig = !settings.digest ? '' : JSON.stringify([settings.digestTime, settings.weekStartsMonday, todayKey,
+  const [permTick, setPermTick] = useState(0)
+  useEffect(() => { const f = () => setPermTick(n => n + 1); window.addEventListener(NOTIFY_EVENT, f); return () => window.removeEventListener(NOTIFY_EVENT, f) }, [])
+  const digestSig = !settings.digest ? '' : JSON.stringify([permTick, briefTime(times), settings.weekStartsMonday, todayKey,
     tasks.filter(t => !t.done).map(t => [t.id, t.due, t.today]), habits.map(h => [h.id, h.schedule, h.pausedFrom, h.pausedUntil, h.skip, h.done && Object.keys(h.done).slice(-14)]),
     data.goals.map(g => [g.id, g.rule, g.paused]), Object.keys(data.sleep || {}).length, !!data.sleep?.[todayKey]])
-  useEffect(() => { if (isNative) syncDigest({ settings, tasks, habits, goals: data.goals, sleep: data.sleep, habitDone }) }, [digestSig]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (isNative) syncDigest({ settings, tasks, habits, goals: data.goals, sleep: data.sleep, phoneDays: phone.days, habitDone }) }, [digestSig]) // eslint-disable-line react-hooks/exhaustive-deps
   // feature: q-bedtime-nudge: reschedule when the setting or the suggested bedtime changes; tapping opens the Sleep sheet
   const bedSig = settings.bedNudge?.on ? bedOf(settings.bedNudge, data.sleep, settings.sleepTarget || 8) : ''
   useEffect(() => { syncBedtimeNudge(settings, data.sleep) }, [bedSig, !!settings.bedNudge?.on]) // eslint-disable-line react-hooks/exhaustive-deps
