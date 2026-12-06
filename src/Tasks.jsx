@@ -13,6 +13,10 @@ import { logbook, logbookSize, logDay, searchTasks } from './taskSearch.js'
 import { buildTask } from './taskParse.js'
 import { planLoad } from './planLoad.js'
 import { fmtSpan } from './timelog.js'
+import WeekStrip from './WeekStrip.jsx'
+import { spreadWeek, weekLoad } from './weekPlan.js'
+import { movePatch } from './moveDay.js'
+import { useUX } from './ux.jsx'
 
 const VIEWS = ['Today', 'Upcoming', 'Anytime', 'Matrix']
 const VIEW_KEY = 'ch.taskview'
@@ -91,8 +95,34 @@ function PlanSheet({ tasks, today, onClose }) {
   )
 }
 
+/** preview of "Spread my week": the moves, then one Apply with Undo */
+function SpreadSheet({ moves, tasks, today, onClose }) {
+  const { updateTask, restoreTasks } = useData()
+  const { toast } = useUX()
+  const byId = new Map(tasks.map(t => [t.id, t]))
+  const dn = k => dateOf(k).toLocaleDateString(undefined, { weekday: 'short' })
+  const apply = () => {
+    const snaps = moves.map(m => byId.get(m.id))
+    for (const m of moves) updateTask(m.id, movePatch(byId.get(m.id), m.to, today))
+    toast(`Spread ${plural(moves.length, 'task')} across your week`, { icon: '🗓️', action: { label: 'Undo', onClick: () => restoreTasks(snaps) } })
+    onClose()
+  }
+  return (
+    <Sheet title="Spread my week" onClose={onClose}>
+      {moves.length === 0 ? <p className="muted">Your week looks balanced.</p> : <>
+        <p className="muted small">Moves tasks without a time off days with more than 4 h planned.</p>
+        <ul className="wk-moves">{moves.map(m => <li key={m.id}><span>{byId.get(m.id).title}</span><span>{dn(m.from)} to {dn(m.to)}</span></li>)}</ul>
+      </>}
+      <div className="btn-row">
+        {moves.length > 0 && <button type="button" className="primary grow" onClick={apply}>Move {plural(moves.length, 'task')}</button>}
+        <button type="button" className="ghost grow" onClick={onClose}>{moves.length ? 'Cancel' : 'Close'}</button>
+      </div>
+    </Sheet>
+  )
+}
+
 export default function Tasks({ startFocus }) {
-  const { tasks, updateTask } = useData()
+  const { tasks, updateTask, settings } = useData()
   const act = useTaskAct()
   const focusOn = useFocusOn(startFocus)
   const rounds = useRoundsByTask()
@@ -102,6 +132,8 @@ export default function Tasks({ startFocus }) {
   const [edit, setEdit] = useState(null)       // task being edited, or { preset } for a new one
   const [adding, setAdding] = useState(null)   // QuickAdd sheet defaults
   const [plan, setPlan] = useState(false)
+  const [selDay, setSelDay] = useState(null)   // Upcoming: day filter from the week strip
+  const [spread, setSpread] = useState(false)
   const [doneN, setDoneN] = useState(0)        // completed shown (0 = collapsed)
   const [over, setOver] = useState(null)
   const [query, setQuery] = useState(null)     // null = search closed
@@ -139,6 +171,8 @@ export default function Tasks({ startFocus }) {
   )
   const load = usePlanLoad(d.pick, today) // follows the tag filter, like the counts beside it
   const log = useMemo(() => (doneN ? logbook(d.pick, today, doneN) : []), [d.pick, today, doneN])
+  const week = useMemo(() => weekLoad(d.pick, today, settings.focusLen), [d.pick, today, settings.focusLen])
+  const moves = useMemo(() => spreadWeek(d.pick, today, { focusLen: settings.focusLen }), [d.pick, today, settings.focusLen])
   const doneWeek = useMemo(() => completedBetween(tasks, daysAgoTs(7)), [tasks])
   const counts = { Today: d.b.today.length, Upcoming: d.b.upcoming.length, Anytime: d.b.anytime.length, Matrix: d.open.length }
 
@@ -210,15 +244,26 @@ export default function Tasks({ startFocus }) {
       </>}
 
       {view === 'Upcoming' && <>
-        {d.b.upcoming.length === 0 && <Empty emoji="🗓️" title="Nothing scheduled" text="Type a date when you add a task: “fri”, “dec 24”, “in 3 days”." />}
-        {d.groups.map(([k, items]) => (
+        <WeekStrip week={week} sel={selDay} onSel={setSelDay} today={today} />
+        {selDay && <div className="tv-head"><b>{selDay === today ? 'Today' : selDay === plusDays(today, 1) ? 'Tomorrow' : dateOf(selDay).toLocaleDateString(undefined, { weekday: 'long' })}</b><button type="button" className="link" onClick={() => setSelDay(null)}>Show all</button></div>}
+        {!selDay && d.b.upcoming.length > 1 && <div className="wk-spread"><span className="muted small">{moves.length ? 'A day is over 4 h' : week.some(w => w.mins > 240) ? 'Nothing flexible to move' : 'Your week looks balanced'}</span><button type="button" className="ghost small-btn" onClick={() => setSpread(true)}>Spread my week</button></div>}
+        {!selDay && d.b.upcoming.length === 0 && <>
+          <Empty emoji="🗓️" title="Nothing scheduled" text="Type a date when you add a task: “fri”, “dec 24”, “in 3 days”." />
+          <div className="btn-row"><button type="button" className="primary grow" onClick={() => { setAddText(''); setAdding({ due: plusDays(today, 1) }) }}>Add task</button></div>
+        </>}
+        {selDay === today && <div className="tlist">{d.b.today.map(t => row(t, { hideDay: today }))}</div>}
+        {selDay && selDay !== today && !d.groups.some(([k]) => k === selDay) && <>
+          <Empty emoji="🌤️" title="A clear day" text="Nothing planned yet." />
+          <div className="btn-row"><button type="button" className="primary grow" onClick={() => setAdding({ due: selDay })}>Add task</button></div>
+        </>}
+        {selDay !== today && d.groups.filter(([k]) => !selDay || k === selDay).map(([k, items]) => (
           <div key={k} className="tgroup">
             <div className="tgroup-head"><b>{k === plusDays(today, 1) ? 'Tomorrow' : dateOf(k).toLocaleDateString(undefined, { weekday: 'long' })}</b><span>{dateOf(k).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>
               <button className="mini-add" onClick={() => setAdding({ due: k })} aria-label={`Add task on ${k}`}><Icon name="plus" size={14} stroke={2.4} /></button></div>
             <div className="tlist">{items.map(t => row(t, { hideDay: k, snooze: false }))}</div>
           </div>
         ))}
-        {d.later.length > 0 && <div className="tgroup"><div className="tgroup-head"><b>Later</b><span>{d.later.length}</span></div><div className="tlist">{d.later.map(t => row(t, { snooze: false }))}</div></div>}
+        {!selDay && d.later.length > 0 && <div className="tgroup"><div className="tgroup-head"><b>Later</b><span>{d.later.length}</span></div><div className="tlist">{d.later.map(t => row(t, { snooze: false }))}</div></div>}
       </>}
 
       {view === 'Anytime' && <>
@@ -254,6 +299,7 @@ export default function Tasks({ startFocus }) {
 
       {edit && <TaskEditor task={edit.preset ? null : edit} preset={edit.preset} onClose={() => setEdit(null)} />}
       {adding && <QuickAdd defaults={adding} initialText={addText} onClose={() => { setAdding(null); setAddText('') }} />}
+      {spread && <SpreadSheet moves={moves} tasks={d.pick} today={today} onClose={() => setSpread(false)} />}
       {plan && <PlanSheet tasks={tasks} today={today} onClose={() => setPlan(false)} />}
     </div>
   )
