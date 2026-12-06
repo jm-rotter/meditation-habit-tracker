@@ -185,7 +185,7 @@ function Shell() {
   if (result) return <Complete result={result} item={result.item} onDone={() => { setResult(null); setTab('home') }} />
 
   const screens = {
-    home: <Home start={setPick} go={go} openSettings={() => setShowSettings(true)} openProgram={setProgram} openSleep={() => setSleep(true)} startFocus={setFocusRun} breathe={breathe} openCoach={() => setCoach(true)} />,
+    home: <Home start={setPick} go={go} openSettings={() => setShowSettings(true)} openProgram={setProgram} startFocus={setFocusRun} openCoach={() => setCoach(true)} />,
     habits: <Habits initial={sub.habits} key={'hab' + (sub.habits || '')} />,
     focus: <FocusTab startFocus={setFocusRun} initial={sub.focus} key={'foc' + (sub.focus || '')} />,
     mind: <Meditate start={setPick} openProgram={setProgram} openSleep={() => setSleep(true)} />,

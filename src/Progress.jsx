@@ -5,6 +5,7 @@ import { Segmented } from './ui.jsx'
 import Weekly from './Weekly.jsx'
 import MonthReview from './MonthReview.jsx'
 import Awards from './Awards.jsx'
+import TunedCard from './Tuned.jsx'
 import MoodPatterns from './MoodPatterns.jsx'
 import SleepTrends from './SleepTrends.jsx'
 import Consistency from './Consistency.jsx'
@@ -99,8 +100,8 @@ export default function Insights({ initial = 'Week', openBlocker, go }) {
     <section>
       <header className="page-head"><h1 className="serif">Insights</h1><p className="muted">{SUBS[view]}</p></header>
       <Segmented options={['Week', 'Month', 'Steady', 'Practice', 'Phone']} value={view} onChange={setView} />
-      {view === 'Week' && <><Weekly /><MoodPatterns onGo={go} /><SleepTrends /><Awards /></>}
-      {view === 'Month' && <MonthReview onGo={go} />}
+      {view === 'Week' && <><Weekly /><MoodPatterns onGo={go} /><SleepTrends /><TunedCard /></>}
+      {view === 'Month' && <><MonthReview onGo={go} /><Awards /></>}
       {view === 'Steady' && <Consistency />}
       {view === 'Practice' && <Practice />}
       {view === 'Phone' && <Phone openBlocker={openBlocker} />}
