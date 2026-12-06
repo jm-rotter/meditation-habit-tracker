@@ -1,7 +1,7 @@
 // Sleep from the phone: estimate last night, manual entry, trends. Pure, no React.
-// Store `sleep`: { [wakeDayKey]: { bed, wake, ms, source: 'phone'|'phone-approx'|'manual', confirmed } }
+// Store `sleep`: { [wakeDayKey]: { bed, wake, ms, source: 'auto'|'phone'|'phone-approx'|'usual'|'manual', confirmed } }
 import { addDays, dayKey, parseKey } from './store.js'
-import * as phone from './phone.js'
+import { longestNightGap } from './phone.js'
 
 const H = 3600000, M = 60000
 export const MIN_MS = 3 * H, MAX_MS = 14 * H
@@ -14,32 +14,12 @@ const intervals = d => (Array.isArray(d?.screenOff) ? d.screenOff : [])
   .map(x => (Array.isArray(x) ? x : [x?.off, x?.on]))
   .filter(([a, b]) => a > 0 && b > a)
 
-/** Same contract as phone.js longestNightGap (feature q-native-usage-timing): used until that lands. */
-function localNightGap(prevDay, day, { bridge = 0 } = {}) {
-  const ref = parseKey(day.date), from = addDays(ref, -1).setHours(18, 0, 0, 0), to = new Date(ref).setHours(12, 0, 0, 0)
-  const seen = new Set(), gaps = []
-  for (const g of [...(prevDay?.screenOff || []), ...(day?.screenOff || [])]) if (!seen.has(g[0])) { seen.add(g[0]); gaps.push([g[0], g[1]]) }
-  gaps.sort((x, y) => x[0] - y[0])
-  const joined = []
-  for (const g of gaps) {
-    const last = joined[joined.length - 1]
-    if (last && g[0] - last[1] <= bridge) last[1] = Math.max(last[1], g[1])
-    else joined.push(g)
-  }
-  let best = null
-  for (const [start, end] of joined) if (start < to && end > from && (!best || end - start > best.ms)) best = { start, end, ms: end - start }
-  return best
-}
-// Looked up by a computed key so the build doesn't fail while phone.js lacks the export.
-const NIGHT_GAP = 'longestNightGap'
-const nightGap = typeof phone[NIGHT_GAP] === 'function' ? phone[NIGHT_GAP] : localNightGap
-
 /** Estimate the night ending on `day` (phone usage day objects). */
 export function estimate(prevDay, day) {
   if (!day?.date) return null
   const a = intervals(prevDay), b = intervals(day)
   if (a.length || b.length) {
-    const gap = nightGap(prevDay && { ...prevDay, screenOff: a }, { ...day, screenOff: b }, { bridge: BRIDGE_MS })
+    const gap = longestNightGap(prevDay && { ...prevDay, screenOff: a }, { ...day, screenOff: b }, { bridge: BRIDGE_MS })
     return gap && ok(gap.end - gap.start) ? { bed: gap.start, wake: gap.end, ms: gap.end - gap.start, source: 'phone' } : null
   }
   const bed = prevDay?.lastOff, wake = day.firstOn
@@ -76,8 +56,10 @@ export function sleepFor(k) {
   try { return sleepFrom(JSON.parse(globalThis.localStorage?.getItem('ch.sleep') || '{}'), k) } catch { return null }
 }
 
-/** Show the morning check-in? Once per day, mornings to early evening, until answered or skipped. */
+/** Show (or auto-save) the morning check-in? Once per day, mornings to early evening, until answered, skipped or auto-saved. */
 export const needsCheckin = (sleep, today, hour, skippedDay) => !sleep?.[today] && skippedDay !== today && hour >= 4 && hour < 18
+/** Today's auto-saved night, shown as one line until noon; null otherwise. */
+export const autoLine = (sleep, today, hour) => (sleep?.[today]?.source === 'auto' && hour < 12 ? sleep[today] : null)
 
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length
 

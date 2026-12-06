@@ -1,7 +1,7 @@
 // Run in a DST zone so spring-forward / fall-back nights are real.
 process.env.TZ = 'America/New_York'
 const S = await import('../src/sleepLog.js')
-const { estimate, fromClock, clockOf, fmtSleep, fmtTime, sleepFrom, sleepFor, trends, needsCheckin, bedMinutes } = S
+const { estimate, fromClock, clockOf, fmtSleep, fmtTime, sleepFrom, sleepFor, trends, needsCheckin, autoLine, bedMinutes } = S
 
 let pass = 0, fail = 0
 function eq(name, got, want) {
@@ -96,6 +96,19 @@ eq('checkin: skipped today', needsCheckin({}, '2026-12-06', 8, '2026-12-06'), fa
 eq('checkin: skipped yesterday still asks today', needsCheckin({}, '2026-12-06', 8, '2026-12-05'), true)
 eq('checkin: not in the small hours', needsCheckin({}, '2026-12-06', 3, null), false)
 eq('checkin: not in the evening', needsCheckin({}, '2026-12-06', 19, null), false)
+// auto-save runs only while needsCheckin is true, so it happens once per night
+const auto = { '2026-12-06': { bed: ts(2026, 12, 5, 23, 40), wake: ts(2026, 12, 6, 6, 50), ms: 7 * H + 10 * M, source: 'auto', confirmed: true } }
+eq('checkin: reopening after an auto-save does not save again', needsCheckin(auto, '2026-12-06', 9, null), false)
+eq('checkin: an auto-saved night removed later today is not saved again', needsCheckin({}, '2026-12-06', 9, '2026-12-06'), false)
+eq('checkin: the next morning asks again', needsCheckin(auto, '2026-12-07', 8, '2026-12-06'), true)
+
+// ---- autoLine: the one-line summary of an auto-saved night, mornings only
+eq('line: auto-saved night in the morning', autoLine(auto, '2026-12-06', 9), auto['2026-12-06'])
+eq('line: still there at 11:59', autoLine(auto, '2026-12-06', 11), auto['2026-12-06'])
+eq('line: gone at noon', autoLine(auto, '2026-12-06', 12), null)
+eq('line: not for a night you entered', autoLine({ '2026-12-06': { ...auto['2026-12-06'], source: 'manual' } }, '2026-12-06', 9), null)
+eq('line: nothing saved', autoLine({}, '2026-12-06', 9), null)
+eq('line: yesterday\'s auto night is not today\'s', autoLine(auto, '2026-12-07', 9), null)
 
 // ---- trends
 const night = (k, bedH, bedM, hours) => {

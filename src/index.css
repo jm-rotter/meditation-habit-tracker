@@ -1072,3 +1072,9 @@ button.dl-time:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .idea-card .link.muted { color: var(--muted); font-weight: 500; }
 .idea-card .slip-actions.multi .ghost { flex: 1 1 40%; padding-inline: .6rem; white-space: nowrap; }
 .habit-board { padding-bottom: 4.5rem; }
+
+/* feature: q-sleep-auto */
+.sleep-line { display: flex; align-items: center; gap: .5rem; margin-top: .8rem; padding-left: .2rem; font-size: .9rem; }
+.sleep-line .sleep-moon { font-size: 1.05rem; }
+.sleep-line-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.sleep-line .link { min-height: 44px; min-width: 44px; padding: 0; font-size: .95rem; text-align: right; }
