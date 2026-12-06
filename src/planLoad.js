@@ -49,3 +49,18 @@ export function planLoad({ tasks = [], focus = [], today = keyOf(), focusLen = 2
   const leftMin = leftRounds * len, availMin = availableMinutes(now)
   return { tasks: n, rounds, doneRounds, leftRounds, leftMin, availMin, over: leftMin > availMin }
 }
+
+const WAKE_DEFAULT = 7 * 60, NIGHTS = 14
+const minOf = ms => { const d = new Date(ms); return d.getHours() * 60 + d.getMinutes() }
+const median = xs => { const s = [...xs].sort((a, b) => a - b), i = s.length >> 1; return s.length % 2 ? s[i] : Math.round((s[i - 1] + s[i]) / 2) }
+
+/**
+ * when today's plan may start, in minutes from midnight: max(now, wake). Wake is today's sleep entry,
+ * else the median wake of the last 14 nights, else 07:00. `sleep` is the sleep store ({ [wakeDayKey]: { wake } }).
+ */
+export function dayStartFor({ sleep = {}, now = Date.now() } = {}) {
+  const today = keyOf(new Date(now)), mine = sleep?.[today]?.wake
+  const past = Object.keys(sleep || {}).filter(k => k < today && sleep[k]?.wake > 0).sort().slice(-NIGHTS)
+  const wake = mine > 0 ? minOf(mine) : past.length ? median(past.map(k => minOf(sleep[k].wake))) : WAKE_DEFAULT
+  return Math.max(minOf(now), wake)
+}

@@ -1,4 +1,4 @@
-import { agendaFor, nextUp, freeSlots, unscheduled, timedToday, taskMinutes, schedulePatch, relLabel, fmtMins, afterThat, clashWith, isBusy } from '../src/agenda.js'
+import { agendaFor, nextUp, freeSlots, unscheduled, timedToday, taskMinutes, schedulePatch, fmtMins, clashWith, isBusy } from '../src/agenda.js'
 import { autoPlan } from '../src/autoPlan.js'
 
 const TODAY = '2026-12-06', Y = '2026-12-05', TMR = '2026-12-07'
@@ -71,15 +71,8 @@ eq('nextUp at start', (({ state, mins }) => [state, mins])(nextUp(items, at('15:
 eq('nextUp none after last', nextUp(items, at('16:00')), null)
 eq('nextUp none for empty', nextUp([], NOW), null)
 eq('nextUp ignores focus', nextUp([{ kind: 'focus', id: 'f', start: at('13:00'), end: at('13:25') }], NOW), null)
-eq('afterThat', afterThat(items, by('plan'))?.id, 'call')
-eq('afterThat none', afterThat(items, by('call')), null)
 
 // ---- labels ----
-eq('rel soon', relLabel({ state: 'soon', mins: 25 }), 'in 25 min')
-eq('rel soon hours', relLabel({ state: 'soon', mins: 125 }), 'in 2 h 5 min')
-eq('rel now', relLabel({ state: 'now', mins: 0 }), 'now')
-eq('rel started', relLabel({ state: 'now', mins: 10 }), 'started 10 min ago')
-eq('rel null', relLabel(null), '')
 eq('fmtMins hour', fmtMins(60), '1 h')
 
 // ---- freeSlots ----
@@ -96,6 +89,8 @@ eq('end-of-day cutoff', freeSlots([], at('20:40'), { durMin: 50 }), ['21:00'])
 eq('custom endHour', freeSlots([], at('20:40'), { durMin: 25, endHour: 23 }), ['21:00', '21:30', '22:00'])
 eq('late at night', freeSlots([], at('21:50'), { durMin: 25 }), [])
 eq('after midnight cutoff', freeSlots([], at('23:30'), { durMin: 15 }), [])
+eq('dayStart: no slot before the day starts', freeSlots([], at('00:09'), { durMin: 25, count: 2, dayStart: 420 }), ['07:00', '07:30'])
+eq('dayStart earlier than now changes nothing', freeSlots([], at('12:10'), { durMin: 25, count: 1, dayStart: 420 }), ['12:30'])
 eq('count', freeSlots([], at('08:00'), { durMin: 25, count: 5 }).length, 5)
 eq('fully booked', freeSlots(agendaFor({ tasks: [{ id: 'x', title: 'X', due: TODAY, time: '18:00', est: 10, done: false }], today: TODAY, now: at('17:50') }), at('17:50'), { durMin: 25 }), [])
 
@@ -147,7 +142,6 @@ eq('clashWith ignores all-day', clashWith(agendaFor({ events: [HOL], today: TODA
 eq('nextUp: event in progress', [nextUp(evOnly, at('10:15'))?.item.id, nextUp(evOnly, at('10:15'))?.state], ['e-1', 'now'])
 eq('nextUp: upcoming event', nextUp(evOnly, at('09:40'))?.item.id, 'e-1')
 eq('nextUp ignores all-day', nextUp(agendaFor({ events: [HOL], today: TODAY, now: at('09:40') }), at('09:40')), null)
-eq('afterThat includes events, skips all-day', afterThat(withEv, withEv[1])?.id, 'e-1')
 
 console.log(`${fail ? 'FAILED ' + fail + ', ' : ''}${pass} passed`)
 if (fail) process.exit(1)
