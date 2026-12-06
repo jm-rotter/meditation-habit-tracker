@@ -7,6 +7,7 @@ import MonthReview from './MonthReview.jsx'
 import Awards from './Awards.jsx'
 import MoodPatterns from './MoodPatterns.jsx'
 import SleepTrends from './SleepTrends.jsx'
+import Consistency from './Consistency.jsx'
 import { MOODS } from './content.js'
 import { addDays, bestStreak, dayKey, fmtMin, lastDays, parseKey } from './store.js'
 import Icon from './Icon.jsx'
@@ -91,15 +92,16 @@ function Practice() {
   )
 }
 
-const SUBS = { Week: 'Your week across everything.', Month: 'Your month, and how it compares.', Practice: 'Your meditation at a glance.', Phone: 'Where your phone time really goes.' }
+const SUBS = { Week: 'Your week across everything.', Month: 'Your month, and how it compares.', Practice: 'Your meditation at a glance.', Phone: 'Where your phone time really goes.', Steady: 'How steady you are at everything.' }
 export default function Insights({ initial = 'Week', openBlocker, go }) {
   const [view, setView] = useState(SUBS[initial] ? initial : 'Week')
   return (
     <section>
       <header className="page-head"><h1 className="serif">Insights</h1><p className="muted">{SUBS[view]}</p></header>
-      <Segmented options={['Week', 'Month', 'Practice', 'Phone']} value={view} onChange={setView} />
+      <Segmented options={['Week', 'Month', 'Steady', 'Practice', 'Phone']} value={view} onChange={setView} />
       {view === 'Week' && <><Weekly /><MoodPatterns onGo={go} /><SleepTrends /><Awards /></>}
       {view === 'Month' && <MonthReview onGo={go} />}
+      {view === 'Steady' && <Consistency />}
       {view === 'Practice' && <Practice />}
       {view === 'Phone' && <Phone openBlocker={openBlocker} />}
     </section>
