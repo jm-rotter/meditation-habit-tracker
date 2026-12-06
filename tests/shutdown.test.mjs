@@ -1,5 +1,5 @@
-import { closedLine, countsText, decisionPatch, isMove, mergeCounts, planShutdown, shutdownCounts, tomorrowPicks } from '../src/shutdown.js'
-import { bucketOf, planSuggestions, snoozePatch } from '../src/taskDates.js'
+import { closeDay, closeSum, closedLine, leftoverWhere, mergeCounts, tomorrowPlan } from '../src/shutdown.js'
+import { bucketOf, nextDue, planSuggestions, snoozePatch } from '../src/taskDates.js'
 
 const TODAY = '2026-12-06', TMR = '2026-12-07'
 let pass = 0, fail = 0
@@ -9,87 +9,76 @@ function eq(name, got, want) {
   else { fail++; console.log(`FAIL ${name}\n   got  ${g}\n   want ${w}`) }
 }
 const apply = (t, p) => ({ ...t, ...p })
-
 const overdue = { id: 'a', title: 'Late', due: '2026-12-04', done: false, created: 1 }
 const dueToday = { id: 'b', title: 'Due today', due: TODAY, time: '15:30', done: false, created: 2 }
 const planned = { id: 'c', title: 'Planned', today: TODAY, done: false, created: 3 }
 const plannedDueLater = { id: 'd', title: 'Planned, due Friday', today: TODAY, due: '2026-12-11', done: false, created: 4 }
-const plannedOverdue = { id: 'e', title: 'Planned + overdue', today: '2026-12-05', due: '2026-12-05', done: false, created: 5 }
 const daily = { id: 'r', title: 'Daily', due: TODAY, repeat: { every: 'day' }, done: false, created: 6 }
+const weekly = { id: 'w', title: 'Weekly', due: '2026-12-01', repeat: { every: 'week' }, done: false, created: 7 }
+const all = [overdue, dueToday, planned, plannedDueLater, daily, weekly]
 
-// tomorrow = exactly snoozePatch
-for (const t of [overdue, dueToday, planned, plannedDueLater, plannedOverdue, daily])
-  eq(`tomorrow ${t.id}`, decisionPatch(t, { kind: 'tomorrow' }, TODAY), snoozePatch(t, TODAY))
-eq('tomorrow lands on tomorrow', [overdue, dueToday, planned, plannedDueLater].map(t => bucketOf(apply(t, decisionPatch(t, { kind: 'tomorrow' }, TODAY)), TMR)), ['today', 'today', 'today', 'today'])
-eq('tomorrow leaves today', [overdue, dueToday, planned, plannedDueLater].map(t => bucketOf(apply(t, decisionPatch(t, { kind: 'tomorrow' }, TODAY)), TODAY)), ['upcoming', 'upcoming', 'upcoming', 'upcoming'])
+// default: everything moves to tomorrow via snoozePatch; repeating tasks skip to their next occurrence
+const c0 = closeDay(all, TODAY, {})
+eq('default patches', c0.patches.map(p => p.id), ['a', 'b', 'c', 'd', 'r', 'w'])
+for (const t of [overdue, dueToday, planned, plannedDueLater])
+  eq(`default ${t.id} = snoozePatch`, c0.patches.find(p => p.id === t.id).patch, snoozePatch(t, TODAY))
+eq('daily skips to next occurrence', c0.patches.find(p => p.id === 'r').patch, { due: nextDue(daily.repeat, TODAY, TODAY), today: null })
+eq('overdue weekly skips past today', c0.patches.find(p => p.id === 'w').patch.due > TODAY, true)
+eq('nobody stays on today', all.map(t => bucketOf(apply(t, c0.patches.find(p => p.id === t.id).patch), TODAY)).every(b => b !== 'today'), true)
+eq('no drops', c0.drops, [])
+eq('counts', c0.counts, { moved: 6, deleted: 0 })
 
-// a picked day: plan moves; a due date moves only when it is today or overdue
-const DAY = '2026-12-10'
-eq('day overdue', decisionPatch(overdue, { kind: 'day', day: DAY }, TODAY), { today: DAY, due: DAY })
-eq('day due today', decisionPatch(dueToday, { kind: 'day', day: DAY }, TODAY), { today: DAY, due: DAY })
-eq('day planned', decisionPatch(planned, { kind: 'day', day: DAY }, TODAY), { today: DAY })
-eq('day keeps future due', decisionPatch(plannedDueLater, { kind: 'day', day: DAY }, TODAY), { today: DAY })
-eq('day repeating ok', decisionPatch(daily, { kind: 'day', day: DAY }, TODAY), { today: DAY, due: DAY })
-eq('day after future due', decisionPatch(plannedDueLater, { kind: 'day', day: '2026-12-20' }, TODAY), { today: '2026-12-20' })
-eq('day today refused', decisionPatch(planned, { kind: 'day', day: TODAY }, TODAY), null)
-eq('day past refused', decisionPatch(planned, { kind: 'day', day: '2026-12-01' }, TODAY), null)
-eq('day missing refused', decisionPatch(planned, { kind: 'day' }, TODAY), null)
-eq('day garbage refused', decisionPatch(planned, { kind: 'day', day: 'soon' }, TODAY), null)
-eq('day lands on that day', bucketOf(apply(overdue, decisionPatch(overdue, { kind: 'day', day: DAY }, TODAY)), DAY), 'today')
-eq('day not before', bucketOf(apply(overdue, decisionPatch(overdue, { kind: 'day', day: DAY }, TODAY)), '2026-12-09'), 'upcoming')
+// overrides
+const c1 = closeDay(all, TODAY, { a: 'someday', c: 'drop', r: 'someday', w: 'drop' })
+eq('someday clears dates', c1.patches.find(p => p.id === 'a').patch, { today: null, due: null, time: null })
+eq('someday on repeating = default skip', c1.patches.find(p => p.id === 'r').patch, c0.patches.find(p => p.id === 'r').patch)
+eq('drop deletes', c1.drops, ['c'])
+eq('drop has no patch', c1.patches.some(p => p.id === 'c'), false)
+eq('drop on repeating = default skip (never deletes the series)', c1.patches.find(p => p.id === 'w').patch, c0.patches.find(p => p.id === 'w').patch)
+eq('override counts', c1.counts, { moved: 5, deleted: 1 })
+// the row label follows the branch closeDay takes
+const repAhead = { id: 'ra', title: 'Repeat, planned today, due later', today: TODAY, due: '2026-12-09', repeat: { every: 'week' }, done: false, created: 8 }
+eq('repeat due later = snooze', closeDay([repAhead], TODAY, {}).patches[0].patch, snoozePatch(repAhead, TODAY))
+eq('where: plain', leftoverWhere(planned, TODAY), 'tomorrow')
+eq('where: repeat due', leftoverWhere(daily, TODAY), 'next')
+eq('where: repeat overdue', leftoverWhere(weekly, TODAY), 'next')
+eq('where: repeat due later', leftoverWhere(repAhead, TODAY), 'tomorrow')
+eq('unknown override = default', closeDay([planned], TODAY, { c: 'huh' }).patches[0].patch, snoozePatch(planned, TODAY))
+eq('no leftovers', closeDay([], TODAY, {}), { patches: [], drops: [], counts: { moved: 0, deleted: 0 } })
+eq('done and future tasks are ignored', closeDay([{ ...planned, done: true }, { id: 'f', due: '2026-12-09' }, { id: 'n' }], TODAY, {}).patches, [])
 
-// someday clears plan, due and time; never for repeating tasks
-eq('someday', decisionPatch(dueToday, { kind: 'someday' }, TODAY), { today: null, due: null, time: null })
-eq('someday -> anytime', bucketOf(apply(plannedOverdue, decisionPatch(plannedOverdue, { kind: 'someday' }, TODAY)), TODAY), 'anytime')
-eq('someday repeating refused', decisionPatch(daily, { kind: 'someday' }, TODAY), null)
-eq('someday weekly refused', decisionPatch({ ...planned, repeat: { every: 'week', days: [1] } }, { kind: 'someday' }, TODAY), null)
-
-// done / delete are handed back to the caller; unknown or missing decisions do nothing
-eq('done', decisionPatch(overdue, { kind: 'done' }, TODAY), 'done')
-eq('delete', decisionPatch(daily, { kind: 'delete' }, TODAY), 'delete')
-eq('none', decisionPatch(overdue, undefined, TODAY), null)
-eq('unknown', decisionPatch(overdue, { kind: 'later' }, TODAY), null)
-eq('no task', decisionPatch(null, { kind: 'done' }, TODAY), null)
-eq('isMove', [{ kind: 'tomorrow' }, { kind: 'day' }, { kind: 'someday' }, { kind: 'done' }, { kind: 'delete' }, null].map(isMove), [true, true, true, false, false, false])
-
-// planShutdown: undecided and refused rows are left alone; counts
-const list = [overdue, dueToday, planned, daily, plannedOverdue]
-const plan = planShutdown(list, { a: { kind: 'tomorrow' }, b: { kind: 'done' }, r: { kind: 'someday' }, e: { kind: 'delete' } }, TODAY)
-eq('plan ids', plan.map(([t]) => t.id), ['a', 'b', 'e'])
-eq('plan patches', plan.map(([, , p]) => p), [{ due: TMR }, 'done', 'delete'])
-eq('counts', shutdownCounts(plan), { moved: 1, done: 1, deleted: 1 })
-eq('empty plan', planShutdown(list, {}, TODAY), [])
-eq('empty counts', shutdownCounts([]), { moved: 0, done: 0, deleted: 0 })
-
-// tomorrowPicks: moved first (in given order), then tomorrow's suggestions, no repeats, open only
-const after = [
-  { ...overdue, due: TMR },                         // moved (due moved)
-  { ...planned, today: TMR },                       // moved (plan moved; planSuggestions skips it)
+// tomorrowPlan: planSuggestions for tomorrow that are not on it yet; preselects enough to make 3 with what is already there
+const onTmr = [{ ...overdue, due: TMR }, { ...planned, today: TMR }]
+const rest = [
   { id: 'x', title: 'Do first', urgent: true, important: true, done: false, created: 7 },
   { id: 'y', title: 'Due in 3 days', due: '2026-12-09', done: false, created: 8 },
   { id: 'z', title: 'Done', done: true, created: 9 },
-  { id: 'w', title: 'Plain', done: false, created: 10 },
+  { id: 'v', title: 'Plain', done: false, created: 10 },
+  { id: 'u', title: 'Plain 2', done: false, created: 11 },
 ]
-const sugIds = planSuggestions(after, TMR).map(t => t.id)
-eq('suggestions for tomorrow', sugIds, ['a', 'x', 'y', 'w'])
-eq('picks order', tomorrowPicks(after, TODAY, ['c', 'a']).map(t => t.id), ['c', 'a', 'x', 'y', 'w'])
-eq('picks no moved', tomorrowPicks(after, TODAY, []).map(t => t.id), sugIds)
-eq('picks skip done/missing moved', tomorrowPicks(after, TODAY, ['z', 'gone', 'w']).map(t => t.id), ['w', 'a', 'x', 'y'])
-eq('picks empty', tomorrowPicks([], TODAY, []), [])
-eq('picks undefined', tomorrowPicks(undefined, TODAY), [])
+const tp = tomorrowPlan([...onTmr, ...rest], TODAY)
+eq('plan picks skip tasks already on tomorrow', tp.picks.map(t => t.id), planSuggestions(rest, TMR).map(t => t.id))
+eq('plan load counts tomorrow', tp.load, 2)
+eq('plan preselects to fill 3', tp.preselected, ['x'])
+const empty = tomorrowPlan(rest, TODAY)
+eq('empty tomorrow preselects top 3', empty.preselected, planSuggestions(rest, TMR).slice(0, 3).map(t => t.id))
+eq('full tomorrow preselects none', tomorrowPlan([...onTmr, { ...dueToday, due: TMR }, ...rest], TODAY).preselected, [])
+const sent = { ...overdue, due: null, today: null, time: null, urgent: true, important: true } // just sent to Someday
+eq('leftovers just sorted are never picked again', tomorrowPlan([sent, ...rest], TODAY, ['a']).picks.some(t => t.id === 'a'), false)
+eq('plan undefined', tomorrowPlan(undefined, TODAY), { picks: [], load: 0, preselected: [] })
 
 // running sum for a day closed more than once
-eq('merge add', mergeCounts({ moved: 3, done: 1, deleted: 0, planned: 2 }, { moved: 1, done: 0, deleted: 1, planned: 1 }), { moved: 4, done: 1, deleted: 1, planned: 3 })
-eq('merge from nothing', mergeCounts(undefined, { moved: 2 }), { moved: 2, done: 0, deleted: 0, planned: 0 })
-eq('merge take away', mergeCounts({ moved: 4, done: 1, deleted: 1, planned: 3 }, { moved: 1, deleted: 1 }, -1), { moved: 3, done: 1, deleted: 0, planned: 3 })
-eq('merge never below 0', mergeCounts({ moved: 1 }, { moved: 3, done: 2 }, -1), { moved: 0, done: 0, deleted: 0, planned: 0 })
+eq('merge add', mergeCounts({ moved: 3, deleted: 0, planned: 2 }, { moved: 1, deleted: 1, planned: 1 }), { moved: 4, deleted: 1, planned: 3 })
+eq('merge from nothing', mergeCounts(undefined, { moved: 2 }), { moved: 2, deleted: 0, planned: 0 })
+// closing twice on the same day adds to the first sum, never replaces it with a smaller one
+const first = closeSum({}, TODAY, { moved: 3, deleted: 1, planned: 3 })
+eq('first close sets today', first, { taskShutdown: TODAY, taskShutdownSum: { moved: 3, deleted: 1, planned: 3 } })
+const second = closeSum(first, TODAY, { moved: 1, planned: 1 })
+eq('second close same day adds', second.taskShutdownSum, { moved: 4, deleted: 1, planned: 4 })
+eq('second close with nothing keeps the sum', closeSum(second, TODAY, { moved: 0 }).taskShutdownSum, second.taskShutdownSum)
+eq('new day starts fresh', closeSum(first, TMR, { moved: 1 }).taskShutdownSum, { moved: 1, deleted: 0, planned: 0 })
 
-// summary lines
-eq('countsText', countsText({ moved: 2, done: 1, deleted: 0 }), '2 moved · 1 done')
-eq('countsText empty', countsText({}), '')
 eq('closedLine all', closedLine(3, 2, 3), 'You finished 3, moved 2 and planned 3 for tomorrow. Rest well.')
-eq('closedLine two', closedLine(0, 2, 1), 'You moved 2 and planned 1 for tomorrow. Rest well.')
-eq('closedLine one', closedLine(4, 0, 0), 'You finished 4. Rest well.')
 eq('closedLine none', closedLine(0, 0, 0), 'Rest well. Tomorrow is a fresh page.')
 
 console.log(fail ? `${fail} failed, ${pass} passed` : `${pass} passed`)

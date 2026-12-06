@@ -575,30 +575,11 @@ button.pill { border: 0; font: inherit; font-size: .9rem; }
 .sd-wrap-btns { flex-wrap: wrap; } .sd-wrap-btns .ghost { padding: .6rem 1rem; }
 .sd-closed .link { display: block; margin-top: .15rem; }
 .sd { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
-.sd-head { display: flex; align-items: flex-start; gap: .4rem; }
-.sd-steps { display: flex; gap: .4rem; list-style: none; margin: -.2rem 0 0; padding: 0; }
-.sd-steps li { flex: 1; display: flex; align-items: center; gap: .4rem; font-size: .8rem; font-weight: 600; color: var(--muted); padding-bottom: .45rem; border-bottom: 2px solid var(--track); }
-.sd-steps i { font-style: normal; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: .7rem; background: var(--surface2); }
-.sd-steps li.on { color: var(--text); border-color: var(--accent); } .sd-steps li.on i { background: var(--accent); color: var(--on-accent); }
-.sd-steps li.past { border-color: color-mix(in srgb, var(--accent) 45%, var(--track)); }
-.sd-intro { align-items: flex-start; gap: .8rem; } .sd-intro .link { flex: none; padding-top: 0; }
 .sd-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-.sd-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; padding: .7rem 0; } .sd-row + .sd-row { border-top: 1px solid var(--border); }
+.sd-row { display: flex; align-items: center; gap: .4rem; padding: .55rem 0; } .sd-row + .sd-row { border-top: 1px solid var(--border); }
 .sd-t { display: block; font-weight: 600; overflow-wrap: anywhere; }
-.sd-acts { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
 .sd-act { padding: .5rem .75rem; font-size: .85rem; min-height: 40px; }
-.sd-ico { width: 40px; height: 40px; border: 1px solid var(--border); background: var(--surface); }
-.sd-ico.ok { color: var(--accent); } .sd-ico.del { color: var(--danger); }
-.sd .sd-date { flex: 1; min-width: 0; padding: .55rem .8rem; border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); color-scheme: light dark; }
-.sd-row.decided { display: flex; align-items: center; gap: .6rem; padding: .45rem 0; color: var(--muted); }
-.sd-row.decided .sd-sum { display: flex; gap: .3rem; white-space: nowrap; }
-.sd-row.decided .sd-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; color: var(--text); } .sd-v { flex: none; }
-.sd-row.k-done svg { color: var(--accent); } .sd-row.k-delete .sd-t { text-decoration: line-through; color: var(--muted); }
-.sd-row.decided .link { flex: none; min-height: 40px; }
 .sd-foot { position: sticky; bottom: calc(-1.4rem - env(safe-area-inset-bottom)); background: var(--sheet); padding: .6rem 0 calc(.2rem + env(safe-area-inset-bottom)); margin-top: 0; }
-.sd-note { margin-top: -.4rem; }
-.sd-done { display: flex; align-items: center; gap: .5rem; padding: .35rem .8rem; border-radius: 12px; background: var(--surface2); } .sd-done svg { color: var(--accent); }
-.sd-empty { padding: 1.2rem 0; text-align: center; }
 .sd .plan-tog { color: transparent; } .sd .plan-row.on .plan-tog { color: var(--row); }
 .sd .plan-row:disabled { opacity: .45; }
 
@@ -1072,3 +1053,12 @@ button.dl-time:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .idea-card .link.muted { color: var(--muted); font-weight: 500; }
 .idea-card .slip-actions.multi .ghost { flex: 1 1 40%; padding-inline: .6rem; white-space: nowrap; }
 .habit-board { padding-bottom: 4.5rem; }
+
+/* feature: q-evening-recap */
+.sd-recap { margin: 0; display: grid; gap: .1rem; }
+.sd-recap div { display: flex; justify-content: space-between; gap: 1rem; padding: .3rem 0; }
+.sd-recap dt { color: var(--muted); } .sd-recap dd { margin: 0; font-weight: 600; }
+.sd-h { margin: .4rem 0 -.2rem; font-size: .95rem; }
+.sd-h .muted { font-weight: 500; }
+.day-nudge-main b { color: var(--accent); font-weight: 650; white-space: nowrap; }
+.sd-act[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
