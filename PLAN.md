@@ -51,6 +51,7 @@ fills it in before starting agents. Each agent reads `CLAUDE.md` plus its own se
 | feat/q-sleep | APPROVE (nits: local longestNightGap copy until usage-timing export is used; adjusted estimate saved as source manual; sleepFor reads ch.sleep directly) | n/a | Merged with one additive index.css conflict (kept both blocks). Full check.sh green (SCREENS_PORT=4600). |
 | feat/q-move-to-day | APPROVE (nits: swipe, Undo toast and contextmenu path not exercised by hand; scripts/screens.mjs +23 lines for move-sheet screenshots, outside ownership but additive) | not run separately | Merged clean into agents/integration, no conflicts. Full check.sh green (SCREENS_PORT=4600/SCREENS_CDP=9600; moveDay tests pass). |
 | feat/q-auto-plan-day | APPROVE (nits: DST cutoff off by an hour on change days; no screenshot of "Won't fit"/"No free time" states; toast omits moved count) | not run separately | Merged clean, no conflicts. Full check.sh green (SCREENS_PORT=4600/SCREENS_CDP=9600). |
+| feat/q-month-review | APPROVE (nits: awards backfill counted as unlocked; roundabout delta props) | not separately reviewed; merger viewed Month dark+light | Month added to screens.mjs; viewed light, nav sits on the gradient hero so contrast is fine |
 
 ### Integration
 - [ ] merged in order: …
