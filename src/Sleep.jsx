@@ -2,31 +2,29 @@ import { useEffect, useRef, useState } from 'react'
 import { AMBIENTS, MIXES, activeLayers, audioCtx, setLayerVolume, startLayer, stopAllLayers, stopLayer } from './audio.js'
 import { useData } from './data.jsx'
 import { keepAwake } from './native.js'
-import { Chips, Segmented, Toggle } from './ui.jsx'
+import { Chips, Toggle } from './ui.jsx'
 import { useBack, useUX } from './ux.jsx'
 import { bedOf, fmtHM, suggestBedtime, syncBedtimeNudge } from './bedtimeNudge.js'
 import Icon from './Icon.jsx'
 
 const TIMERS = [15, 30, 45, 60, 90, 0]
-const GOALS = [6, 7, 8, 9]
 
 /** the one sleep notification worth having: wind down 30 min before a bedtime from your own wake time */
 function BedNudge() {
   const { settings, sleep, updateSettings } = useData()
   const { toast } = useUX()
-  const cfg = { on: false, goalH: 8, bed: null, ...settings.bedNudge }
-  const sug = suggestBedtime(sleep, cfg.goalH), bed = bedOf(cfg, sleep)
+  const cfg = { on: false, bed: null, ...settings.bedNudge }, goal = settings.sleepTarget || 8
+  const sug = suggestBedtime(sleep, goal), bed = bedOf(cfg, sleep, goal)
   const set = patch => updateSettings({ bedNudge: { ...cfg, ...patch } })
   const toggle = async on => {
-    if (on && !(await syncBedtimeNudge({ bedNudge: { ...cfg, on } }, sleep))) { toast('Allow notifications for Calm Habits to get the nudge'); return }
+    if (on && !(await syncBedtimeNudge({ sleepTarget: goal, bedNudge: { ...cfg, on } }, sleep))) { toast('Allow notifications for Calm Habits to get the nudge'); return }
     set({ on })
   }
   return (
     <div className="bed-nudge">
       <div className="bed-nudge-head"><div><strong>Bedtime nudge</strong><small>{cfg.on ? 'Reminds you 30 min before bed' : 'One quiet reminder before bed'}</small></div>
         <Toggle on={cfg.on} onChange={toggle} label="Bedtime nudge" /></div>
-      <small className="bed-nudge-line">{sug.fallback ? `Not enough nights yet, so using a 7:00am wake. ` : `Usually up at ${fmtHM(sug.wake)}. `}Bed by <input type="time" value={bed} onChange={e => e.target.value && set({ bed: e.target.value })} aria-label="Bedtime" /> {cfg.bed && <><button type="button" className="link" onClick={() => set({ bed: null })}>Use suggested</button></>}</small>
-      <Segmented options={GOALS} value={cfg.goalH} onChange={g => set({ goalH: g, bed: null })} render={g => `${g}h`} />
+      <small className="bed-nudge-line">{sug.fallback ? `Not enough nights yet, so using a 7:00am wake. ` : `Usually up at ${fmtHM(sug.wake)}. `}For {goal}h of sleep, bed by <input type="time" value={bed} onChange={e => e.target.value && set({ bed: e.target.value })} aria-label="Bedtime" /> {cfg.bed && <><button type="button" className="link" onClick={() => set({ bed: null })}>Use suggested</button></>}</small>
     </div>
   )
 }

@@ -138,7 +138,7 @@ function Shell() {
     data.goals.map(g => [g.id, g.rule, g.paused]), Object.keys(data.sleep || {}).length, !!data.sleep?.[todayKey]])
   useEffect(() => { if (isNative) syncDigest({ settings, tasks, habits, goals: data.goals, sleep: data.sleep, habitDone }) }, [digestSig]) // eslint-disable-line react-hooks/exhaustive-deps
   // feature: q-bedtime-nudge: reschedule when the setting or the suggested bedtime changes; tapping opens the Sleep sheet
-  const bedSig = settings.bedNudge?.on ? bedOf(settings.bedNudge, data.sleep) + settings.bedNudge.goalH : ''
+  const bedSig = settings.bedNudge?.on ? bedOf(settings.bedNudge, data.sleep, settings.sleepTarget || 8) : ''
   useEffect(() => { syncBedtimeNudge(settings, data.sleep) }, [bedSig, !!settings.bedNudge?.on]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { let off = () => {}; listenBedtimeNudge(() => setSleep(true)).then(f => { off = f }); return () => off() }, [])
   const taskRef = useRef(null)

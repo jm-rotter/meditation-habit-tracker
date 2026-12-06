@@ -1,7 +1,7 @@
 import { isNative } from './native.js'
 // Bedtime nudge: one gentle "wind down" notification, 30 min before a bedtime worked out from your
 // own usual wake time and sleep goal. Pure helpers + the native scheduler (loaded lazily).
-// Settings: bedNudge?: { on, goalH, bed: 'HH:MM' | null }  (null = use the suggestion)
+// Settings: bedNudge?: { on, bed: 'HH:MM' | null }  (null = use the suggestion); sleep goal is settings.sleepTarget
 export const BED_ID = 4110
 export const LEAD_MIN = 30
 const NIGHTS = 14, MIN_NIGHTS = 3, FALLBACK_WAKE = 7 * 60
@@ -37,7 +37,7 @@ export function fmtHM(s) {
 export const nudgeBody = bed => `Wind down: bed by ${fmtHM(bed)}`
 
 /** the bedtime in effect: the user's own, else the suggestion */
-export const bedOf = (cfg, sleep) => cfg?.bed || suggestBedtime(sleep, cfg?.goalH || 8).bed
+export const bedOf = (cfg, sleep, goalH = 8) => cfg?.bed || suggestBedtime(sleep, goalH).bed
 
 const LN = () => import('@capacitor/local-notifications').then(m => m.LocalNotifications)
 let chain = Promise.resolve()
@@ -50,7 +50,7 @@ export function syncBedtimeNudge(settings, sleep) {
     if (!cfg?.on) return true
     const perm = await ln.checkPermissions().catch(() => null)
     if ((perm?.display !== 'granted') && (await ln.requestPermissions().catch(() => null))?.display !== 'granted') return false
-    const bed = bedOf(cfg, sleep)
+    const bed = bedOf(cfg, sleep, settings.sleepTarget || 8)
     await ln.schedule({ notifications: [{ id: BED_ID, title: 'Bedtime soon', body: nudgeBody(bed), extra: { link: 'calmhabits://sleep' }, schedule: { on: nudgeHM(bed), allowWhileIdle: true } }] })
     return true
   }).catch(() => false))
