@@ -11,6 +11,7 @@ import { useUX } from './ux.jsx'
 import Journal from './Journal.jsx'
 import Icon from './Icon.jsx'
 import AIIdeas from './AIIdeas.jsx'
+import HabitSlipCard from './HabitSlipCard.jsx'
 import { WEEKDAYS, habitStats, isDue, isScheduled, isSkipped, scheduleLabel, scheduleOf, weekProgress, weekStartOf } from './habitStats.js'
 import { ensureReminderPermission } from './habitReminders.js'
 import { useHabitStep, useHabitToggle } from './habitToggle.js'
@@ -258,6 +259,7 @@ function HabitList() {
 
   return (
     <div>
+      <HabitSlipCard onEdit={setSheet} />
       <AIIdeas />
       <Suggestions />
       {habits.length === 0 && <Empty emoji="🌱" title="Plant your first habit" text="Pick a suggestion above or add your own. Consistency beats intensity." />}

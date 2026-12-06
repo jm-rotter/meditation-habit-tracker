@@ -869,3 +869,10 @@ button.ag-item { border-radius: 12px; }
 .recap-list .grow { min-width: 0; overflow-wrap: anywhere; }
 .recap-list button { min-height: 40px; padding: .4rem .8rem; border-radius: 999px; flex: none; }
 .recap-planned { flex: none; padding: 0 .8rem; font-size: .85rem; opacity: .8; }
+
+/* feature: q-habit-week-nudge */
+.slip-card { margin-bottom: .9rem; display: grid; gap: .7rem; }
+.slip-text { margin: 0; line-height: 1.45; }
+.slip-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.slip-actions .ghost { padding: .55rem .9rem; min-height: 40px; }
+.slip-actions .link { min-height: 40px; padding: 0 .5rem; }

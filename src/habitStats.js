@@ -19,7 +19,8 @@ export function scheduleOf(h) {
 export const isScheduled = (h, key) => { const s = scheduleOf(h); return s.type !== 'days' || s.days.includes(parseKey(key).getDay()) }
 
 /** rest day: h.skip = { 'YYYY-MM-DD': true }. A rested scheduled day neither counts nor breaks a streak. */
-export const isSkipped = (h, key) => !!h?.skip?.[key]
+export const isPaused = (h, key) => !!h?.pausedUntil && key <= h.pausedUntil && key >= (h.pausedFrom || h.pausedUntil)
+export const isSkipped = (h, key) => !!h?.skip?.[key] || isPaused(h, key)
 const rested = (h, done, k) => isSkipped(h, k) && !done(k)
 
 /** first day of the week containing key (Date at local midnight) */
