@@ -47,6 +47,39 @@ export const fmtClock = minutes => {
 }
 export const fmtHour = h => `${h % 12 || 12}${h >= 12 ? 'pm' : 'am'}`
 
+// ---- per-app timing and overnight gaps (newer Android builds; older stored days lack these fields) ----
+/** true when a stored day came from a build that reports app timing and screen-off gaps */
+export const hasTiming = day => Array.isArray(day?.screenOff)
+/** ms epoch of the first time `pkg` was in the foreground that day, or null (not used, or unknown on older data) */
+export const firstUseOf = (day, pkg) => { const t = day?.apps?.[pkg]?.firstUse; return typeof t === 'number' && t > 0 ? t : null }
+/** 24 hourly ms buckets for `pkg` (only sent for apps used over 1 min that day), or null */
+export const appHourly = (day, pkg) => { const h = day?.apps?.[pkg]?.hourly; return Array.isArray(h) && h.length === 24 ? h.slice() : null }
+/**
+ * The longest screen-off gap of the night from `prevDay` 18:00 to `day` 12:00 (local time), as
+ * { start, end, ms }, or null. Gaps come from both days (each is stored in the day it started) and are
+ * returned whole, not clipped to the window. `bridge` (ms) joins gaps split by a brief screen-on.
+ */
+export function longestNightGap(prevDay, day, { bridge = 0 } = {}) {
+  const ref = day?.date ? parseKey(day.date) : prevDay?.date ? addDays(parseKey(prevDay.date), 1) : null
+  if (!ref) return null
+  const from = addDays(ref, -1).setHours(18, 0, 0, 0), to = new Date(ref).setHours(12, 0, 0, 0)
+  const seen = new Set(), gaps = []
+  for (const g of [...(prevDay?.screenOff || []), ...(day?.screenOff || [])]) {
+    if (!Array.isArray(g) || g.length < 2 || typeof g[0] !== 'number' || !(g[1] > g[0]) || seen.has(g[0])) continue
+    seen.add(g[0]); gaps.push([g[0], g[1]])
+  }
+  gaps.sort((x, y) => x[0] - y[0])
+  const joined = []
+  for (const g of gaps) {
+    const last = joined[joined.length - 1]
+    if (last && g[0] - last[1] <= bridge) last[1] = Math.max(last[1], g[1])
+    else joined.push(g)
+  }
+  let best = null
+  for (const [start, end] of joined) if (start < to && end > from && (!best || end - start > best.ms)) best = { start, end, ms: end - start }
+  return best
+}
+
 const sum = (a, f = x => x) => a.reduce((s, x) => s + f(x), 0)
 const avg = (a, f) => (a.length ? sum(a, f) / a.length : 0)
 
