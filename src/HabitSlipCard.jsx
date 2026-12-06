@@ -26,8 +26,8 @@ export function useSlipIdea(onEdit) {
   }
   const pause = () => undo({ pausedFrom: today, pausedUntil: dayKey(addDays(parseKey(today), 6)) }, `${h.name} paused for a week`)
   return {
-    id: h.id, kicker: 'Check-in', icon: h.icon, title: `Rough week with ${h.name}?`, text: 'Make it smaller or pause it for a week. Keeping going is fine too.',
+    id: h.id, kicker: 'Check-in', icon: h.icon, title: `Rough week with ${h.name}?`, text: 'Keeping going is fine too.',
     actions: [{ label: 'Make it smaller', run: smaller }, { label: 'Pause a week', run: pause }],
-    notNow: () => updateHabit(h.id, { slipDismissed: today }),
+    notNow: () => { const prev = h.slipDismissed ?? null; updateHabit(h.id, { slipDismissed: today }); return () => updateHabit(h.id, { slipDismissed: prev }) },
   }
 }

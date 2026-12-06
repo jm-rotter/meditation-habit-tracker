@@ -247,9 +247,9 @@ function HabitBoard() {
   const [open, setOpen] = useState(null)
   const detail = habits.find(h => h.id === open)
   return (
-    <div>
+    <div className="habit-board">
       <HabitGrid onOpen={setOpen} onAdd={() => setSheet({})} />
-      {habits.length > 0 && <IdeaCard onEdit={setSheet} />}
+      <IdeaCard onEdit={setSheet} />
       <button className="fab" onClick={() => setSheet({})} aria-label="Add habit"><Icon name="plus" size={28} stroke={2.4} /></button>
       {detail && <HabitDetail habit={detail} onClose={() => setOpen(null)} onEdit={() => { setOpen(null); setSheet(detail) }} />}
       {sheet && <HabitSheet habit={sheet.id ? sheet : null} onClose={() => setSheet(null)} />}

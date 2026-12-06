@@ -43,7 +43,7 @@ function useInferView() {
 /** One idea under the board: inference, then the slip check-in, the top suggestions, then the coach's ideas. Nothing qualifies, nothing shows. */
 export default function IdeaCard({ onEdit }) {
   const d = useData()
-  const { habits, habitDone, addHabit, removeHabit, updateSettings, suggestFeedback } = d
+  const { habits, habitDone, addHabit, removeHabit, updateSettings, suggestFeedback, suggestUnhide } = d
   const { toast } = useUX()
   const [access, setAccess] = useState(!isNative)
   const [at, setAt] = useState(0)
@@ -64,7 +64,7 @@ export default function IdeaCard({ onEdit }) {
   useEffect(() => { if (writing && !ai.busy) ai.write() }, [writing]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!idea) return null
 
-  const hideKey = () => suggestFeedback('dismiss', idea.key)
+  const hideKey = () => { const k = idea.key; suggestFeedback('dismiss', k); return () => suggestUnhide(k) }
   const v = idea.src === 'infer' ? { ...inferView(idea.data), notNow: hideKey }
     : idea.src === 'slip' ? idea.data
     : idea.src === 'pick' ? (s => ({
@@ -79,7 +79,7 @@ export default function IdeaCard({ onEdit }) {
     }))(idea.data)
     : idea.src === 'ai' ? (x => ({ kicker: 'From your coach', icon: x.icon, title: x.name, text: x.why, notNow: () => ai.drop(x), gone: true, actions: [{ label: 'Add', run: () => ai.add(x) }] }))(idea.data)
     : { kicker: 'From your coach', icon: '✨', title: 'Writing ideas for you…', text: 'Your on-device coach is looking at your week.', actions: [] }
-  const notNow = () => { v.notNow(); toast(v.gone ? 'Okay, not this one' : 'Hidden for a week') }
+  const notNow = () => { const undo = v.notNow(); toast(v.gone ? 'Okay, not this one' : 'Hidden for a week', { action: { label: 'Undo', onClick: undo } }) }
 
   return (
     <section className="card idea-card" aria-label="Habit idea" aria-live="polite">
@@ -91,7 +91,7 @@ export default function IdeaCard({ onEdit }) {
           {v.text && <p className="muted small">{v.text}</p>}
         </div>
       </div>
-      {!writing && <div className="slip-actions">
+      {!writing && <div className={`slip-actions ${v.actions.length > 1 ? 'multi' : ''}`}>
         {v.actions.map(a => <button key={a.label} type="button" className="ghost" onClick={a.run}>{a.label === 'Add' && <Icon name="plus" size={16} stroke={2.4} />}{a.label}</button>)}
         <span className="idea-links">
           {queue.length > 1 && <button type="button" className="link" onClick={() => setAt(i => (i % queue.length) + 1)}>Another</button>}

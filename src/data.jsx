@@ -107,6 +107,11 @@ export function DataProvider({ children }) {
         events: [...(s.events || []), { type, key, habitId, ts: Date.now() }].slice(-400),
         hidden: type === 'dismiss' ? { ...(s.hidden || {}), [key]: Date.now() } : (s.hidden || {}),
       })),
+      // Undo for a Not now: the idea comes back and the dismissal stops counting
+      suggestUnhide: key => setSuggest(s => {
+        const { [key]: _, ...hidden } = s.hidden || {}, i = (s.events || []).findLastIndex(e => e.type === 'dismiss' && e.key === key)
+        return { ...s, hidden, events: i < 0 ? s.events : s.events.filter((_, j) => j !== i) }
+      }),
       // adaptive tuning (see adapt.js)
       adaptDismiss: id => setAdapt(a => ({ ...a, dismissed: { ...(a.dismissed || {}), [id]: Date.now() } })),
       adaptLog: entry => setAdapt(a => ({ ...a, log: [...(a.log || []), { ts: Date.now(), ...entry }].slice(-50) })),

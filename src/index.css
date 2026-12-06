@@ -1070,3 +1070,5 @@ button.dl-time:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .idea-card .slip-actions .ghost, .idea-card .slip-actions .link { min-height: 44px; }
 .idea-links { margin-left: auto; display: flex; gap: .3rem; }
 .idea-card .link.muted { color: var(--muted); font-weight: 500; }
+.idea-card .slip-actions.multi .ghost { flex: 1 1 40%; padding-inline: .6rem; white-space: nowrap; }
+.habit-board { padding-bottom: 4.5rem; }

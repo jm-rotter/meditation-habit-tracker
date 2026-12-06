@@ -33,6 +33,6 @@ export function useAIIdeas() {
     setIdeas(l => l.filter(y => y.id !== x.id))
     toast(`Added ${x.name}`, { icon: x.icon, action: { label: 'Undo', onClick: () => { d.removeHabit(h.id); setIdeas(l => [x, ...l]) } } })
   }
-  const drop = x => setIdeas(l => l.filter(y => y.id !== x.id))
+  const drop = x => { setIdeas(l => l.filter(y => y.id !== x.id)); return () => setIdeas(l => [x, ...l]) }
   return { list, busy, coach: ai.ready && (busy || tried !== dayKey()), write, add, drop }
 }
