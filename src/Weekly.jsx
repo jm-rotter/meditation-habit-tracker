@@ -6,6 +6,7 @@ import { habitWeek, topHabit } from './weeklyStats.js'
 import { analyze, fmtDur } from './phone.js'
 import { evaluateBadges } from './badges.js'
 import { suggestHabits } from './suggest.js'
+import { pickOneThing } from './oneThing.js'
 import { autoBlocks, segmentsForDay, totalsOf, TIME_CATS } from './timelog.js'
 import { addDays, dayKey, parseKey } from './store.js'
 import { MOODS } from './content.js'
@@ -70,6 +71,7 @@ export default function Weekly() {
   const { addHabit, removeHabit, suggestFeedback, updateSettings } = d
   const { toast } = useUX()
   const [added, setAdded] = useState(() => new Set())
+  const [skip, setSkip] = useState(0), [later, setLater] = useState(false)
   const cur = keysFor(0), prev = keysFor(7)
   const r = useMemo(() => {
     const med = sumOver(cur, d.minutesByDay), medP = sumOver(prev, d.minutesByDay)
@@ -92,10 +94,9 @@ export default function Weekly() {
     cur.forEach(k => Object.entries(totalsOf(segmentsForDay(allBlocks, k))).forEach(([c, ms]) => { timeTotals[c] = (timeTotals[c] || 0) + ms }))
     const bestDay = cur.reduce((b, k) => ((d.minutesByDay[k] || 0) + (d.focusByDay[k] || 0) > (b ? (d.minutesByDay[b] || 0) + (d.focusByDay[b] || 0) : -1) ? k : b), null)
     const newBadges = evaluateBadges(d).filter(b => b.at && cur.includes(b.at))
-    const journal = d.journal.filter(j => cur.includes(j.date)).length
-    const ideas = suggestHabits({ habits: d.habits, habitDone: d.habitDone, A, sessions: d.sessions, moods: d.moods, moodTags: d.moodTags, tasks: d.tasks, focus: d.focus, journal: d.journal, learn: d.suggest, timeWeek: cur.map(k => ({ key: k, totals: totalsOf(segmentsForDay(allBlocks, k)) })), settings: d.settings }).slice(0, 3)
+    const ideas = suggestHabits({ habits: d.habits, habitDone: d.habitDone, A, sessions: d.sessions, moods: d.moods, moodTags: d.moodTags, tasks: d.tasks, focus: d.focus, journal: d.journal, learn: d.suggest, timeWeek: cur.map(k => ({ key: k, totals: totalsOf(segmentsForDay(allBlocks, k)) })), settings: d.settings })
     const daysMeditated = cur.filter(k => d.minutesByDay[k] > 0).length
-    return { med, medP, foc, focP, tasks, tasksP, mood, moodP, habitRate, habitRateP, hw, top: topHabit(hw.perHabit), moodDays, A, timeTotals, bestDay, newBadges, journal, ideas, daysMeditated }
+    return { med, medP, foc, focP, tasks, tasksP, mood, moodP, habitRate, habitRateP, hw, top: topHabit(hw.perHabit), moodDays, A, timeTotals, bestDay, newBadges, ideas, daysMeditated }
   }, [d]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const range = `${parseKey(cur[0]).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${parseKey(cur[6]).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
@@ -109,14 +110,14 @@ export default function Weekly() {
     r.A.haveData ? `📱 ${fmtDur(r.A.avgDaily)} screen time/day` : null,
   ].filter(Boolean).join('\n')
 
-  const ideas = r.ideas.filter(s => !added.has(s.key))
+  const one = later ? null : pickOneThing({ ideas: r.ideas.filter(s => !added.has(s.key)), rate: r.habitRate, skip })
   const addIdea = s => {
     const h = addHabit({ name: s.name, icon: s.icon, color: s.color, auto: s.auto || null, suggestKey: s.key })
     suggestFeedback('add', s.key, h.id)
     // same as Habits' Suggestions: a screen-time idea also sets the limit its habit tracks
     const prevGoal = d.settings.screenGoal
     if (s.setGoal) updateSettings({ screenGoal: s.setGoal })
-    setAdded(a => new Set(a).add(s.key))
+    setAdded(a => new Set(a).add(s.key)); setSkip(0)
     toast(`Added “${s.name}” to your habits`, { icon: s.icon, action: { label: 'Undo', onClick: () => { removeHabit(h.id); if (s.setGoal) updateSettings({ screenGoal: prevGoal }); setAdded(a => { const n = new Set(a); n.delete(s.key); return n }) } } })
   }
   const dayLetter = k => parseKey(k).toLocaleDateString(undefined, { weekday: 'narrow' })
@@ -155,17 +156,21 @@ export default function Weekly() {
 
       <CoachTake summary={summary} />
 
-      {(r.newBadges.length > 0 || r.journal > 0 || r.A.insights?.length > 0 || (r.bestDay && (d.minutesByDay[r.bestDay] || d.focusByDay[r.bestDay]))) ? <h2 className="section">Highlights</h2> : null}
+      {(r.newBadges.length > 0 || r.A.insights?.length > 0 || (r.bestDay && (d.minutesByDay[r.bestDay] || d.focusByDay[r.bestDay]))) ? <h2 className="section">Highlights</h2> : null}
       <div className="insights">
         {r.bestDay && (d.minutesByDay[r.bestDay] || d.focusByDay[r.bestDay]) ? <div className="card insight good"><span className="insight-emoji">⭐</span><p>Your best day was <b>{parseKey(r.bestDay).toLocaleDateString(undefined, { weekday: 'long' })}</b> with {d.minutesByDay[r.bestDay] || 0} min of meditation and {fmtDur((d.focusByDay[r.bestDay] || 0) * 60000)} of focus.</p></div> : null}
         {r.newBadges.map(b => <div key={b.id} className="card insight good"><span className="insight-emoji">{b.icon}</span><p>You unlocked <b>{b.title}</b>: {b.desc.toLowerCase()}.</p></div>)}
-        {r.journal > 0 && <div className="card insight"><span className="insight-emoji">📓</span><p>You wrote {r.journal} journal entr{r.journal === 1 ? 'y' : 'ies'}.</p></div>}
-        {r.A.insights?.slice(0, 2).map((x, i) => <div key={i} className={`card insight ${x.tone}`}><span className="insight-emoji">{x.emoji}</span><p>{x.text}</p></div>)}
+        {r.A.insights?.slice(0, 1).map((x, i) => <div key={i} className={`card insight ${x.tone}`}><span className="insight-emoji">{x.emoji}</span><p>{x.text}</p></div>)}
       </div>
 
-      {ideas.length > 0 && <><h2 className="section">For next week</h2>
-        <div className="card list-card">{ideas.map(s => <div key={s.key} className="row-item"><span className="big-emoji" aria-hidden="true">{s.icon}</span><div className="grow"><b>{s.name}</b><div className="muted small">{s.why}</div></div>
-          <button type="button" className="ghost" style={{ flex: 'none', padding: '.45rem .8rem' }} onClick={() => addIdea(s)} aria-label={`Add ${s.name} as a habit`}><Icon name="plus" size={16} stroke={2.4} /> Add</button></div>)}</div></>}
+      {one && <div className="card one-thing">
+        <h2 className="section">One thing for next week</h2>
+        <div className="row-item"><span className="big-emoji" aria-hidden="true">{one.idea.icon}</span><div className="grow"><b>{one.idea.name}</b><div className="muted small">{one.reason}</div></div></div>
+        <div className="one-thing-actions">
+          <button type="button" className="primary" onClick={() => addIdea(one.idea)}>Add habit</button>
+          {one.more && <button type="button" className="ghost" onClick={() => setSkip(n => n + 1)}>Another</button>}
+          <button type="button" className="link" onClick={() => setLater(true)}>Not now</button>
+        </div></div>}
 
       <button className="ghost share-btn" onClick={() => shareText(summary)}><Icon name="upload" size={18} /> Share my week{!isNative && ' (copies text)'}</button>
     </div>

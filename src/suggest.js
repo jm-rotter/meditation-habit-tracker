@@ -15,6 +15,7 @@
 import { fmtDur } from './phone.js'
 import { HABIT_COLORS } from './content.js'
 import { addDays, dayKey } from './store.js'
+import { habitWeek } from './weeklyStats.js'
 
 export const TAGS = {
   mind: '🧠 Mind', body: '💪 Body', sleep: '😴 Sleep', phone: '📵 Less phone', focus: '🎯 Focus', social: '💬 People',
@@ -126,13 +127,12 @@ function rng(seed) {
 const gauss = r => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r())
 
 const DAY = 864e5
-/** keep rate of a habit over its last ≤14 days (null if too new to judge) */
+/** schedule-aware keep rate of a habit over the 14 days before today (null if due fewer than 3 times) */
 function keepRate(h, habitDone) {
-  const created = h.created || dayKey()
-  const days = []
-  for (let i = 1; i <= 14; i++) { const k = dayKey(addDays(new Date(), -i)); if (k >= created) days.push(k) }
-  if (days.length < 3) return null
-  return { rate: days.filter(k => habitDone(h, k)).length / days.length, days: days.length }
+  const keys = i => Array.from({ length: 7 }, (_, j) => dayKey(addDays(new Date(), -(i + 7 - j))))
+  const [a, b] = [keys(0), keys(7)].map(k => habitWeek([h], habitDone, k).perHabit[0])
+  const days = a.due + b.due
+  return days < 3 ? null : { rate: (a.done + b.done) / days, days }
 }
 
 /** Posterior per tag from feedback + how well current habits are kept. */

@@ -1021,3 +1021,10 @@ button.ag-item { border-radius: 12px; }
 .infer-title { font-weight: 650; line-height: 1.35; }
 .infer-card .slip-actions { margin-top: .4rem; }
 .habit-name .tag.auto { white-space: nowrap; vertical-align: 1px; }
+
+/* feature: q-weekly-one-thing */
+.one-thing { margin-top: 1rem }
+.one-thing .section { margin: 0 0 .25rem }
+.one-thing-actions { display: flex; align-items: center; gap: .5rem; padding-top: .5rem }
+.one-thing-actions .primary, .one-thing-actions .ghost { min-height: 40px; padding: .45rem 1rem }
+.one-thing-actions .link { margin-left: auto; min-height: 40px }
