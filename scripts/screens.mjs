@@ -58,6 +58,9 @@ const SEED = {
     { id: 'j2', date: key(-2), ts: now - 2 * 864e5, prompt: 'Three good things', text: '1. Sunny walk at lunch\n2. Sam called\n3. Fresh bread', mood: 3 },
     { id: 'j3', date: key(-3), ts: now - 3 * 864e5, prompt: '', text: 'Slow day. Tired, but I kept the evening stretch going.', mood: 2 },
     { id: 'j4', date: key(-7), ts: now - 7 * 864e5, prompt: 'What are you looking forward to?', text: 'The weekend trip to the coast. I want to leave my phone in the bag and just look at the sea for a while, then find a good café for lunch.', mood: 5 },
+    { id: 'j6', date: key(-4), ts: now - 4 * 864e5, prompt: '', text: 'Busy day at work, my boss moved the deadline. Went for a run after.', mood: 2 },
+    { id: 'j7', date: key(-5), ts: now - 5 * 864e5, prompt: '', text: 'Work meetings all morning. Quiet evening, early night.', mood: 2 },
+    { id: 'j8', date: key(-6), ts: now - 6 * 864e5, prompt: '', text: 'A long run with a friend, felt great.', mood: 5 },
     { id: 'j5', date: key(-40), ts: now - 40 * 864e5, prompt: '', text: 'Started journaling again. Keeping it short.', mood: 3 },
   ],
 }

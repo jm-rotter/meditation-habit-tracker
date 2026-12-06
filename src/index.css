@@ -1103,3 +1103,13 @@ button.ag-item { border-radius: 12px; }
 .wk-moves li { display: flex; justify-content: space-between; gap: .6rem; font-size: .9rem; }
 .wk-moves li span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wk-moves li span:last-child { color: var(--muted); white-space: nowrap; }
+
+/* feature: q-journal-themes */
+.j-themes { margin-top: .7rem; display: grid; gap: .3rem; }
+.j-themes .j-filter { margin-top: 0; }
+.j-theme { border: 1px solid transparent; }
+.j-theme.tone-low { background: color-mix(in srgb, #e0826b 24%, var(--surface)); }
+.j-theme.tone-good { background: color-mix(in srgb, #5cc08a 24%, var(--surface)); }
+.j-theme.tone-mid { background: color-mix(in srgb, var(--accent2) 18%, var(--surface)); }
+.j-theme.on { border-color: var(--accent); }
+.j-summary { margin: 0; white-space: pre-line; }
