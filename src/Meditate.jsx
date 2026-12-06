@@ -12,7 +12,7 @@ import WindDownCard from './WindDownCard.jsx'
 
 const TIME_LABEL = { any: 'Any', 5: '5 min', 10: '10 min', '15+': '15+ min' }
 const KIND_LABEL = { breath: 'Breath', silent: 'Timer' }
-const BROWSE = [...CATEGORIES, 'Breathing', 'Unguided']
+const BROWSE = [CATEGORIES[0], 'Breathing', ...CATEGORIES.slice(1), 'Unguided']
 const range = d => `${d[0]}${d.length > 1 ? `–${d[d.length - 1]}` : ''} min`
 
 export function SessionSheet({ item, onClose, onBegin, initialMinutes }) {

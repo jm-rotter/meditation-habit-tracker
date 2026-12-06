@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { DataProvider, useData } from './data.jsx'
 import { UXProvider, handleBack, useUX } from './ux.jsx'
 import Home from './Home.jsx'
+import { AutoTune } from './Tuned.jsx'
 import Meditate, { SessionSheet } from './Meditate.jsx'
 import FocusTab from './FocusTab.jsx'
 import Habits from './Habits.jsx'
@@ -193,6 +194,7 @@ function Shell() {
   }
   return (
     <div className="app">
+      <AutoTune />
       <main key={tab}>{screens[tab]}</main>
       <nav className="tabbar" aria-label="Main">
         {TABS.map(([id, label, icon]) => (

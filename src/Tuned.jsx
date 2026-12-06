@@ -3,26 +3,15 @@ import { useData } from './data.jsx'
 import { applyChange, proposals } from './adapt.js'
 import { useUX } from './ux.jsx'
 
-/**
- * "Tuned for you": small adjustments based on how you've actually been doing (adapt.js).
- * With Auto-tune on, they're applied automatically and listed here with an Undo.
- */
-export default function TunedCard() {
+const useProposals = d => useMemo(() => proposals(d), [d.habits, d.settings, d.minutesByDay, d.focus, d.phone, d.adapt]) // eslint-disable-line react-hooks/exhaustive-deps
+
+/** Headless, mounted once in App: with Auto-tune on, applies at most one change per day, quietly, and says so. */
+export function AutoTune() {
   const d = useData()
   const { toast } = useUX()
-  const list = useMemo(() => proposals(d), [d.habits, d.settings, d.minutesByDay, d.focus, d.phone, d.adapt]) // eslint-disable-line react-hooks/exhaustive-deps
+  const list = useProposals(d)
   const auto = !!d.settings.autoTune
   const applied = useRef(new Set())
-
-  const apply = (p, silent) => {
-    applyChange(d, p.apply)
-    d.adaptLog({ id: p.id, title: p.title, icon: p.icon, undo: p.undo, auto: !!silent })
-    d.adaptDismiss(p.id) // don't propose the same thing again right away
-    if (!silent) toast('Tuned. You can undo it here.', { icon: p.icon })
-  }
-  const undo = e => { applyChange(d, e.undo); d.adaptMarkUndone(e.ts); toast('Changed back', { icon: '↩️' }) }
-
-  // Auto-tune: apply at most one change per day, quietly, and say so
   useEffect(() => {
     if (!auto || !list.length) return
     const today = new Date().toDateString()
@@ -30,9 +19,30 @@ export default function TunedCard() {
     const p = list[0]
     if (applied.current.has(p.id)) return
     applied.current.add(p.id)
-    apply(p, true)
+    applyChange(d, p.apply)
+    d.adaptLog({ id: p.id, title: p.title, icon: p.icon, undo: p.undo, auto: true })
+    d.adaptDismiss(p.id)
     toast(`Auto-tuned: ${p.title}`, { icon: p.icon, ms: 4000 })
   }, [auto, list]) // eslint-disable-line react-hooks/exhaustive-deps
+  return null
+}
+
+/**
+ * "Tuned for you": small adjustments based on how you've actually been doing (adapt.js).
+ * With Auto-tune on, they're applied automatically and listed here with an Undo.
+ */
+export default function TunedCard() {
+  const d = useData()
+  const { toast } = useUX()
+  const list = useProposals(d)
+  const auto = !!d.settings.autoTune
+  const apply = p => {
+    applyChange(d, p.apply)
+    d.adaptLog({ id: p.id, title: p.title, icon: p.icon, undo: p.undo, auto: false })
+    d.adaptDismiss(p.id) // don't propose the same thing again right away
+    toast('Tuned. You can undo it here.', { icon: p.icon })
+  }
+  const undo = e => { applyChange(d, e.undo); d.adaptMarkUndone(e.ts); toast('Changed back', { icon: '↩️' }) }
 
   const recent = (d.adapt?.log || []).filter(e => !e.undone && e.undo && Date.now() - e.ts < 7 * 864e5).slice(-2).reverse()
   const shown = auto ? [] : list.slice(0, 2)
