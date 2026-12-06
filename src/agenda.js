@@ -15,28 +15,25 @@ export const taskMinutes = (t, focusLen = 25) => Math.max(15, (Number(t.est) || 
 
 /**
  * does this open task get a clock slot today? Due today with a time, or planned for today with a
- * time and not overdue. Overdue timed tasks don't: their time belonged to another day.
+ * time and not overdue. Overdue tasks with a time only do once planned for today (today === day); their own time belonged to another day.
  */
 export const timedToday = (t, today = keyOf()) => !t.done && HM.test(t.time || '') &&
-  (t.due === today || (!!t.today && t.today <= today && !(t.due && t.due < today)) || (!!t.repeat && t.today === today))
+  (t.due === today || (!!t.today && t.today <= today && !(t.due && t.due < today)) || t.today === today)
 
 /** open tasks for today (planned or due/overdue) that have no slot on today's clock yet */
 export const unscheduled = (tasks = [], today = keyOf()) =>
   tasks.filter(t => !t.done && bucketOf(t, today) === 'today' && !timedToday(t, today))
 
 /**
- * the patch that gives a task a time today. Due-date rule: undated and overdue one-off tasks become
- * due today (so reminders fire). An overdue repeating task is only planned for today ({ time, today }),
- * so its series isn't moved. A task due on a later day keeps its due date and is planned for today
- * ({ time, today }); the UI notes that its reminder stays on the due date.
+ * the patch that gives a task a time today. Only undated tasks get due: today (so reminders fire).
+ * Dated tasks keep their due date, overdue or not, repeating or not: an overdue task is planned for
+ * today ({ time, today }) so its real schedule and how late it is stay visible.
  */
 export const schedulePatch = (t, time, today = keyOf()) =>
-  t.due && t.due > today ? { time, today }
-    : t.due && t.due < today ? (t.repeat ? { time, today } : { time, due: today })
-      : t.due ? { time } : { time, due: today }
+  !t.due ? { time, due: today } : t.due === today ? { time } : { time, today }
 
 /**
- * today's agenda, sorted by start: [{ kind: 'task'|'focus'|'meditate', id, title, start, end, past, task? }]
+ * today's agenda, sorted by start: [{ kind: 'task'|'focus'|'meditate', id, title, start, end, past, task?, overdue? }]
  * Focus and meditation entries are logged when they end (ts = end), so they start ts - minutes.
  * Everything is clipped to today; `past` = already over at `now`.
  */
@@ -46,7 +43,7 @@ export function agendaFor({ tasks = [], focus = [], sessions = [], today = keyOf
     const s = Math.max(ds, start), e = Math.min(de, end)
     if (e > s) out.push({ kind, id, title, start: s, end: e, past: e <= now, ...extra })
   }
-  for (const t of tasks) if (timedToday(t, today)) { const s = atTime(today, t.time); push('task', t.id, t.title, s, s + taskMinutes(t, focusLen) * MIN, { task: t }) }
+  for (const t of tasks) if (timedToday(t, today)) { const s = atTime(today, t.time); push('task', t.id, t.title, s, s + taskMinutes(t, focusLen) * MIN, { task: t, overdue: !!t.due && t.due < today }) }
   for (const f of focus) if (f?.ts && f.minutes > 0) push('focus', 'f-' + f.id, f.label || 'Focus round', f.ts - f.minutes * MIN, f.ts)
   for (const x of sessions) if (x?.ts && x.minutes > 0) push('meditate', 's-' + x.id, x.title || 'Meditation', x.ts - x.minutes * MIN, x.ts)
   return out.sort((a, b) => a.start - b.start || a.end - b.end || String(a.id).localeCompare(String(b.id)))
