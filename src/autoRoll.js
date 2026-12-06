@@ -43,7 +43,7 @@ export function rollMessage(moves, today = keyOf()) {
  */
 export function reslotMissed(tasks = [], items = [], now = Date.now(), { skip = {}, focusLen = 25 } = {}) {
   const today = keyOf(new Date(now)), busy = items.filter(isBusy), out = []
-  const missed = tasks.filter(t => timedToday(t, today) && skip[t.id] !== today && at(today, t.time) + GRACE * MIN < now)
+  const missed = tasks.filter(t => timedToday(t, today) && !t.repeat && skip[t.id] !== today && at(today, t.time) + GRACE * MIN < now)
     .sort((a, b) => a.time.localeCompare(b.time))
   for (const t of missed) {
     const dur = taskMinutes(t, focusLen)

@@ -29,6 +29,7 @@ import { quietOf } from './digest.js'
 import { bedOf, listenBedtimeNudge, syncBedtimeNudge } from './bedtimeNudge.js' // feature: q-bedtime-nudge
 import { reslotMessage, reslotMissed, rollMessage, rollMorning } from './autoRoll.js' // feature: q-auto-reschedule
 import { agendaFor } from './agenda.js'
+import { useCalendarEvents } from './calendar.js'
 import { useHabitToggle } from './habitToggle.js'
 import Icon from './Icon.jsx'
 import { useAutoBackup } from './BackupCard.jsx'
@@ -140,10 +141,11 @@ function Shell() {
   useEffect(() => { let off = () => {}; listenBedtimeNudge(() => setSleep(true)).then(f => { off = f }); return () => off() }, [])
   // feature: q-auto-reschedule: leftovers roll off an overfull Today (once a day), missed timed tasks take the next free slot
   const rollRef = useRef(null)
-  useEffect(() => { rollRef.current = { tasks, settings, updateTask: data.updateTask, updateSettings: data.updateSettings, toast } })
+  const calEvents = useCalendarEvents(todayKey).events
+  useEffect(() => { rollRef.current = { tasks, settings, events: calEvents, updateTask: data.updateTask, updateSettings: data.updateSettings, toast } })
   useEffect(() => {
     const run = () => {
-      const { tasks, settings, updateTask, updateSettings, toast } = rollRef.current, now = Date.now(), today = dayKey()
+      const { tasks, settings, events, updateTask, updateSettings, toast } = rollRef.current, now = Date.now(), today = dayKey()
       const apply = (moves, text) => {
         const prev = moves.map(m => ({ id: m.id, old: Object.fromEntries(Object.keys(m.patch).map(k => [k, tasks.find(t => t.id === m.id)[k]])) }))
         moves.forEach(m => updateTask(m.id, m.patch))
@@ -155,7 +157,7 @@ function Shell() {
         updateSettings({ rolledOn: today })
         if (rolled.length) { apply(rolled, rollMessage(rolled, today)); list = tasks.map(t => ({ ...t, ...rolled.find(m => m.id === t.id)?.patch })) }
       }
-      const slots = reslotMissed(list, agendaFor({ tasks: list, today, now, focusLen: settings.focusLen }), now, { skip: settings.reslotted || {}, focusLen: settings.focusLen })
+      const slots = reslotMissed(list, agendaFor({ tasks: list, events, today, now, focusLen: settings.focusLen }), now, { skip: settings.reslotted || {}, focusLen: settings.focusLen })
       if (slots.length) {
         updateSettings(st => ({ reslotted: { ...Object.fromEntries(Object.entries(st.reslotted || {}).filter(([, v]) => v === today)), ...Object.fromEntries(slots.map(m => [m.id, today])) } }))
         apply(slots, slots.length === 1 ? reslotMessage(slots[0]) : `Moved ${slots.length} missed tasks to later today`)

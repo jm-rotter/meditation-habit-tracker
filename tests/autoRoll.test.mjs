@@ -89,5 +89,9 @@ const call = (now, ts, opts) => reslotMissed(ts, agendaFor({ tasks: ts, today: T
   const a = task({ due: TODAY, time: '14:00', mins: 30 }), b = task({ due: TODAY, time: '14:00', mins: 30 })
   eq('two missed tasks get different slots', call(at(16, 5), [a, b]).map(m => m.patch.time), ['16:30', '17:00'])
 }
+{
+  const t = task({ due: TODAY, time: '09:00', mins: 30, repeat: 'daily' })
+  eq('repeating timed tasks keep their time', call(at(11, 0), [t]), [])
+}
 console.log(`${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

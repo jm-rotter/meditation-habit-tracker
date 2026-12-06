@@ -99,3 +99,4 @@ fills it in before starting agents. Each agent reads `CLAUDE.md` plus its own se
 | feat/q-widget-plus | APPROVE (3 nits: widget re-render staleness, payload not minute-ticked, CLAUDE.md line) | merged; no conflicts; full gate green on 4600/9600; Android only compiles in CI (not run here) |
 | feat/q-journal-themes | APPROVE (3 nits: stale theme filter when chips hide, summary path unrun on device, chip gap) | merged; conflict in index.css (kept both); full gate green on 4600/9600 |
 | feat/q-ux-pass | APPROVE (should-fix: trow-body::after overlap; nits: dead focusBlock key, Tuned toast) | merged; conflict in index.css (kept both); pointer-events:none on trow-body::after, dead focusBlock key removed; full gate green on 4600/9600 |
+| feat/q-auto-reschedule | CHANGES_REQUESTED (repeating timed tasks reslotted; calendar events ignored) | merged; no conflicts; fixed both (skip t.repeat + test, events via useCalendarEvents); full gate green on 4600/9600 |
