@@ -8,6 +8,7 @@ import { Chips, Empty, Sheet, grad } from './ui.jsx'
 import { haptic } from './ux.jsx'
 import { TIME_BUCKETS, continueProgram, defaultMinutes, favItems, fitsTime, itemKey, recentItems, toggleFav } from './mindPicks.js'
 import Icon from './Icon.jsx'
+import WindDownCard from './WindDownCard.jsx'
 
 const TIME_LABEL = { any: 'Any', 5: '5 min', 10: '10 min', '15+': '15+ min' }
 const KIND_LABEL = { breath: 'Breath', silent: 'Timer' }
@@ -123,6 +124,7 @@ export default function Meditate({ start, openProgram, openSleep }) {
   return (
     <section>
       <header className="page-head"><h1 className="serif">Mind</h1><p className="muted">Guided sessions, programs, sleep and breathing.</p></header>
+      {cat === 'All' && <WindDownCard start={start} />}
       {forYou && <ForYou cont={cont} recent={recent} favs={favs} start={start} openProgram={openProgram} />}
       {cat === 'All' && <>
         <h2 className={`section ${forYou ? '' : 'first'}`}>Programs</h2>
