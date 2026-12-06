@@ -157,12 +157,6 @@ export function learnModel({ habits, habitDone, learn = {} }) {
   return { m, kept, n }
 }
 
-/** Top learned interests, for the "Tuned to you" line. */
-export function topInterests(model, max = 3) {
-  return Object.entries(model.m).filter(([, v]) => v.a + v.b > 6 && v.a / (v.a + v.b) > 0.6)
-    .sort((x, y) => y[1].a / (y[1].a + y[1].b) - x[1].a / (x[1].a + x[1].b)).slice(0, max).map(([t]) => TAGS[t])
-}
-
 /** Correlate mood tags with mood: which parts of life go with your better days. */
 export function moodLinks(moods, moodTags) {
   const days = Object.keys(moods); if (days.length < 6) return []
@@ -180,10 +174,10 @@ export function moodLinks(moods, moodTags) {
 
 /**
  * Ranked habit ideas.
- * ctx: { habits, habitDone, A (phone analysis), sessions, moods, moodTags, tasks, focus, journal, timeWeek [{key,totals}], settings, learn, seed, limit }
+ * ctx: { habits, habitDone, A (phone analysis), sessions, moods, moodTags, tasks, focus, journal, settings, learn, seed, limit }
  */
 export function suggestHabits(ctx) {
-  const { habits, habitDone, A, sessions = [], moods = {}, moodTags = {}, tasks = [], focus = [], journal = [], timeWeek = [], settings = {}, learn = {}, seed = dayKey(), limit = 24 } = ctx
+  const { habits, habitDone, A, sessions = [], moods = {}, moodTags = {}, tasks = [], focus = [], journal = [], settings = {}, learn = {}, seed = dayKey(), limit = 24 } = ctx
   const boost = {}, why = {}, extra = {}
   const sig = (key, b, text, more) => { boost[key] = (boost[key] || 0) + b; if (text && (!why[key] || b >= 1)) why[key] = text; if (more) extra[key] = { ...extra[key], ...more } }
   const tagBoost = {}, tagWhy = {}
@@ -229,16 +223,6 @@ export function suggestHabits(ctx) {
   if (focus14.length >= 5) sig('deep2', 0.5, `You've done ${focus14.length} focus rounds in two weeks. Try protecting a longer block.`)
   else if (focus14.length >= 1) sig('focus', 0.7, `You've started using the focus timer. A daily round turns it into a habit.`)
   if (journal.length >= 3 && !habits.some(h => h.auto === 'journal')) sig('journal', 0.8, `You've written ${journal.length} journal entries. Make it a daily habit and it tracks itself.`)
-
-  // day log
-  const logged = timeWeek.filter(d => Object.keys(d.totals).length)
-  if (logged.length >= 3) {
-    const avg = cat => logged.reduce((s, d) => s + (d.totals[cat] || 0), 0) / logged.length
-    if (avg('Exercise') < 20 * 60000) { sig('move20', 1, `Your time log shows only ${fmtDur(avg('Exercise'))} of exercise a day.`); tsig('body', 0.3) }
-    const sleep = avg('Sleep'); if (sleep > 0 && sleep < 7 * 3600000) { sig('sleep7', 1.2, `You've logged about ${fmtDur(sleep)} of sleep a night.`); tsig('sleep', 0.4) }
-    if (avg('Work / Study') > 6 * 3600000) sig('posture', 0.6, `You log ${fmtDur(avg('Work / Study'))} of work/study a day. Short breaks keep you sharp.`)
-    if (avg('Social') < 15 * 60000) tsig('social', 0.3, 'Your time log shows little time with people.')
-  }
 
   // chronotype: when you actually do things
   const stamps = [...sessions.map(s => s.ts), ...focus.map(f => f.ts), ...journal.map(j => j.ts), ...tasks.map(t => t.doneAt)].filter(Boolean).filter(t => Date.now() - t < 30 * DAY)

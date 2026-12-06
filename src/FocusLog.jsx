@@ -58,7 +58,7 @@ function SessionSheet({ entry, tasks, onClose, onSave, onDelete }) {
 
 /** the focus log for a rolling 7 days (older windows with ‹ ›); editing swaps to the session sheet */
 export default function FocusLogSheet({ onClose }) {
-  const { focus, tasks, time, addFocus, updateFocus, removeFocus, restoreFocus, addBlock, updateBlock, removeBlock } = useData()
+  const { focus, tasks, addFocus, updateFocus, removeFocus, restoreFocus } = useData()
   const { toast } = useUX()
   const [off, setOff] = useState(0)
   const [sheet, setSheet] = useState(null) // null | 'new' | entry
@@ -71,29 +71,20 @@ export default function FocusLogSheet({ onClose }) {
   const close = () => setSheet(null)
 
   const save = built => {
-    const note = `Focus: ${built.label}`
     if (sheet === 'new') {
-      const blk = addBlock({ cat: 'Work / Study', start: built.ts - built.minutes * 60000, end: built.ts, note })
-      addFocus({ ...built, blockId: blk?.id })
+      addFocus(built)
       toast(`Logged ${built.minutes}m`, { icon: '⏱️' })
       setOff(0)
     } else {
       updateFocus(sheet, { minutes: built.minutes, taskId: built.taskId, label: built.label, ts: built.ts, date: built.date })
-      if (sheet.blockId) updateBlock(sheet.blockId, { start: built.ts - built.minutes * 60000, end: built.ts, note })
       toast('Session updated', { icon: '✅' })
     }
     close()
   }
   const del = f => {
-    const blk = f.blockId ? time.find(b => b.id === f.blockId) : null
     removeFocus(f)
-    if (blk) removeBlock(blk.id)
     close()
-    toast('Session deleted', { icon: '🗑️', action: { label: 'Undo', onClick: () => {
-      const { id: _drop, ...rest } = blk || {}
-      const nb = blk ? addBlock(rest) : null
-      restoreFocus(nb ? { ...f, blockId: nb.id } : f)
-    } } })
+    toast('Session deleted', { icon: '🗑️', action: { label: 'Undo', onClick: () => restoreFocus(f) } })
   }
 
   if (sheet) return <SessionSheet key={sheet === 'new' ? 'new' : (sheet.id || 'e')} entry={sheet === 'new' ? null : sheet} tasks={tasks} onClose={close} onSave={save} onDelete={() => del(sheet)} />

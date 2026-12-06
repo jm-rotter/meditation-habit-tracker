@@ -42,7 +42,7 @@ export function loadFocusRun() {
  * of each round and a lock-screen countdown shows the time left.
  */
 export function FocusRunner({ config, resume, onClose }) {
-  const { addFocus, addBlock, addTask, settings, blocker, tasks, focus, updateTask } = useData()
+  const { addFocus, addTask, settings, blocker, tasks, focus, updateTask } = useData()
   const { toast } = useUX()
   const taskOps = useTaskOps()
   const task = config.taskId ? tasks.find(t => t.id === config.taskId) : null
@@ -92,7 +92,6 @@ export function FocusRunner({ config, resume, onClose }) {
     if (minutes < 1) return null
     const entry = { minutes, taskId: config.taskId || null, label: config.label, completed, ts: end }
     addFocus(entry)
-    addBlock({ cat: 'Work / Study', start: end - seconds * 1000, end, note: `Focus: ${config.label}` })
     return entry
   }
   const chime = endAt => { if (Date.now() - endAt < 5000 && document.visibilityState === 'visible') { bell(0.8); haptic(200) } }

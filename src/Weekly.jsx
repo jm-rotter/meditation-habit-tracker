@@ -6,7 +6,6 @@ import { bestDay, habitWeek, topHabit } from './weeklyStats.js'
 import { analyze, fmtDur } from './phone.js'
 import { suggestHabits } from './suggest.js'
 import { pickOneThing } from './oneThing.js'
-import { autoBlocks, segmentsForDay, totalsOf } from './timelog.js'
 import { addDays, dayKey, parseKey } from './store.js'
 import { isNative, shareText } from './native.js'
 import Icon from './Icon.jsx'
@@ -68,8 +67,7 @@ export default function Weekly() {
     const hw = habitWeek(d.habits, d.habitDone, cur, { weekStart: ws }), hwP = habitWeek(d.habits, d.habitDone, prev, { weekStart: ws })
     const habitRate = hw.rate, habitRateP = hwP.rate
     const A = analyze({ phoneDays: d.phone.days, apps: d.phone.apps, overrides: d.phone.overrides, n: 7, sessionMinutes: d.minutesByDay, moods: d.moods, screenGoalMin: d.settings.screenGoal })
-    const allBlocks = [...d.time, ...autoBlocks(d.sessions)]
-    const ideas = suggestHabits({ habits: d.habits, habitDone: d.habitDone, A, sessions: d.sessions, moods: d.moods, moodTags: d.moodTags, tasks: d.tasks, focus: d.focus, journal: d.journal, learn: d.suggest, timeWeek: cur.map(k => ({ key: k, totals: totalsOf(segmentsForDay(allBlocks, k)) })), settings: d.settings })
+    const ideas = suggestHabits({ habits: d.habits, habitDone: d.habitDone, A, sessions: d.sessions, moods: d.moods, moodTags: d.moodTags, tasks: d.tasks, focus: d.focus, journal: d.journal, learn: d.suggest, settings: d.settings })
     const daysMeditated = cur.filter(k => d.minutesByDay[k] > 0).length
     return { med, medP, foc, focP, tasks, tasksP, habitRate, habitRateP, hw, top: topHabit(hw.perHabit), A, best: bestDay(cur, d.minutesByDay, d.focusByDay), ideas, daysMeditated }
   }, [d]) // eslint-disable-line react-hooks/exhaustive-deps

@@ -77,7 +77,7 @@ function useBadgeWatcher() {
     d.unlockBadges(fresh.map(b => b.id))
     if (!first.current && !shown.current) { shown.current = true; toast(`Achievement unlocked: ${fresh[0].title}`, { icon: fresh[0].icon, ms: 4000 }) }
     first.current = false
-  }, [d.sessions, d.focus, d.tasks, d.habits, d.journal, d.moods, d.programs, d.plans, d.time, d.phone]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [d.sessions, d.focus, d.tasks, d.habits, d.journal, d.moods, d.programs, d.phone]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 function Shell() {

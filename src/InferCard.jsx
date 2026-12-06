@@ -5,7 +5,6 @@ import { dayKey, lastDays } from './store.js'
 import { analyze } from './phone.js'
 import { inferSuggestions } from './habitInfer.js'
 import { suggestHabits } from './suggest.js'
-import { weekTotals, autoBlocks } from './timelog.js'
 import { ideaQueue, liveHidden } from './habitIdea.js'
 import { isNative, phone as nativePhone } from './native.js'
 import { useSlipIdea } from './HabitSlipCard.jsx'
@@ -53,8 +52,8 @@ export default function IdeaCard({ onEdit }) {
   const infer = useMemo(() => (access ? inferSuggestions({ habits, phone: d.phone, hidden, today, settings: d.settings }) : []), [access, habits, d.phone, hidden, today, d.settings])
   const A = useMemo(() => analyze({ phoneDays: d.phone.days, apps: d.phone.apps, overrides: d.phone.overrides, n: 7, sessionMinutes: d.minutesByDay, moods: d.moods, screenGoalMin: d.settings.screenGoal }), [d.phone, d.minutesByDay, d.moods, d.settings.screenGoal])
   const picks = useMemo(() => suggestHabits({ habits, habitDone, A, sessions: d.sessions, moods: d.moods, moodTags: d.moodTags, tasks: d.tasks, focus: d.focus, journal: d.journal,
-    timeWeek: weekTotals([...d.time, ...autoBlocks(d.sessions)]), settings: d.settings, learn: { ...d.suggest, hidden }, seed: today }).slice(0, PICKS),
-  [habits, A, d.sessions, d.moods, d.moodTags, d.tasks, d.focus, d.journal, d.time, d.settings, d.suggest, hidden, today]) // eslint-disable-line react-hooks/exhaustive-deps
+    settings: d.settings, learn: { ...d.suggest, hidden }, seed: today }).slice(0, PICKS),
+  [habits, A, d.sessions, d.moods, d.moodTags, d.tasks, d.focus, d.journal, d.settings, d.suggest, hidden, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const slip = useSlipIdea(onEdit)
   const ai = useAIIdeas()
   const inferView = useInferView()

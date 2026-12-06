@@ -130,7 +130,7 @@ export const BREATHING = [
 
 export const SILENT = { id: 'silent', title: 'Silent Timer', blurb: 'Meditate in silence with a bell to start and end.', durations: [5, 10, 15, 20, 30, 45], hue: [210, 190] }
 
-export const QUOTES = [
+const QUOTES = [
   ['The present moment is the only time over which we have dominion.', 'Thích Nhất Hạnh'],
   ['You can’t stop the waves, but you can learn to surf.', 'Jon Kabat-Zinn'],
   ['Almost everything will work again if you unplug it for a few minutes, including you.', 'Anne Lamott'],

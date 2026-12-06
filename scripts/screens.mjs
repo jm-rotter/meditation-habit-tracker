@@ -16,6 +16,7 @@ if (!browser) { console.log('screens: no Chrome/Chromium found, skipping'); proc
 if (typeof WebSocket === 'undefined') { console.error('screens: run with node --experimental-websocket (or Node 22+)'); process.exit(1) }
 if (!process.argv.includes('--no-build')) spawnSync('npm', ['run', 'build'], { stdio: 'inherit' })
 mkdirSync(OUT, { recursive: true })
+for (const n of readdirSync(OUT)) if (n.endsWith('.png')) rmSync(join(OUT, n)) // no stale shots from earlier runs
 
 // detached: own process group, so killing it also stops the node child behind npx (otherwise previews pile up)
 const preview = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock'], { stdio: 'ignore', detached: true })
