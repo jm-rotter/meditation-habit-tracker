@@ -958,3 +958,10 @@ button.ag-item { border-radius: 12px; }
 .pfy-kept { display: flex; align-items: center; gap: .6rem; padding: .35rem .5rem .35rem 1rem; margin-bottom: .7rem; }
 .pfy-kept-ic { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--row); }
 .pfy-kept .link { padding: .6rem .6rem; min-height: 40px; }
+
+/* feature: q-onboarding-goals */
+.ob-theme, .ob-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: .45rem; width: 100%; }
+.ob-text { width: 100%; min-height: 7rem; resize: none; padding: .85rem 1rem; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; line-height: 1.4; }
+.ob-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ob-chips .chip { min-height: 40px; }
+.ob-theme .chip { min-height: 40px; }
