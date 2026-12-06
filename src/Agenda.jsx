@@ -52,7 +52,9 @@ export default function Agenda({ onOpenTask }) {
   const before = items.filter(i => i.start <= now), after = items.filter(i => i.start > now)
   const pastDone = before.filter(i => i.past)
   const hidden = allPast || pastDone.length <= SHOW_PAST + 1 ? 0 : pastDone.length - SHOW_PAST
-  const shownBefore = before.slice(hidden)
+  // fold only the oldest finished items; never the task in progress
+  const folded = new Set(pastDone.slice(0, hidden))
+  const shownBefore = before.filter(i => !folded.has(i))
   const todoShown = allTodo ? todo : todo.slice(0, SHOW_TODO)
 
   const schedule = (t, time) => {
