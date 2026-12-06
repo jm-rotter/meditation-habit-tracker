@@ -113,15 +113,15 @@ async function run(theme) {
   await ev(`localStorage.clear(); ${seed} location.reload()`); await sleep(2000)
   await shot('today')
   if (await ev(`(() => { const b = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Fit into my day')); b?.click(); return !!b })()`)) { await sleep(500); await shot('today-fit'); await ev(`document.querySelector('.sheet-close, [aria-label="Close"]')?.click()`); await sleep(300) }
-  const screens = [['Habits', null, 'habits'], ['Habits', 'Journal', 'journal'], ['Focus', 'Focus', 'focus'], ['Focus', 'Tasks', 'tasks'], ['Focus', 'Log', 'focus-log'], ['Mind', null, 'mind'], ['Insights', 'Week', 'insights-week'], ['Insights', 'Month', 'insights-month'], ['Insights', 'Steady', 'insights-steady'], ['Insights', 'Phone', 'insights-phone']]
+  const screens = [['Habits', null, 'habits'], ['Habits', 'Journal', 'journal'], ['Focus', 'Focus', 'focus'], ['Focus', 'Tasks', 'tasks'], ['Focus', 'Log', 'focus-log'], ['Mind', null, 'mind'], ['Insights', 'Week', 'insights-week'], ['Insights', 'Month', 'insights-month'], ['Insights', 'Trends', 'insights-trends'], ['Insights', 'Phone', 'insights-phone']]
   for (const [t, s, name] of screens) {
     if (!(await tab(t))) problems.push(`missing tab ${t}`)
     await sleep(500)
     if (s && !(await seg(s))) problems.push(`missing view ${t} → ${s}`)
     await sleep(500)
     await shot(name)
-    if (name === 'insights-steady' && await ev(`(() => { const b = document.querySelector('.cs-main'); b?.click(); return !!b })()`)) { await sleep(400); await shot('insights-steady-open') }
-    if (name === 'insights-week' && await ev(`(() => { const b = document.querySelector('.sleep-bar'); b?.click(); return !!b })()`)) { await sleep(500); await shot('sleep-edit'); await ev(`document.querySelector('.sheet-close, [aria-label="Close"]')?.click()`); await sleep(300) }
+    if (name === 'insights-trends' && await ev(`(() => { const b = document.querySelector('.cs-main'); b?.click(); return !!b })()`)) { await sleep(400); await shot('insights-trends-open') }
+    if (name === 'insights-trends' && await ev(`(() => { const b = document.querySelector('.sleep-bar'); b?.click(); return !!b })()`)) { await sleep(500); await shot('sleep-edit'); await ev(`document.querySelector('.sheet-close, [aria-label="Close"]')?.click()`); await sleep(300) }
   }
   // journal sheet: mood picker + 'Three good things' mode (closing an empty sheet saves nothing)
   await tab('Habits'); await sleep(400); await seg('Journal'); await sleep(400)
