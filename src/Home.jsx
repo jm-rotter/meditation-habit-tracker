@@ -43,7 +43,7 @@ export default function Home({ start, go, openSettings, openProgram, openSleep, 
           <h1 className="serif">{greeting()}{settings.name ? `, ${settings.name}` : ''}</h1>
         </div>
         <div className="head-actions">
-          {isNative && <button className="ai-orb head-orb" onClick={openCoach} aria-label="Ask your coach" title="Ask your coach">✨</button>}
+          <button className="ai-orb head-orb" onClick={openCoach} aria-label="Ask your coach" title="Ask your coach">✨</button>
           <button className="icon-btn" onClick={openSettings} aria-label="Settings"><Icon name="gear" /></button>
         </div>
       </header>
