@@ -1,3 +1,4 @@
+import { autoDone } from './habitAutoEval.js'
 import { createContext, useContext, useMemo } from 'react'
 import { useStored, dayKey, streakOf, uid } from './store.js'
 import { resolveVoice } from './audio.js'
@@ -85,7 +86,7 @@ export function DataProvider({ children }) {
           case 'night': return !!(d?.available && d.nightMs < 5 * 60000 && (date !== today || new Date().getHours() >= 5))
           case 'focus': return (focusByDay[date] || 0) >= 25
           case 'journal': return journal.some(j => j.date === date)
-          default: return false
+          default: return autoDone(h, { phoneDays: phone.days, sleep }, date) // feature: q-app-habits
         }
       },
       todayMinutes: minutesByDay[today] || 0,

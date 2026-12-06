@@ -12,7 +12,7 @@ than basic paid apps. Not monetised. Everything stays on the device.**
 - Release: `scripts/release.sh vX.Y.Z notes.md` (tags, waits for CI, signs locally, publishes). **Only when the user asks.**
 
 ## Map
-- `src/data.jsx`: every persisted store (`STORES`) and all actions via `useData()`. Store changes must be **additive**: never drop or rename a store or field (old backups must import).
+- `src/data.jsx`: every persisted store (`STORES`) and all actions via `useData()`. Personal project: **no backwards compatibility**. Change, rename or drop stores and fields freely, with no migrations, fallbacks or legacy code paths.
 - Screens: `Home.jsx` (Today), `Habits.jsx`, `FocusTab.jsx` (`Focus.jsx` timer + `Tasks.jsx`), `Meditate.jsx` (Mind), `Progress.jsx` (Insights: `Weekly.jsx`, `Phone.jsx`); overlays are wired in `App.jsx`.
 - Tasks: `taskParse.js` (natural language), `taskDates.js` (pure date logic), `QuickAdd.jsx`, `TaskItem.jsx`, `TaskEditor.jsx`, `TodayTasks.jsx`, `taskReminders.js`.
 - Habits: `habitStats.js` (schedules and streaks), `habitReminders.js`, `habitToggle.js`, `suggest.js` (on-device recommender).

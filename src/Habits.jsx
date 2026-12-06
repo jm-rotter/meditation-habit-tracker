@@ -17,15 +17,23 @@ import { WEEKDAYS, habitStats, isDue, isPaused, isScheduled, isSkipped, schedule
 import { ensureReminderPermission } from './habitReminders.js'
 import { useHabitStep, useHabitToggle } from './habitToggle.js'
 import { COUNT_MAX, GOAL_MAX, GOAL_MIN, UNIT_MAX, countOn, goalOf } from './habitAmount.js'
-import { isNative } from './native.js'
+import { isNative, phone as nativePhone } from './native.js'
+import { autoApps } from './habitAutoApps.js'
 
 function HabitSheet({ habit, onClose }) {
-  const { addHabit, updateHabit, removeHabit, settings } = useData()
+  const { addHabit, updateHabit, removeHabit, settings, phone } = useData()
   const { confirm, toast } = useUX()
   const [name, setName] = useState(habit?.name || '')
   const [icon, setIcon] = useState(habit?.icon || '🌿')
   const [color, setColor] = useState(habit?.color || HABIT_COLORS[0])
   const [auto, setAuto] = useState(habit?.auto || '')
+  const [autoApp, setAutoApp] = useState(habit?.autoApp || '')
+  const [autoMin, setAutoMin] = useState(habit?.autoMin || 20)
+  const [autoHours, setAutoHours] = useState(habit?.autoHours || 7)
+  const [autoTime, setAutoTime] = useState(habit?.autoTime || '07:00')
+  const [access, setAccess] = useState(true)
+  const appList = useMemo(() => autoApps(phone), [phone])
+  useEffect(() => { if (isNative && auto === 'app') nativePhone.hasAccess().then(setAccess, () => {}) }, [auto])
   const s0 = scheduleOf(habit)
   const [type, setType] = useState(s0.type)
   const [days, setDays] = useState(s0.days || [1, 3, 5])
@@ -40,10 +48,10 @@ function HabitSheet({ habit, onClose }) {
   const toggleDay = d => setDays(l => (l.includes(d) ? (l.length > 1 ? l.filter(x => x !== d) : l) : [...l, d].sort()))
   const save = async e => {
     e.preventDefault()
-    if (!name.trim()) return
+    if (!name.trim() || (auto === 'app' && !autoApp)) return
     const schedule = type === 'days' ? { type, days } : type === 'weekly' ? { type, count } : { type: 'daily' }
     const goal = amt && !auto ? { n: goalN, unit: unit.trim() || 'times' } : null // counts are kept either way
-    const data = { name: name.trim(), icon, color, auto: auto || null, schedule, remind: remind || null, ...(goal || habit?.goal ? { goal } : {}) }
+    const data = { name: name.trim(), icon, color, auto: auto || null, autoApp: auto === 'app' ? autoApp || null : null, autoMin: auto === 'app' ? autoMin : null, autoHours: auto === 'sleep' ? autoHours : null, autoTime: auto === 'wake' ? autoTime : null, schedule, remind: remind || null, ...(goal || habit?.goal ? { goal } : {}) }
     habit ? updateHabit(habit.id, data) : addHabit(data)
     onClose()
     if (remind && remind !== habit?.remind && !(await ensureReminderPermission())) toast('Notifications are off. Allow them in system settings to get reminders.', { icon: '🔕', ms: 4500 })
@@ -92,8 +100,27 @@ function HabitSheet({ habit, onClose }) {
           {remind && <p className="muted small">{type === 'days' ? 'On your chosen days' : 'Every day'}, with a Done button right in the notification.</p>}
         </>}
         <h3 className="label">Tracking</h3>
-        <Chips options={['', ...Object.keys(AUTO_TYPES)]} value={auto} onChange={setAuto} render={k => (k ? AUTO_TYPES[k].label : 'Manual')} />
+        <Chips options={['', ...Object.keys(AUTO_TYPES).filter(k => isNative || k !== 'app')]} value={auto} onChange={setAuto} render={k => (k ? AUTO_TYPES[k].label : 'Manual')} />
         <p className="muted small">{auto ? AUTO_TYPES[auto].hint + '. You can still tick it by hand.' : 'You tick it off yourself.'}</p>
+        {auto === 'app' && <div className="auto-cfg">
+          {!access && <div className="auto-need"><span className="grow">Needs phone usage access</span><button type="button" className="ghost small-btn" onClick={() => nativePhone.openSettings()}>Grant access</button></div>}
+          {appList.length ? <select value={autoApp} onChange={e => setAutoApp(e.target.value)} aria-label="App">
+            <option value="">Choose an app</option>
+            {appList.map(a => <option key={a.pkg} value={a.pkg}>{a.label}</option>)}
+          </select> : <p className="muted small">{access ? 'No apps seen yet. Open the Insights tab once to load them.' : 'Apps appear here after you grant access.'}</p>}
+          <div className="auto-step"><span className="muted small">Minutes a day</span><div className="stepper">
+            <button type="button" className="icon-btn" disabled={autoMin <= 5} onClick={() => setAutoMin(m => Math.max(5, m - 5))} aria-label="Fewer minutes">−</button>
+            <b aria-live="polite">{autoMin}</b>
+            <button type="button" className="icon-btn" disabled={autoMin >= 240} onClick={() => setAutoMin(m => Math.min(240, m + 5))} aria-label="More minutes"><Icon name="plus" size={18} stroke={2.4} /></button>
+          </div></div>
+        </div>}
+        {auto === 'sleep' && <div className="auto-cfg"><div className="auto-step"><span className="muted small">Hours of sleep</span><div className="stepper">
+          <button type="button" className="icon-btn" disabled={autoHours <= 4} onClick={() => setAutoHours(h => Math.max(4, h - 0.5))} aria-label="Fewer hours">−</button>
+          <b aria-live="polite">{autoHours}</b>
+          <button type="button" className="icon-btn" disabled={autoHours >= 12} onClick={() => setAutoHours(h => Math.min(12, h + 0.5))} aria-label="More hours"><Icon name="plus" size={18} stroke={2.4} /></button>
+        </div></div></div>}
+        {auto === 'wake' && <div className="auto-cfg"><div className="auto-step"><span className="muted small">Up by</span>
+          <input type="time" value={autoTime} onChange={e => setAutoTime(e.target.value)} aria-label="Up by time" /></div></div>}
         <div className="btn-row">
           {habit && <button type="button" className="danger" onClick={async () => { if (await confirm({ title: `Delete “${habit.name}”?`, body: 'Its history will be removed too.', danger: true, ok: 'Delete' })) { removeHabit(habit.id); onClose() } }}><Icon name="trash" size={18} /> Delete</button>}
           <button className="primary grow" type="submit">{habit ? 'Save' : 'Add habit'}</button>
