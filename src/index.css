@@ -746,3 +746,36 @@ button.ag-item { border-radius: 12px; }
 .qa-batch .btn-row { margin-top: .1rem; } .qa-batch .btn-row .primary:disabled { opacity: .45; box-shadow: none; cursor: default; }
 /* feature: q-repeat-intervals */
 .ed-every { display: flex; align-items: center; gap: .6rem; font-weight: 600; }
+
+/* feature: q-sleep */
+.sleep-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; margin-top: .8rem; }
+.sleep-head { display: flex; align-items: center; gap: .75rem; }
+.sleep-moon { font-size: 1.5rem; }
+.sleep-skip { width: 40px; height: 40px; background: transparent; color: var(--muted); margin: -.3rem -.4rem 0 0; }
+.sleep-card .btn-row { margin: 0; align-items: center; }
+.sleep-card .btn-row .small-btn, .sleep-times .small-btn { min-height: 42px; }
+.sleep-pickers { display: flex; gap: .6rem; }
+.sleep-len { font-variant-numeric: tabular-nums; }
+.sleep-mood { display: flex; align-items: center; gap: .15rem; padding-top: .6rem; border-top: 1px solid var(--border); }
+.sleep-mood > span { flex: 1; min-width: 0; white-space: nowrap; }
+.sleep-mood-btn { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; font-size: 1.3rem; display: grid; place-items: center; transition: transform .15s; }
+.sleep-mood-btn.on { background: color-mix(in srgb, var(--accent) 22%, transparent); outline: 2px solid var(--accent); transform: scale(1.06); }
+.sleep-empty { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+.sleep-empty .grow { min-width: 12rem; }
+.sleep-trends { display: grid; gap: 1rem; }
+.sleep-bars { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); gap: .4rem; height: 120px; padding-bottom: 1.2rem; }
+.sleep-goal { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed var(--muted); opacity: .7; pointer-events: none; }
+.sleep-bar { position: relative; display: flex; align-items: flex-end; justify-content: center; height: 100%; border: 0; padding: 0; background: none; border-radius: 8px; }
+.sleep-bar .fill { width: 100%; max-width: 28px; border-radius: 8px 8px 4px 4px; background: color-mix(in srgb, #8ab4ff 45%, var(--surface2)); }
+.sleep-bar .fill.ok { background: #8ab4ff; }
+:root[data-theme='light'] .sleep-bar .fill.ok { background: #4f7fd9; }
+:root[data-theme='light'] .sleep-bar .fill { background: color-mix(in srgb, #4f7fd9 40%, var(--surface2)); }
+.sleep-bar small { position: absolute; bottom: -1.2rem; font-size: .7rem; color: var(--muted); }
+.sleep-stats .stat-tile { padding: 0; box-shadow: none; }
+.sleep-stats .stat-tile b { font-size: 1.35rem; }
+.sleep-links { display: grid; gap: .4rem; margin: 0; }
+.sleep-links p { margin: 0; line-height: 1.45; }
+.sleep-target { display: flex; align-items: center; gap: .6rem; padding-top: .7rem; border-top: 1px solid var(--border); }
+.sleep-target .stepper b { font-size: 1.1rem; min-width: 3.2ch; }
+.sleep-clear { display: block; margin: .6rem auto 0; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .sleep-mood-btn { transition: none; } }
