@@ -7,6 +7,8 @@ import { blocker as nativeBlocker, focusTimer, isNative, keepAwake } from './nat
 import { Chips, Ring, Segmented, Toggle } from './ui.jsx'
 import { haptic, useBack, useUX } from './ux.jsx'
 import Icon from './Icon.jsx'
+import { useTaskOps } from './taskHooks.js'
+import { bucketOf } from './taskDates.js'
 
 const PRESETS = [[25, 5], [50, 10], [90, 15]]
 const SOUNDS = [['none', '🔇 Silence'], ['mix:deep', '🎧 Deep focus'], ['rain', '🌧️ Rain'], ['stream', '💧 Stream'], ['brown', '🌑 Brown noise'], ['mix:cabin', '🏡 Rainy cabin']]
@@ -33,8 +35,11 @@ export function loadFocusRun() {
  * of each round and a lock-screen countdown shows the time left.
  */
 export function FocusRunner({ config, resume, onClose }) {
-  const { addFocus, addBlock, settings, blocker } = useData()
+  const { addFocus, addBlock, settings, blocker, tasks } = useData()
   const { toast } = useUX()
+  const taskOps = useTaskOps()
+  const task = config.taskId ? tasks.find(t => t.id === config.taskId) : null
+  const [taskDone, setTaskDone] = useState(false)
   const [st, setSt] = useState(() => resume
     ? { phase: resume.phase, round: resume.round, endAt: resume.endAt, pausedLeft: resume.pausedLeft ?? null }
     : { phase: 'focus', round: 1, endAt: Date.now() + config.focus * 60000, pausedLeft: null })
@@ -132,6 +137,9 @@ export function FocusRunner({ config, resume, onClose }) {
       {st.phase === 'focus' && blocking && <p className="focus-note">🛡️ Distracting apps are blocked until this round ends</p>}
       {st.phase === 'focus' && isNative && !paused && <p className="focus-note">📵 You can lock your phone and put it away. It will ring when the round ends.</p>}
       {paused && <p className="focus-note">Paused</p>}
+      {st.phase !== 'focus' && task && (taskDone
+        ? <p className="focus-note">✅ “{task.title}” is done{task.repeat ? ' for now; it’s back on its next date' : ''}</p>
+        : !task.done && <button className="ghost glass-btn focus-done-task" onClick={() => { taskOps.complete(task); setTaskDone(true) }}><Icon name="check" size={16} stroke={3} /> Mark “{task.title.length > 30 ? task.title.slice(0, 29) + '…' : task.title}” done</button>)}
       <div className="focus-controls">
         {ready
           ? <button className="primary big" onClick={startRound}><Icon name="play" size={18} fill stroke={0} /> Start round {st.round + 1}</button>
@@ -152,7 +160,8 @@ export default function Focus({ startFocus }) {
   const [taskId, setTaskId] = useState('')
   const [sound, setSound] = useState('mix:deep')
   const [block, setBlock] = useState(settings.focusBlock)
-  const open = tasks.filter(t => !t.done).sort((a, b) => ['do', 'plan', 'delegate', 'drop'].indexOf(quadrantOf(a)) - ['do', 'plan', 'delegate', 'drop'].indexOf(quadrantOf(b)))
+  // today's tasks first, then by priority
+  const open = tasks.filter(t => !t.done).sort((a, b) => (bucketOf(b) === 'today') - (bucketOf(a) === 'today') || ['do', 'plan', 'delegate', 'drop'].indexOf(quadrantOf(a)) - ['do', 'plan', 'delegate', 'drop'].indexOf(quadrantOf(b)))
   const [fLen, bLen] = preset === 3 ? [custom, Math.max(3, Math.round(custom / 5))] : PRESETS[preset]
   const week = lastDays(7)
   const maxDay = Math.max(25, ...week.map(k => focusByDay[k] || 0))

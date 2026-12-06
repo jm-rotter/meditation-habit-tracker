@@ -11,6 +11,9 @@ React + Vite web app (installable PWA) that also ships as an **Android app** via
 - Mood check-ins with tags, plus a **Journal** with daily prompts.
 
 **Focus & planning**
+- **Tasks that keep up with you**: natural-language quick add ("email Sam tomorrow 5pm !"), Today / Upcoming / Anytime / Matrix views, recurring tasks, subtasks, notes, tags, time reminders with Done / Snooze, swipe to complete or move to tomorrow, undo everywhere.
+- **Daily rituals**: plan your top tasks in the morning, wrap up in the evening (move what's left to tomorrow in one tap).
+- **Capture from anywhere** (Android): share text from any app, long-press the app icon for New task / Focus / Coach, or tap ＋ Task on the widget.
 - **Today planner**: a timeline of planned blocks next to what you actually did, with one-tap scheduling of important tasks.
 - **Eisenhower matrix** with list view and due dates.
 - **Focus timer** (25/5, 50/10, 90/15 or custom), linked to tasks, with focus sounds. Rounds are logged to your day automatically. Lock your phone and put it away: on Android an exact alarm rings when each study round ends and again when the break ends, a lock-screen countdown shows the time left, and the session resumes correctly if the app was closed.

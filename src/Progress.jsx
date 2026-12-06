@@ -7,6 +7,7 @@ import Awards from './Awards.jsx'
 import { MOODS } from './content.js'
 import { addDays, bestStreak, dayKey, fmtMin, lastDays, parseKey } from './store.js'
 import Icon from './Icon.jsx'
+import { completedBetween } from './taskDates.js'
 
 function Practice() {
   const { sessions, minutesByDay, streak, settings, moods, tasks, habits, habitDone } = useData()
@@ -27,7 +28,7 @@ function Practice() {
   const path = moodPts.map(([i, v], n) => `${n ? 'L' : 'M'}${(i / 13) * 280 + 10},${70 - (v - 1) * 15}`).join(' ')
 
   const weekAgo = Date.now() - 7 * 864e5
-  const tasksDone = tasks.filter(t => t.done && (t.doneAt || 0) > weekAgo).length
+  const tasksDone = completedBetween(tasks, weekAgo)
   const habitRate = habits.length ? Math.round(habits.reduce((s, h) => s + days7.filter(k => habitDone(h, k)).length, 0) / (habits.length * 7) * 100) : null
 
   const byCat = {}

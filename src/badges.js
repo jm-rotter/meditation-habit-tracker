@@ -45,7 +45,7 @@ export function badgeContext(d) {
     focusRounds: d.focus.filter(f => f.completed).length,
     focusMin: d.focus.reduce((s, f) => s + f.minutes, 0),
     longFocus: d.focus.some(f => f.completed && f.minutes >= 90) ? 1 : 0,
-    tasksDone: d.tasks.filter(t => t.done).length,
+    tasksDone: d.tasks.reduce((n, t) => n + (t.done ? 1 : 0) + (t.completions?.length || 0), 0), // repeating tasks count each completion
     plans: d.plans.length,
     bestHabit: habitBest,
     journal: d.journal.length,

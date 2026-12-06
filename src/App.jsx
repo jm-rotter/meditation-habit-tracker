@@ -13,6 +13,9 @@ import Onboarding from './Onboarding.jsx'
 import Sleep from './Sleep.jsx'
 import BlockerSetup from './Blocker.jsx'
 import Coach from './Coach.jsx'
+import QuickAdd from './QuickAdd.jsx'
+import { listenTaskReminders, snoozePatch as snoozeHour, syncTaskReminders } from './taskReminders.js'
+import { bucketOf, todayOrder } from './taskDates.js'
 import { FocusRunner, loadFocusRun } from './Focus.jsx'
 import { ProgramSheet } from './Programs.jsx'
 import { BREATHING, sessionById } from './content.js'
@@ -60,7 +63,7 @@ function useBadgeWatcher() {
 function Shell() {
   const data = useData()
   const { toast } = useUX()
-  const { settings, addSession, completeProgramDay, blocker, todayMinutes, todayFocus, streak, phone, habits, habitDone } = data
+  const { settings, addSession, completeProgramDay, blocker, todayMinutes, todayFocus, streak, phone, habits, habitDone, tasks } = data
   const [tab, setTab] = useState('home')
   const [sub, setSub] = useState({})          // initial sub-view per tab (deep links)
   const [pick, setPick] = useState(null)      // session chosen, awaiting options
@@ -72,6 +75,7 @@ function Shell() {
   const [showSettings, setShowSettings] = useState(false)
   const [showBlocker, setShowBlocker] = useState(false)
   const [coach, setCoach] = useState(false)
+  const [quick, setQuick] = useState(null) // quick-add sheet (deep link, share-to-app, shortcut, widget)
   const [installPrompt, setInstallPrompt] = useState(null)
   const tabRef = useRef(tab); tabRef.current = tab
 
@@ -92,6 +96,7 @@ function Shell() {
         else if (what === 'sleep') setSleep(true)
         else if (what === 'blocker') setShowBlocker(true)
         else if (what === 'coach') setCoach(true)
+        else if (what === 'add') { let text = ''; try { text = new URL(url.replace(/^calmhabits:\/\//, 'https://x/')).searchParams.get('text') || '' } catch { /* bad link */ } setQuick({ text, ts: Date.now() }) }
         else if (what === 'home') setTab('home')
       },
     }).then(c => { cleanup = c })
@@ -109,14 +114,29 @@ function Shell() {
   const phoneToday = phone.days[dayKey()]
   const dueToday = habits.filter(h => isDue(h, dayKey(), k => habitDone(h, k), { weekStart: weekStartOf(settings) }))
   const habitsDone = dueToday.filter(h => habitDone(h, dayKey())).length
+  const todayKey = dayKey()
+  const todayTasks = tasks.filter(t => !t.done && bucketOf(t, todayKey) === 'today').sort(todayOrder(todayKey))
   useEffect(() => {
     if (!isNative) return
-    updateWidget({ minutes: Math.round(todayMinutes), goal: settings.goal, streak, focus: Math.round(todayFocus), screenMs: phoneToday?.totalMs || 0, habitsDone, habitsTotal: dueToday.length })
-  }, [todayMinutes, settings.goal, streak, todayFocus, phoneToday?.totalMs, habitsDone, dueToday.length])
+    updateWidget({ minutes: Math.round(todayMinutes), goal: settings.goal, streak, focus: Math.round(todayFocus), screenMs: phoneToday?.totalMs || 0, habitsDone, habitsTotal: dueToday.length, next: todayTasks[0]?.title || '', tasksLeft: todayTasks.length })
+  }, [todayMinutes, settings.goal, streak, todayFocus, phoneToday?.totalMs, habitsDone, dueToday.length, todayTasks[0]?.title, todayTasks.length])
 
   // per-habit reminders: reschedule when anything that shapes them changes; Done action ticks the habit
   const reminderSig = JSON.stringify(habits.map(h => [h.id, h.remind, h.schedule, h.name, h.icon]))
   useEffect(() => { if (isNative) syncHabitReminders(habits) }, [reminderSig]) // eslint-disable-line react-hooks/exhaustive-deps
+  const taskSig = JSON.stringify(tasks.filter(t => t.time && !t.done).map(t => [t.id, t.title, t.due, t.time, t.remind, t.subtasks?.length]))
+  useEffect(() => { if (isNative) syncTaskReminders(tasks) }, [taskSig]) // eslint-disable-line react-hooks/exhaustive-deps
+  const taskRef = useRef(null)
+  useEffect(() => { taskRef.current = { tasks, toggleTask: data.toggleTask, updateTask: data.updateTask, toast } })
+  useEffect(() => {
+    let off = () => {}, dead = false
+    listenTaskReminders({
+      onDone: id => { const { tasks, toggleTask, toast } = taskRef.current, t = tasks.find(x => x.id === id); if (!t || t.done) return; toggleTask(id); toast(`${t.title} done`, { icon: '✅' }) },
+      onSnooze: id => { const { tasks, updateTask, toast } = taskRef.current, t = tasks.find(x => x.id === id); if (!t) return; updateTask(id, snoozeHour()); toast('Snoozed for an hour', { icon: '⏰' }) },
+      onTap: () => go('focus', 'Tasks'),
+    }).then(f => { if (dead) f(); else off = f })
+    return () => { dead = true; off() }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const toggleHabitUI = useHabitToggle()
   const reminderRef = useRef(null)
   useEffect(() => { reminderRef.current = { habits, habitDone, toggleHabitUI, toast } })
@@ -177,6 +197,7 @@ function Shell() {
       {showSettings && <Settings onClose={() => setShowSettings(false)} installPrompt={installPrompt} onInstall={install} openBlocker={() => { setShowSettings(false); setShowBlocker(true) }} />}
       {showBlocker && <BlockerSetup onClose={() => setShowBlocker(false)} />}
       {coach && <Coach onClose={() => setCoach(false)} />}
+      {quick && <QuickAdd key={quick.ts} initialText={quick.text} onClose={() => setQuick(null)} />}
     </div>
   )
 }

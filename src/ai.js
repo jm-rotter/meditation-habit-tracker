@@ -79,6 +79,11 @@ export function digest(d, { journal = true } = {}) {
     const doneWeek = d.tasks.filter(t => t.doneAt && Date.now() - t.doneAt < 7 * 864e5).length
     const key = open.filter(t => quadrantOf(t) === 'do' || (t.due && t.due <= today)).slice(0, 5).map(t => `${t.title}${t.due ? ` (due ${t.due < today ? 'overdue' : t.due === today ? 'today' : t.due})` : ''}`)
     L.push(`Tasks: ${open.length} open (urgent+important ${q.do}, important ${q.plan}, urgent ${q.delegate}, neither ${q.drop}), ${overdue.length} overdue, ${doneWeek} done this week.${key.length ? ` Most pressing: ${key.join('; ')}.` : ''}`)
+    const planned = open.filter(t => t.today === today || (t.due === today))
+    const doneToday = d.tasks.filter(t => (t.doneAt && dayKey(new Date(t.doneAt)) === today) || (t.completions || []).some(c => dayKey(new Date(c)) === today))
+    if (planned.length || doneToday.length) L.push(`Today's plan: ${planned.length ? planned.slice(0, 6).map(t => `${t.title}${t.time ? ` at ${t.time}` : ''}${t.subtasks?.length ? ` (${t.subtasks.filter(x => x.done).length}/${t.subtasks.length} steps)` : ''}`).join('; ') : 'nothing left planned'}.${doneToday.length ? ` Done today: ${doneToday.slice(0, 5).map(t => t.title).join('; ')}.` : ''}`)
+    const rec = open.filter(t => t.repeat).slice(0, 4)
+    if (rec.length) L.push(`Recurring tasks: ${rec.map(t => `${t.title} (every ${t.repeat.every})`).join('; ')}.`)
   }
 
   // phone

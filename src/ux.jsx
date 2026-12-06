@@ -33,8 +33,8 @@ export function UXProvider({ children }) {
   const [dialog, setDialog] = useState(null)
   const toast = useCallback((text, opts = {}) => {
     const id = Math.random().toString(36).slice(2)
-    setToasts(t => [...t, { id, text, icon: opts.icon, tone: opts.tone }])
-    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), opts.ms || 2800)
+    setToasts(t => [...t, { id, text, icon: opts.icon, tone: opts.tone, action: opts.action }])
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), opts.ms || (opts.action ? 5000 : 2800))
   }, [])
   const confirm = useCallback(opts => new Promise(resolve => setDialog({ ...opts, resolve })), [])
   const close = v => { dialog?.resolve(v); setDialog(null) }
@@ -45,7 +45,8 @@ export function UXProvider({ children }) {
       {createPortal(
         <>
           <div className="toasts" aria-live="polite">
-            {toasts.map(t => <div key={t.id} className={`toast-pill ${t.tone || ''}`}>{t.icon && <span>{t.icon}</span>}{t.text}</div>)}
+            {toasts.map(t => <div key={t.id} className={`toast-pill ${t.tone || ''}`}>{t.icon && <span>{t.icon}</span>}{t.text}
+              {t.action && <button className="toast-action" onClick={() => { t.action.onClick(); setToasts(l => l.filter(x => x.id !== t.id)) }}>{t.action.label}</button>}</div>)}
           </div>
           {dialog && (
             <div className="dialog-root" role="alertdialog" aria-modal="true">

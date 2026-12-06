@@ -5,4 +5,10 @@
     <string name="package_name">com.jmrotter.calmhabits</string>
     <string name="custom_url_scheme">com.jmrotter.calmhabits</string>
     <string name="widget_desc">Today at a glance, with one-tap Breathe, Focus and Sleep</string>
+    <string name="sc_add_short">New task</string>
+    <string name="sc_add_long">Add a task</string>
+    <string name="sc_focus_short">Focus</string>
+    <string name="sc_focus_long">Start a focus session</string>
+    <string name="sc_coach_short">Coach</string>
+    <string name="sc_coach_long">Ask your coach</string>
 </resources>

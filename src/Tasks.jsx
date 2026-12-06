@@ -1,121 +1,173 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useData, quadrantOf, QUADRANTS } from './data.jsx'
-import { dayKey } from './store.js'
-import { Chips, Empty, Sheet, Toggle } from './ui.jsx'
+import { Empty, Sheet } from './ui.jsx'
+import { bucketOf, completedBetween, dateOf, daysAgoTs, dayFor, keyOf, planSuggestions, plusDays, priorityOrder, todayOrder } from './taskDates.js'
+import { TaskItem } from './TaskItem.jsx'
+import { useFocusOn, useRoundsByTask, useTaskAct } from './taskHooks.js'
+import { QuickAddInput } from './QuickAdd.jsx'
+import QuickAdd from './QuickAdd.jsx'
+import TaskEditor from './TaskEditor.jsx'
 import Icon from './Icon.jsx'
 
-function TaskSheet({ task, preset, onClose }) {
-  const { addTask, updateTask, removeTask } = useData()
-  const [title, setTitle] = useState(task?.title || '')
-  const [urgent, setUrgent] = useState(task?.urgent ?? preset?.urgent ?? false)
-  const [important, setImportant] = useState(task?.important ?? preset?.important ?? true)
-  const [due, setDue] = useState(task?.due || '')
-  const q = quadrantOf({ urgent, important })
-  const save = e => {
-    e.preventDefault()
-    if (!title.trim()) return
-    const data = { title: title.trim(), urgent, important, due: due || null }
-    task ? updateTask(task.id, data) : addTask(data)
-    onClose()
-  }
+const VIEWS = ['Today', 'Upcoming', 'Anytime', 'Matrix']
+const VIEW_KEY = 'ch.taskview'
+const DONE_PAGE = 25
+
+/** pick tasks for today: what's planned, then suggestions, then everything else */
+function PlanSheet({ tasks, today, onClose }) {
+  const { planTasks } = useData()
+  const [all, setAll] = useState(false)
+  const planned = tasks.filter(t => !t.done && t.today && t.today <= today)
+  const sugg = planSuggestions(tasks, today)
+  const top = sugg.slice(0, 6), rest = tasks.filter(t => !t.done && !planned.includes(t) && !top.includes(t)).sort(priorityOrder)
+  const Row = ({ t, on }) => (
+    <button className={`plan-row ${on ? 'on' : ''}`} onClick={() => planTasks([t.id], on ? null : today)} aria-pressed={on}>
+      <span className={`plan-tog q-${quadrantOf(t)}`}><Icon name={on ? 'check' : 'plus'} size={14} stroke={2.8} /></span>
+      <span className="grow">{t.title}{t.due && <span className={`muted small block ${t.due < today ? 'late' : ''}`}>{t.due < today ? 'Overdue' : t.due === today ? 'Due today' : `Due ${dateOf(t.due).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`}</span>}</span>
+    </button>
+  )
   return (
-    <Sheet title={task ? 'Edit task' : 'New task'} onClose={onClose}>
-      <form onSubmit={save} className="form">
-        <input autoFocus={!task} value={title} onChange={e => setTitle(e.target.value)} placeholder="What needs doing?" maxLength={120} />
-        <div className="row-between"><div><strong>Urgent</strong><div className="muted small">Needs attention soon, with a deadline</div></div><Toggle on={urgent} onChange={setUrgent} label="Urgent" /></div>
-        <div className="row-between"><div><strong>Important</strong><div className="muted small">Moves you toward your goals and values</div></div><Toggle on={important} onChange={setImportant} label="Important" /></div>
-        <div className={`q-preview q-${q}`}>Goes to: <b>{QUADRANTS[q].title}</b> <span>{QUADRANTS[q].hint}</span></div>
-        <label className="field">Due date (optional)<input type="date" value={due} onChange={e => setDue(e.target.value)} /></label>
-        <div className="btn-row">
-          {task && <button type="button" className="danger" onClick={() => { removeTask(task.id); onClose() }}><Icon name="trash" size={18} /> Delete</button>}
-          <button className="primary grow" type="submit">{task ? 'Save' : 'Add task'}</button>
-        </div>
-      </form>
+    <Sheet title="Plan today" onClose={onClose}>
+      <p className="muted small">Pick what you’ll actually do today. Three good things beat ten maybes.</p>
+      {planned.length > 0 && <><h3 className="label">Planned · {planned.length}</h3><div className="card list-card">{planned.map(t => <Row key={t.id} t={t} on />)}</div></>}
+      {top.length > 0 && <><h3 className="label">Suggested</h3><div className="card list-card">{top.map(t => <Row key={t.id} t={t} />)}</div></>}
+      {rest.length > 0 && <>
+        <h3 className="label">Everything else · {rest.length}</h3>
+        <div className="card list-card">{(all ? rest : rest.slice(0, 12)).map(t => <Row key={t.id} t={t} />)}</div>
+        {!all && rest.length > 12 && <button className="link" onClick={() => setAll(true)}>Show all {rest.length}</button>}
+      </>}
+      {!planned.length && !top.length && !rest.length && <Empty emoji="🌤️" title="Nothing to plan" text="Add a few tasks first." />}
+      <div className="btn-row"><button className="primary grow" onClick={onClose}>Done</button></div>
     </Sheet>
   )
 }
 
-function TaskRow({ t, onEdit, draggable }) {
-  const { toggleTask } = useData()
-  const overdue = t.due && !t.done && t.due < dayKey()
-  return (
-    <div className={`task ${t.done ? 'done' : ''}`} draggable={draggable} onDragStart={e => e.dataTransfer.setData('text/plain', t.id)}>
-      <button className={`check ${t.done ? 'on' : ''}`} onClick={() => toggleTask(t.id)} aria-label={`${t.done ? 'Uncomplete' : 'Complete'} ${t.title}`}>{t.done && <Icon name="check" size={14} stroke={3} />}</button>
-      <button className="task-body" onClick={() => onEdit(t)}>
-        <span className="task-title">{t.title}</span>
-        {t.due && <span className={`due ${overdue ? 'late' : ''}`}>{overdue ? 'Overdue · ' : ''}{new Date(t.due + 'T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>}
-      </button>
-    </div>
-  )
-}
-
-export default function Tasks() {
+export default function Tasks({ startFocus }) {
   const { tasks, updateTask } = useData()
-  const [view, setView] = useState('Matrix')
-  const [sheet, setSheet] = useState(null)
-  const [showDone, setShowDone] = useState(false)
+  const act = useTaskAct()
+  const focusOn = useFocusOn(startFocus)
+  const rounds = useRoundsByTask()
+  const [view, setViewRaw] = useState(() => { const v = localStorage.getItem(VIEW_KEY); return VIEWS.includes(v) ? v : 'Today' })
+  const setView = v => { setViewRaw(v); try { localStorage.setItem(VIEW_KEY, v) } catch { /* ignore */ } }
+  const [tag, setTag] = useState(null)
+  const [edit, setEdit] = useState(null)       // task being edited, or { preset } for a new one
+  const [adding, setAdding] = useState(null)   // QuickAdd sheet defaults
+  const [plan, setPlan] = useState(false)
+  const [doneN, setDoneN] = useState(0)        // completed shown (0 = collapsed)
   const [over, setOver] = useState(null)
-  const open = tasks.filter(t => !t.done), done = tasks.filter(t => t.done)
-  const weekAgo = Date.now() - 7 * 864e5
-  const doneWeek = done.filter(t => (t.doneAt || 0) > weekAgo).length
+  const today = keyOf()
 
+  const d = useMemo(() => {
+    const tags = [...new Set(tasks.flatMap(t => t.tags || []))].sort()
+    const pick = tag ? tasks.filter(t => t.tags?.includes(tag)) : tasks
+    const b = { today: [], upcoming: [], anytime: [] }, done = []
+    for (const t of pick) (t.done ? done : b[bucketOf(t, today)]).push(t)
+    b.today.sort(todayOrder(today))
+    b.anytime.sort(priorityOrder)
+    // upcoming: one group per day for the next 14 days, then "Later"
+    const horizon = plusDays(today, 14), groups = new Map(), later = []
+    for (const t of b.upcoming.sort((x, y) => dayFor(x).localeCompare(dayFor(y)) || (x.time || '99').localeCompare(y.time || '99') || priorityOrder(x, y))) {
+      const k = dayFor(t)
+      if (k > horizon) later.push(t)
+      else { if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t) }
+    }
+    done.sort((x, y) => (y.doneAt || 0) - (x.doneAt || 0))
+    const doneToday = done.filter(t => t.doneAt && keyOf(new Date(t.doneAt)) === today)
+    return { tags, b, groups: [...groups], later, done, doneToday, open: pick.filter(t => !t.done) }
+  }, [tasks, tag, today])
+  const doneWeek = useMemo(() => completedBetween(tasks, daysAgoTs(7)), [tasks])
+  const counts = { Today: d.b.today.length, Upcoming: d.b.upcoming.length, Anytime: d.b.anytime.length, Matrix: d.open.length }
+
+  const row = (t, extra = {}) => <TaskItem key={t.id} t={t} today={today} rounds={rounds[t.id] || 0} act={act} onOpen={setEdit} {...extra} />
   const drop = (e, q) => {
     e.preventDefault(); setOver(null)
     const id = e.dataTransfer.getData('text/plain')
     if (id) updateTask(id, { urgent: QUADRANTS[q].urgent, important: QUADRANTS[q].important })
   }
+  const defaults = useMemo(() => (view === 'Today' ? { today } : {}), [view, today])
 
   return (
-    <div>
-      <div className="sync-row"><Chips options={['Matrix', 'List']} value={view} onChange={setView} /><span className="muted small">{open.length} open · {doneWeek} done this week</span></div>
+    <div className="tasks">
+      <QuickAddInput defaults={defaults} placeholder={view === 'Today' ? 'Add to today…  try “call Sam 5pm”' : 'Add a task…  try “report fri !”'} />
 
-      {view === 'Matrix' && (
-        <>
-          <div className="axis"><span /><span>Urgent</span><span>Not urgent</span></div>
-          <div className="matrix">
-            <div className="axis-y"><span>Important</span></div>
-            {['do', 'plan'].map(renderQuadrant)}
-            <div className="axis-y"><span>Not important</span></div>
-            {['delegate', 'drop'].map(renderQuadrant)}
+      <div className="tviews" role="tablist" aria-label="Task views">
+        {VIEWS.map(v => (
+          <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
+            {v}{v !== 'Matrix' && counts[v] > 0 && <span className={`cnt ${v === 'Today' && d.b.today.some(t => t.due && t.due < today) ? 'late' : ''}`}>{counts[v]}</span>}
+          </button>
+        ))}
+      </div>
+
+      {d.tags.length > 0 && (
+        <div className="chips tag-filter" role="group" aria-label="Filter by tag">
+          {d.tags.map(x => <button key={x} className={`chip small-chip ${tag === x ? 'on' : ''}`} aria-pressed={tag === x} onClick={() => setTag(tag === x ? null : x)}>#{x}</button>)}
+        </div>
+      )}
+
+      {view === 'Today' && <>
+        <div className="tv-head">
+          <span className="muted small">{d.b.today.length ? `${d.b.today.length} to do` : 'Nothing left'}{d.doneToday.length ? ` · ${d.doneToday.length} done today` : ''} · {doneWeek} this week</span>
+          <button className="ghost small-btn" onClick={() => setPlan(true)}><Icon name="sun" size={15} /> Plan</button>
+        </div>
+        {d.b.today.length === 0 && <Empty emoji={d.doneToday.length ? '🎉' : '🌤️'} title={d.doneToday.length ? 'Today is done' : 'A clear day'} text={d.doneToday.length ? 'Everything planned is finished. Rest, or pull something forward.' : 'Plan a few tasks for today, or add one above.'} />}
+        <div className="tlist">{d.b.today.map(t => row(t, { hideDay: today, onFocus: focusOn }))}</div>
+        {d.doneToday.length > 0 && <div className="tlist done-today">{d.doneToday.map(t => row(t, { hideDay: today }))}</div>}
+      </>}
+
+      {view === 'Upcoming' && <>
+        {d.b.upcoming.length === 0 && <Empty emoji="🗓️" title="Nothing scheduled" text="Type a date when you add a task: “fri”, “dec 24”, “in 3 days”." />}
+        {d.groups.map(([k, items]) => (
+          <div key={k} className="tgroup">
+            <div className="tgroup-head"><b>{k === plusDays(today, 1) ? 'Tomorrow' : dateOf(k).toLocaleDateString(undefined, { weekday: 'long' })}</b><span>{dateOf(k).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>
+              <button className="mini-add" onClick={() => setAdding({ due: k })} aria-label={`Add task on ${k}`}><Icon name="plus" size={14} stroke={2.4} /></button></div>
+            <div className="tlist">{items.map(t => row(t, { hideDay: k, snooze: false }))}</div>
           </div>
-          <p className="muted small center">Tap a task to edit · drag between boxes on desktop · or flip Urgent / Important in the editor</p>
-        </>
-      )}
+        ))}
+        {d.later.length > 0 && <div className="tgroup"><div className="tgroup-head"><b>Later</b><span>{d.later.length}</span></div><div className="tlist">{d.later.map(t => row(t, { snooze: false }))}</div></div>}
+      </>}
 
-      {view === 'List' && (
-        <div>
-          {open.length === 0 && <Empty emoji="🌤️" title="All clear" text="No open tasks. Add something that matters." />}
-          {Object.keys(QUADRANTS).map(q => {
-            const items = open.filter(t => quadrantOf(t) === q)
-            if (!items.length) return null
-            return <div key={q} className="list-group"><div className={`group-head q-${q}`}>{QUADRANTS[q].title} <span>{items.length}</span></div>{items.map(t => <TaskRow key={t.id} t={t} onEdit={setSheet} />)}</div>
-          })}
+      {view === 'Anytime' && <>
+        <p className="muted small tv-sub">No date yet. Swipe left to do it tomorrow, or plan it for today.</p>
+        {d.b.anytime.length === 0 && <Empty emoji="📥" title="All sorted" text="Tasks without a date land here." />}
+        <div className="tlist">{d.b.anytime.map(t => row(t))}</div>
+      </>}
+
+      {view === 'Matrix' && <>
+        <div className="axis"><span /><span>Urgent</span><span>Not urgent</span></div>
+        <div className="matrix">
+          <div className="axis-y"><span>Important</span></div>
+          {['do', 'plan'].map(renderQuadrant)}
+          <div className="axis-y"><span>Not important</span></div>
+          {['delegate', 'drop'].map(renderQuadrant)}
+        </div>
+        <p className="muted small center">Tap a task to edit · drag between boxes on desktop</p>
+      </>}
+
+      {d.done.length > 0 && (
+        <div className="tgroup">
+          <button className="link" onClick={() => setDoneN(n => (n ? 0 : DONE_PAGE))}>{doneN ? 'Hide' : 'Show'} completed ({d.done.length})</button>
+          {doneN > 0 && <div className="tlist">{d.done.slice(0, doneN).map(t => row(t, { snooze: false }))}</div>}
+          {doneN > 0 && d.done.length > doneN && <button className="link" onClick={() => setDoneN(n => n + DONE_PAGE * 2)}>Show more</button>}
         </div>
       )}
 
-      {done.length > 0 && (
-        <div className="list-group">
-          <button className="link" onClick={() => setShowDone(s => !s)}>{showDone ? 'Hide' : 'Show'} completed ({done.length})</button>
-          {showDone && done.map(t => <TaskRow key={t.id} t={t} onEdit={setSheet} />)}
-        </div>
-      )}
-
-      <button className="fab" onClick={() => setSheet({ new: true })} aria-label="Add task"><Icon name="plus" size={28} stroke={2.4} /></button>
-      {sheet && <TaskSheet task={sheet.new || sheet.preset ? null : sheet} preset={sheet.preset} onClose={() => setSheet(null)} />}
+      {edit && <TaskEditor task={edit.preset ? null : edit} preset={edit.preset} onClose={() => setEdit(null)} />}
+      {adding && <QuickAdd defaults={adding} onClose={() => setAdding(null)} />}
+      {plan && <PlanSheet tasks={tasks} today={today} onClose={() => setPlan(false)} />}
     </div>
   )
 
   function renderQuadrant(q) {
-    const items = open.filter(t => quadrantOf(t) === q)
+    const items = d.open.filter(t => quadrantOf(t) === q).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'))
     return (
       <div key={q} className={`quad q-${q} ${over === q ? 'over' : ''}`} onDragOver={e => { e.preventDefault(); setOver(q) }} onDragLeave={() => setOver(null)} onDrop={e => drop(e, q)}>
         <div className="quad-head">
           <div><b>{QUADRANTS[q].title}</b><span className="count">{items.length}</span></div>
-          <button className="mini-add" onClick={() => setSheet({ preset: QUADRANTS[q], new: true })} aria-label={`Add to ${QUADRANTS[q].title}`}><Icon name="plus" size={16} stroke={2.4} /></button>
+          <button className="mini-add" onClick={() => setAdding({ urgent: QUADRANTS[q].urgent, important: QUADRANTS[q].important })} aria-label={`Add to ${QUADRANTS[q].title}`}><Icon name="plus" size={16} stroke={2.4} /></button>
         </div>
         <div className="quad-list">
           {items.length === 0 && <span className="quad-empty">{q === 'do' ? 'Crises & deadlines' : q === 'plan' ? 'Goals & growth' : q === 'delegate' ? 'Interruptions' : 'Time-wasters'}</span>}
-          {items.map(t => <TaskRow key={t.id} t={t} onEdit={setSheet} draggable />)}
+          {items.map(t => row(t, { compact: true, draggable: true }))}
         </div>
       </div>
     )

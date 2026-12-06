@@ -56,6 +56,9 @@ public class CalmWidgetProvider extends AppWidgetProvider {
         if (focus > 0) s.append("  ·  🎯 ").append(focus).append("m");
         if (ht > 0) s.append("  ·  ✅ ").append(hd).append("/").append(ht);
         if (screen >= 0) s.append("\n📱 ").append(span(screen)).append(" screen time today");
+        String next = fresh ? p.getString("next", "") : "";
+        int left = fresh ? p.getInt("tasksLeft", 0) : 0;
+        if (!next.isEmpty()) s.append("\n▶ ").append(next).append(left > 1 ? "  (+" + (left - 1) + ")" : "");
 
         for (int id : ids) {
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_calm);
@@ -63,7 +66,7 @@ public class CalmWidgetProvider extends AppWidgetProvider {
             v.setTextViewText(R.id.w_stats, s.toString());
             v.setProgressBar(R.id.w_progress, 100, Math.min(100, minutes * 100 / goal), false);
             v.setOnClickPendingIntent(R.id.w_root, link(c, "home", 10));
-            v.setOnClickPendingIntent(R.id.w_breathe, link(c, "breathe", 11));
+            v.setOnClickPendingIntent(R.id.w_breathe, link(c, "add", 11));
             v.setOnClickPendingIntent(R.id.w_focus, link(c, "focus", 12));
             v.setOnClickPendingIntent(R.id.w_sleep, link(c, "sleep", 13));
             mgr.updateAppWidget(id, v);

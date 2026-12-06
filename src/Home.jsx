@@ -1,24 +1,23 @@
 import { MEDITATIONS, MOODS, MOOD_TAGS, PROGRAMS } from './content.js'
-import { useData, quadrantOf, QUADRANTS } from './data.jsx'
+import { useData } from './data.jsx'
 import { dayKey, greeting } from './store.js'
 import { fmtDur } from './phone.js'
 import { Rings, grad } from './ui.jsx'
 import { haptic } from './ux.jsx'
 import { programProgress, ProgramCard } from './Programs.jsx'
 import Icon from './Icon.jsx'
-import { APK_URL, focusTimer, isAndroidWeb, isNative } from './native.js'
+import { APK_URL, isAndroidWeb, isNative } from './native.js'
 import { isDue, scheduleLabel, scheduleOf, weekStartOf } from './habitStats.js'
 import { useHabitToggle } from './habitToggle.js'
 import TunedCard from './Tuned.jsx'
+import TodayTasks from './TodayTasks.jsx'
 
 const FOCUS_TARGET = 50
 const C_MIND = '#5eead4', C_FOCUS = '#ffd166', C_HABIT = '#c4a6ff'
 const HOME_HABITS = 6
-const Q_ORDER = ['do', 'plan']
-const breakFor = m => ({ 25: 5, 50: 10, 90: 15 })[m] || Math.max(3, Math.round(m / 5))
 
 export default function Home({ start, go, openSettings, openProgram, openSleep, startFocus, breathe, openCoach }) {
-  const { settings, updateSettings, todayMinutes, todayFocus, streak, moods, moodTags, setMood, toggleMoodTag, tasks, toggleTask, habits, habitDone, programs, phone } = useData()
+  const { settings, updateSettings, todayMinutes, todayFocus, streak, moods, moodTags, setMood, toggleMoodTag, habits, habitDone, programs, phone } = useData()
   const today = dayKey()
   const h = new Date().getHours()
   const rec = MEDITATIONS.find(m => m.id === (h < 11 ? 'morning' : h >= 21 ? 'sleep' : h < 14 ? 'focus-reset' : h < 18 ? 'basics' : 'stress'))
@@ -28,16 +27,8 @@ export default function Home({ start, go, openSettings, openProgram, openSleep, 
   const allDone = dueHabits.length > 0 && doneHabits === dueHabits.length
   // a program only shows on Today once it's actually in progress; it then replaces the suggestion
   const program = PROGRAMS.map(p => ({ p, pr: programProgress(programs, p) })).find(x => x.pr.n > 0 && !x.pr.finished)
-  // next up: the most pressing important task (Do first, then Schedule; earliest due date first)
-  const next = tasks.filter(t => !t.done && Q_ORDER.includes(quadrantOf(t)))
-    .sort((a, b) => Q_ORDER.indexOf(quadrantOf(a)) - Q_ORDER.indexOf(quadrantOf(b)) || (a.due || '9').localeCompare(b.due || '9'))[0]
   const screen = phone.days[today]?.totalMs
   const mood = moods[today]
-  const focusOn = async t => {
-    const f = settings.focusLen || 25
-    if (isNative) await focusTimer.ensurePermission()
-    startFocus({ focus: f, brk: breakFor(f), taskId: t.id, label: t.title, sound: 'mix:deep', block: settings.focusBlock })
-  }
 
   return (
     <section className="home">
@@ -116,20 +107,7 @@ export default function Home({ start, go, openSettings, openProgram, openSleep, 
         {dueHabits.length > HOME_HABITS && <button className="row-item link-row muted small" onClick={() => go('habits', 'Habits')}>+{dueHabits.length - HOME_HABITS} more due today</button>}
       </div>
 
-      <div className="section-row"><h2 className="section">Next up</h2><button className="link" onClick={() => go('focus', 'Tasks')}>All tasks</button></div>
-      {next ? (
-        <div className="card next-card">
-          <button className="check" style={{ '--c': `var(--q-${quadrantOf(next)})` }} onClick={() => { toggleTask(next.id); haptic(20) }} aria-label={`Complete ${next.title}`} />
-          <div className="grow"><b className="next-title">{next.title}</b><span className={`tag q-${quadrantOf(next)}`}>{QUADRANTS[quadrantOf(next)].title}</span></div>
-          <button className="primary small-btn focus-go" onClick={() => focusOn(next)}><Icon name="play" size={14} fill stroke={0} /> Focus</button>
-        </div>
-      ) : (
-        <button className="card next-card next-empty" onClick={() => go('focus', 'Tasks')}>
-          <span className="row-icon"><Icon name="target" size={20} /></span>
-          <div className="grow"><b>What matters most today?</b><span className="muted small block">Add one important task, then focus on it</span></div>
-          <Icon name="chevron" />
-        </button>
-      )}
+      <TodayTasks go={go} startFocus={startFocus} />
 
       {program ? <>
         <h2 className="section">Continue your program</h2>

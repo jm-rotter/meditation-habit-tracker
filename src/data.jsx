@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo } from 'react'
 import { useStored, dayKey, streakOf, uid } from './store.js'
 import { resolveVoice } from './audio.js'
+import { rollForward, snoozePatch } from './taskDates.js'
 
 const Ctx = createContext(null)
 export const useData = () => useContext(Ctx)
@@ -124,9 +125,43 @@ export function DataProvider({ children }) {
       addBlock: b => timeOps.add(b), updateBlock: timeOps.update, removeBlock: timeOps.remove,
       startActivity: cat => setTime(l => [...l.map(b => (b.end == null ? { ...b, end: Date.now() } : b)), { id: uid(), cat, start: Date.now(), end: null }]),
       stopActivity: () => setTime(l => l.map(b => (b.end == null ? { ...b, end: Date.now() } : b))),
-      addTask: t => setTasks(l => [{ id: uid(), done: false, created: Date.now(), ...t }, ...l]),
+      /*
+       * Task shape (all but id/title/done/created optional; older tasks with only urgent/important/due keep working):
+       * { id, title, notes?, urgent, important,
+       *   due: 'YYYY-MM-DD'|null, time: 'HH:MM'|null, remind?: boolean (reminder at due+time; treated as true unless false),
+       *   repeat: null | { every: 'day'|'weekday'|'week'|'month', days?: [0..6] (week only, 0 = Sunday) },
+       *   subtasks?: [{ id, title, done }], tags?: [string], today?: 'YYYY-MM-DD' (planned for that day),
+       *   est?: number (focus rounds), done, doneAt, created, completions?: [timestamp] }
+       * Completing a repeating task rolls it forward instead (same id, next `due`, done stays false, subtasks unticked,
+       * `today` cleared) and records the completion: its timestamp is pushed to `completions` and also set as `doneAt`,
+       * so code that counts `doneAt` still sees the latest one. To count every completion use completionsOf() /
+       * completedBetween() from taskDates.js. Reminders (taskReminders.js) read due + time + remind + done.
+       * toggleTask/snoozeTasks return snapshots of the tasks as they were, for Undo via restoreTasks.
+       */
+      addTask: t => { const item = { id: uid(), done: false, created: Date.now(), ...t }; setTasks(l => [item, ...l]); return item },
       updateTask: taskOps.update, removeTask: taskOps.remove,
-      toggleTask: id => setTasks(l => l.map(t => (t.id === id ? { ...t, done: !t.done, doneAt: t.done ? null : Date.now() } : t))),
+      /** complete / un-complete; repeating tasks roll forward. Returns { prev, next } snapshots (for Undo) */
+      toggleTask: id => {
+        const prev = tasks.find(t => t.id === id)
+        if (!prev) return null
+        const next = prev.done ? { ...prev, done: false, doneAt: null } : prev.repeat ? rollForward(prev) : { ...prev, done: true, doneAt: Date.now() }
+        setTasks(l => l.map(t => (t.id === id ? next : t)))
+        return { prev, next }
+      },
+      /** move to tomorrow: overdue/due-today dates move a day, plans move to tomorrow (see snoozePatch) */
+      snoozeTasks: ids => {
+        const set = new Set(ids), prev = tasks.filter(t => set.has(t.id))
+        setTasks(l => l.map(t => (set.has(t.id) ? { ...t, ...snoozePatch(t) } : t)))
+        return prev
+      },
+      planTasks: (ids, day) => { const set = new Set(ids); setTasks(l => l.map(t => (set.has(t.id) ? { ...t, today: day } : t))) },
+      /** put tasks back exactly as they were (Undo); re-adds deleted ones */
+      restoreTasks: snaps => setTasks(l => {
+        const by = new Map(snaps.map(s => [s.id, s]))
+        const kept = l.map(t => (by.has(t.id) ? by.get(t.id) : t))
+        const ids = new Set(l.map(t => t.id))
+        return [...snaps.filter(s => !ids.has(s.id)), ...kept]
+      }),
       addFocus: f => setFocus(l => [...l, { id: uid(), date: dayKey(), ts: Date.now(), ...f }]),
       addPlan: plansOps.add, updatePlan: plansOps.update, removePlan: plansOps.remove,
       addJournal: j => journalOps.add({ date: dayKey(), ts: Date.now(), ...j }), updateJournal: journalOps.update, removeJournal: journalOps.remove,

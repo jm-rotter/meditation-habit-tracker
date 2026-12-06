@@ -8,6 +8,7 @@ import { addDays, dayKey, parseKey } from './store.js'
 import { MOODS } from './content.js'
 import { isNative, shareText } from './native.js'
 import Icon from './Icon.jsx'
+import { completionsOf } from './taskDates.js'
 import { prompts, useCoachAnswer, useLocalAI } from './ai.js'
 
 /** the coach's written take on the week (on-device) */
@@ -42,7 +43,9 @@ export default function Weekly() {
     const med = sumOver(cur, d.minutesByDay), medP = sumOver(prev, d.minutesByDay)
     const foc = sumOver(cur, d.focusByDay), focP = sumOver(prev, d.focusByDay)
     const inWeek = (ts, keys) => keys.includes(dayKey(new Date(ts)))
-    const tasks = d.tasks.filter(t => t.doneAt && inWeek(t.doneAt, cur)).length, tasksP = d.tasks.filter(t => t.doneAt && inWeek(t.doneAt, prev)).length
+    // every completion counts, including each completion of a repeating task (see completionsOf)
+    const stamps = d.tasks.flatMap(completionsOf)
+    const tasks = stamps.filter(ts => inWeek(ts, cur)).length, tasksP = stamps.filter(ts => inWeek(ts, prev)).length
     const moodVals = keys => keys.map(k => d.moods[k]).filter(Boolean)
     const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null)
     const mood = avg(moodVals(cur)), moodP = avg(moodVals(prev))

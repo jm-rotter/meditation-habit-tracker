@@ -1,0 +1,77 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useData, quadrantOf, QUADRANTS } from './data.jsx'
+import { Sheet } from './ui.jsx'
+import { haptic } from './ux.jsx'
+import { buildTask } from './taskParse.js'
+import { fmtDay, fmtTime, keyOf, repeatLabel } from './taskDates.js'
+import Icon from './Icon.jsx'
+
+const HINTS = ['Pay rent friday 9am every month !', 'Call mom tomorrow 6pm #family', 'Draft proposal !! #work', 'Gym every mon, wed and fri at 7', 'Book dentist in 2 weeks']
+
+/**
+ * The capture field: one input, a live preview of what was understood (tap a chip to undo that part),
+ * Enter adds and clears for the next task. Used inline (Tasks) and inside the QuickAdd sheet.
+ */
+export function QuickAddInput({ initialText = '', defaults, autoFocus, onAdded, placeholder = 'Add a task…', big }) {
+  const { addTask, tasks } = useData()
+  const [text, setText] = useState(initialText)
+  const [skip, setSkip] = useState([])
+  const [added, setAdded] = useState(null)
+  const input = useRef(null)
+  const hint = HINTS[(tasks.length + 1) % HINTS.length]
+  const t = useMemo(() => buildTask(text, { skip, defaults }), [text, skip, defaults])
+  const has = text.trim().length > 0
+  useEffect(() => { if (!added) return; const id = setTimeout(() => setAdded(null), 1800); return () => clearTimeout(id) }, [added])
+
+  const submit = e => {
+    e?.preventDefault()
+    if (!t.title) { input.current?.focus(); return }
+    const item = addTask(t)
+    haptic(14)
+    setAdded(item.title); setText(''); setSkip([])
+    onAdded?.(item)
+    input.current?.focus()
+  }
+  const off = k => { setSkip(s => [...s, k]); input.current?.focus() }
+  const q = quadrantOf(t)
+  const chips = []
+  if (has) {
+    if (t.due) chips.push(['date', <><Icon name="calendar" size={13} />{fmtDay(t.due, keyOf())}</>])
+    if (t.today) chips.push(['plan', <><Icon name="sun" size={13} />Today</>])
+    if (t.time) chips.push(['time', <><Icon name="clock" size={13} />{fmtTime(t.time)}</>])
+    if (t.repeat) chips.push(['repeat', <><Icon name="repeat" size={13} />{repeatLabel(t.repeat)}</>])
+    if (t.urgent || t.important) chips.push(['priority', <><i className={`qdot q-${q}`} />{QUADRANTS[q].title}</>])
+    if (t.tags.length) chips.push(['tags', <>{t.tags.map(x => '#' + x).join(' ')}</>])
+  }
+
+  return (
+    <form className={`qa ${big ? 'big' : ''}`} onSubmit={submit}>
+      <div className="qa-field">
+        <Icon name="plus" size={big ? 22 : 18} stroke={2.4} />
+        <input ref={input} value={text} onChange={e => setText(e.target.value)} placeholder={placeholder} aria-label="New task"
+          autoFocus={autoFocus} enterKeyHint="done" autoComplete="off" maxLength={500} />
+        {has && <button type="submit" className="qa-go" aria-label="Add task"><Icon name="check" size={18} stroke={2.8} /></button>}
+      </div>
+      {has && (
+        <div className="qa-preview" aria-live="polite">
+          {chips.map(([k, c]) => <button type="button" key={k} className={`qa-chip ${k === 'priority' ? `q-${q}` : ''}`} onClick={() => off(k)} aria-label={`Remove ${k}`} title="Tap to remove">{c}<Icon name="x" size={11} stroke={2.4} /></button>)}
+          {!chips.length && <span className="muted small">No date · goes to Anytime</span>}
+        </div>
+      )}
+      {!has && added && <div className="qa-added" role="status"><Icon name="check" size={14} stroke={3} /> Added “{added.length > 40 ? added.slice(0, 39) + '…' : added}”</div>}
+      {!has && !added && big && <div className="qa-hint muted small">Try “{hint}”</div>}
+    </form>
+  )
+}
+
+/** Quick capture sheet. Works standalone (share-to-app, home-screen shortcut, deep link calmhabits://add?text=). */
+export default function QuickAdd({ initialText = '', onClose, defaults }) {
+  const [n, setN] = useState(0)
+  return (
+    <Sheet title={n ? `Added ${n} task${n > 1 ? 's' : ''}` : 'Add tasks'} onClose={onClose}>
+      <QuickAddInput big autoFocus initialText={initialText} defaults={defaults} onAdded={() => setN(x => x + 1)} placeholder="What’s on your mind?" />
+      <p className="muted small qa-help">Type dates, times and repeats naturally: <b>tomorrow 5pm</b>, <b>fri</b>, <b>every monday</b>. <b>!</b> important, <b>!!</b> urgent too, <b>#tag</b>. Enter adds and keeps going.</p>
+      <div className="btn-row"><button className="ghost grow" onClick={onClose}>Done</button></div>
+    </Sheet>
+  )
+}

@@ -379,6 +379,8 @@ public class PhoneUsagePlugin extends Plugin {
                 .putInt("focus", call.getInt("focus", 0))
                 .putInt("habitsDone", call.getInt("habitsDone", 0))
                 .putInt("habitsTotal", call.getInt("habitsTotal", 0))
+                .putString("next", call.getString("next", ""))
+                .putInt("tasksLeft", call.getInt("tasksLeft", 0))
                 .apply();
         executor.execute(() -> { try { CalmWidgetProvider.refreshAll(c); } catch (Exception ignored) {} });
         call.resolve();
