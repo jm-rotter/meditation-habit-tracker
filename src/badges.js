@@ -20,12 +20,12 @@ export const BADGES = [
   { id: 'focus90', icon: '🤿', title: 'Deep Diver', desc: 'Finish a 90-minute focus round', check: c => [c.longFocus, 1] },
   { id: 'tasks10', icon: '✅', title: 'Getting Things Done', desc: 'Complete 10 tasks', check: c => [c.tasksDone, 10] },
   { id: 'tasks50', icon: '🗂️', title: 'Priority Pro', desc: 'Complete 50 tasks', check: c => [c.tasksDone, 50] },
-  { id: 'planner', icon: '🗓️', title: 'Architect', desc: 'Plan 10 blocks in your day planner', check: c => [c.plans, 10] },
+  { id: 'planner', icon: '🗓️', title: 'Architect', desc: 'Plan 10 blocks in your day planner', check: c => [c.plans, 10], legacy: true }, // planner removed: only shown once earned
   { id: 'habit7', icon: '📈', title: 'Habit Formed', desc: 'Keep any habit for 7 days straight', check: c => [c.bestHabit, 7] },
   { id: 'habit30', icon: '💎', title: 'Second Nature', desc: 'Keep any habit for 30 days straight', check: c => [c.bestHabit, 30] },
   { id: 'journal7', icon: '📓', title: 'Reflective', desc: 'Write 7 journal entries', check: c => [c.journal, 7] },
   { id: 'mood14', icon: '🙂', title: 'Self-Aware', desc: 'Check in your mood 14 times', check: c => [c.moods, 14] },
-  { id: 'daylog', icon: '🕰️', title: 'Time Keeper', desc: 'Log your time on 5 different days', check: c => [c.loggedDays, 5] },
+  { id: 'daylog', icon: '🕰️', title: 'Time Keeper', desc: 'Focus on 5 different days', check: c => [c.loggedDays, 5] },
   { id: 'phone7', icon: '📵', title: 'Digital Balance', desc: 'Stay under your screen-time limit 7 days', check: c => [c.underGoal, 7] },
 ]
 
@@ -57,5 +57,6 @@ export function badgeContext(d) {
 
 export function evaluateBadges(d) {
   const c = badgeContext(d)
-  return BADGES.map(b => { const [cur, target] = b.check(c); return { ...b, cur: Math.min(cur, target), target, done: cur >= target, at: d.badges[b.id] } })
+  return BADGES.filter(b => !b.legacy || d.badges[b.id] || b.check(c)[0] >= b.check(c)[1])
+    .map(b => { const [cur, target] = b.check(c); return { ...b, cur: Math.min(cur, target), target, done: cur >= target, at: d.badges[b.id] } })
 }

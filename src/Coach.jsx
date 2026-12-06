@@ -66,6 +66,7 @@ export default function Coach({ onClose }) {
   const [live, setLive] = useState(null) // streaming answer
   const [busy, setBusy] = useState(false)
   const end = useRef()
+  const session = useRef(`coach-${Date.now()}`) // one native conversation per visit: follow-ups don't re-read the context
   useBack(true, () => { if (busy) localAI.stop(); onClose() })
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [msgs.length, live])
   useEffect(() => { if (ai.ready) localAI.warmUp() }, [ai.ready])
@@ -77,9 +78,10 @@ export default function Coach({ onClose }) {
     const history = msgs.slice(-6).map(m => ({ role: m.role, text: m.text }))
     setMsgs(m => [...m, { role: 'user', text: q, ts: Date.now() }])
     try {
-      const out = await localAI.generate({ system: prompts.chat(d), history, prompt: q, temperature: 0.7 }, setLive)
+      const out = await localAI.generate({ system: prompts.chat(d), history, prompt: q, temperature: 0.7, session: session.current }, setLive)
       setMsgs(m => [...m, { role: 'model', text: out.trim() || '…', ts: Date.now() }].slice(-60))
     } catch (e) {
+      session.current = `coach-${Date.now()}`
       setMsgs(m => [...m, { role: 'model', text: `Sorry, I couldn't answer that (${e?.message || 'error'}).`, ts: Date.now(), error: true }])
     }
     setLive(null); setBusy(false)
@@ -90,7 +92,7 @@ export default function Coach({ onClose }) {
       <div className="player-top coach-top">
         <button className="icon-btn glass" onClick={onClose} aria-label="Close coach"><Icon name="x" /></button>
         <div className="player-title"><span className="ai-orb sm">✨</span> {COACH_NAME} · your coach</div>
-        {msgs.length > 0 && !busy ? <button className="icon-btn glass" onClick={() => setMsgs([])} aria-label="Clear conversation"><Icon name="trash" size={18} /></button> : <span style={{ width: 42 }} />}
+        {msgs.length > 0 && !busy ? <button className="icon-btn glass" onClick={() => { setMsgs([]); session.current = `coach-${Date.now()}` }} aria-label="Clear conversation"><Icon name="trash" size={18} /></button> : <span style={{ width: 42 }} />}
       </div>
       {!ai.ready ? <div className="coach-setup card"><AISetup ai={ai} /></div> : <>
         <div className="coach-log">

@@ -37,6 +37,7 @@ const STORES = {
   blocker: ['ch.blocker', DEFAULT_BLOCKER],
   mix: ['ch.mix', { layers: { rain: 0.6 }, timer: 30 }],
   suggest: ['ch.suggest', { events: [], hidden: {} }],
+  adapt: ['ch.adapt', { dismissed: {}, log: [] }],
 }
 
 const listOps = set => ({
@@ -52,8 +53,8 @@ export function DataProvider({ children }) {
     const [v, set] = useStored(key, def)
     st[name] = v; st['set' + name[0].toUpperCase() + name.slice(1)] = set
   }
-  const { settings, sessions, moods, moodTags, habits, tasks, time, phone, focus, plans, journal, programs, badges, blocker, mix, suggest } = st
-  const { setSettings, setSessions, setMoods, setMoodTags, setHabits, setTasks, setTime, setPhone, setFocus, setPlans, setJournal, setPrograms, setBadges, setBlocker, setMix, setSuggest } = st
+  const { settings, sessions, moods, moodTags, habits, tasks, time, phone, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt } = st
+  const { setSettings, setSessions, setMoods, setMoodTags, setHabits, setTasks, setTime, setPhone, setFocus, setPlans, setJournal, setPrograms, setBadges, setBlocker, setMix, setSuggest, setAdapt } = st
 
   const value = useMemo(() => {
     const minutesByDay = {}
@@ -65,7 +66,7 @@ export function DataProvider({ children }) {
     return {
       settings: { ...DEFAULT_SETTINGS, ...settings, voiceName: resolveVoice(settings.voiceName) },
       blocker: { ...DEFAULT_BLOCKER, ...blocker },
-      sessions, moods, moodTags, habits, tasks, minutesByDay, focusByDay, phone, time, focus, plans, journal, programs, badges, mix, suggest,
+      sessions, moods, moodTags, habits, tasks, minutesByDay, focusByDay, phone, time, focus, plans, journal, programs, badges, mix, suggest, adapt,
       habitDone: (h, date) => {
         if (h.done[date]) return true
         const d = phone.days[date], goal = settings.screenGoal
@@ -84,7 +85,7 @@ export function DataProvider({ children }) {
       todayFocus: focusByDay[today] || 0,
       streak: streakOf(k => (minutesByDay[k] || 0) > 0),
     }
-  }, [settings, sessions, moods, moodTags, habits, tasks, phone, time, focus, plans, journal, programs, badges, blocker, mix, suggest])
+  }, [settings, sessions, moods, moodTags, habits, tasks, phone, time, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt])
 
   const actions = useMemo(() => {
     const habitsOps = listOps(setHabits), timeOps = listOps(setTime), taskOps = listOps(setTasks)
@@ -97,6 +98,10 @@ export function DataProvider({ children }) {
         events: [...(s.events || []), { type, key, habitId, ts: Date.now() }].slice(-400),
         hidden: type === 'dismiss' ? { ...(s.hidden || {}), [key]: Date.now() } : (s.hidden || {}),
       })),
+      // adaptive tuning (see adapt.js)
+      adaptDismiss: id => setAdapt(a => ({ ...a, dismissed: { ...(a.dismissed || {}), [id]: Date.now() } })),
+      adaptLog: entry => setAdapt(a => ({ ...a, log: [...(a.log || []), { ts: Date.now(), ...entry }].slice(-50) })),
+      adaptMarkUndone: ts => setAdapt(a => ({ ...a, log: (a.log || []).map(e => (e.ts === ts ? { ...e, undone: true } : e)) })),
       restoreSuggestions: () => setSuggest(s => ({ ...s, hidden: {} })),
       setMixState: patch => setMix(s => ({ ...s, ...patch })),
       addSession: s => setSessions(list => [...list, { id: uid(), date: dayKey(), ts: Date.now(), ...s }]),
@@ -106,9 +111,15 @@ export function DataProvider({ children }) {
       updateHabit: habitsOps.update, removeHabit: habitsOps.remove,
       toggleHabit: (id, date = dayKey()) => setHabits(l => l.map(h => {
         if (h.id !== id) return h
-        const done = { ...h.done }
-        if (done[date]) delete done[date]; else done[date] = true
-        return { ...h, done }
+        const done = { ...h.done }, at = { ...h.at }
+        if (done[date]) { delete done[date]; delete at[date] }
+        else {
+          done[date] = true
+          if (date === dayKey()) { const n = new Date(); at[date] = n.getHours() * 60 + n.getMinutes() } // when you do it, for reminder tuning
+        }
+        const cutoff = dayKey(new Date(Date.now() - 60 * 864e5)) // keep ~2 months of times
+        for (const k of Object.keys(at)) if (k < cutoff) delete at[k]
+        return { ...h, done, at }
       })),
       addBlock: b => timeOps.add(b), updateBlock: timeOps.update, removeBlock: timeOps.remove,
       startActivity: cat => setTime(l => [...l.map(b => (b.end == null ? { ...b, end: Date.now() } : b)), { id: uid(), cat, start: Date.now(), end: null }]),
@@ -140,7 +151,7 @@ export function DataProvider({ children }) {
       resetAll: () => { for (const [k, [, def]] of Object.entries(STORES)) st['set' + k[0].toUpperCase() + k.slice(1)](def) },
     }
     // st values change whenever any store changes; setters are stable
-  }, [settings, sessions, moods, moodTags, habits, tasks, phone, time, focus, plans, journal, programs, badges, blocker, mix, suggest]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [settings, sessions, moods, moodTags, habits, tasks, phone, time, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const ctx = useMemo(() => ({ ...value, ...actions }), [value, actions])
   return <Ctx.Provider value={ctx}>{children}</Ctx.Provider>

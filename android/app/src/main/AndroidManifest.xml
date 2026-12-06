@@ -65,6 +65,12 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/calm_widget_info" />
         </receiver>
 
+        <!-- GPU acceleration for the on-device AI model, where the phone provides OpenCL -->
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL-pixel.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL-car.so" android:required="false" />
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

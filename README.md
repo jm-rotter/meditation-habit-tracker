@@ -38,7 +38,7 @@ Everything is stored on the device. You can export and import it as JSON.
     CAP=1 npm run build && npx cap sync android   # bundle for Android
 
 Build the APK locally (JDK 21 + Android SDK 35): `cd android && ./gradlew assembleDebug`.
-Or let CI do it: run the **Build Android APK** workflow (Actions tab), or push a tag like `v1.0.0` to publish `CalmHabits.apk` on the Releases page.
+CI (the **Build Android APK** workflow) builds an unsigned release APK on every `v*` tag. Releases are published with `scripts/release.sh vX.Y.Z notes.md`, which tags, waits for CI, signs the APK locally and creates the GitHub release.
 
 ## Install on Android
 1. On your phone, open the web app and tap **Download** on the banner (or get `CalmHabits.apk` directly: https://github.com/jm-rotter/meditation-habit-tracker/releases/latest/download/CalmHabits.apk), then open it. Allow "install unknown apps" for your browser/files app when asked.
@@ -51,7 +51,8 @@ Note: the PWA you install from the website does not include the Android-only fea
 Web version: https://jm-rotter.github.io/meditation-habit-tracker/
 
 ## Updates and signing
-APKs are signed with a fixed key (`android/app/calmhabits-sideload.keystore`) so each release installs as an update over the previous one. The key is in the repo on purpose for this sideloaded personal app; don't reuse it for a Play Store release.
+### Signing
+Releases from v2.3.0 on are signed with a **private key that is not in the repo** (`signing/`, git-ignored, kept only on the maintainer's machine; back it up). Earlier builds used a public key (`android/app/calmhabits-sideload.keystore`); a key-rotation lineage (APK Signature Scheme v3, `signing/lineage.bin`) hands over from that key to the private one, so existing installs update in place on Android 9+. The old key no longer has rollback or permission rights. Debug builds are still signed with the old public key. Don't reuse either key for a Play Store release.
 
 ## Regenerating the narration
 `tools/render_voice_kokoro.py` renders every script line with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0) and masters it with ffmpeg. `tools/render_voice.py` is the earlier Piper version. See `public/voice/CREDITS.txt`.

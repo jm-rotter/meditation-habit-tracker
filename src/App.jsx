@@ -3,8 +3,8 @@ import { DataProvider, useData } from './data.jsx'
 import { UXProvider, handleBack, useUX } from './ux.jsx'
 import Home from './Home.jsx'
 import Meditate, { SessionSheet } from './Meditate.jsx'
-import Plan from './Plan.jsx'
-import Routine from './Habits.jsx'
+import FocusTab from './FocusTab.jsx'
+import Habits from './Habits.jsx'
 import Insights from './Progress.jsx'
 import Settings from './Settings.jsx'
 import Player from './Player.jsx'
@@ -25,7 +25,8 @@ import { useHabitToggle } from './habitToggle.js'
 import Icon from './Icon.jsx'
 import './index.css'
 
-const TABS = [['home', 'Home', 'home'], ['meditate', 'Meditate', 'lotus'], ['plan', 'Plan', 'grid'], ['routine', 'Routine', 'circleCheck'], ['insights', 'Insights', 'chart']]
+// [id, label, icon]. Sub-views (deep links, go(tab, view)): habits: Habits|Journal · focus: Focus|Tasks · insights: Week|Practice|Phone
+const TABS = [['home', 'Today', 'home'], ['habits', 'Habits', 'circleCheck'], ['focus', 'Focus', 'target'], ['mind', 'Mind', 'lotus'], ['insights', 'Insights', 'chart']]
 
 function useTheme(theme) {
   useEffect(() => {
@@ -87,7 +88,7 @@ function Shell() {
       onLink: url => {
         const what = url.replace(/^calmhabits:\/\//, '').split(/[/?]/)[0]
         if (what === 'breathe') breathe()
-        else if (what === 'focus' || what === 'focusrun') { if (!loadFocusRun()) go('plan', 'Focus') }
+        else if (what === 'focus' || what === 'focusrun') { if (!loadFocusRun()) go('focus', 'Focus') }
         else if (what === 'sleep') setSleep(true)
         else if (what === 'blocker') setShowBlocker(true)
         else if (what === 'coach') setCoach(true)
@@ -128,7 +129,7 @@ function Shell() {
         toggleHabitUI(h)
         toast(`${h.name} done`, { icon: h.icon })
       },
-      onTap: () => go('routine'),
+      onTap: () => go('habits', 'Habits'),
     }).then(f => { if (dead) f(); else off = f })
     return () => { dead = true; off() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -156,9 +157,9 @@ function Shell() {
 
   const screens = {
     home: <Home start={setPick} go={go} openSettings={() => setShowSettings(true)} openProgram={setProgram} openSleep={() => setSleep(true)} startFocus={setFocusRun} breathe={breathe} openCoach={() => setCoach(true)} />,
-    meditate: <Meditate start={setPick} openProgram={setProgram} openSleep={() => setSleep(true)} />,
-    plan: <Plan startFocus={setFocusRun} initial={sub.plan} key={'plan' + (sub.plan || '')} />,
-    routine: <Routine />,
+    habits: <Habits initial={sub.habits} key={'hab' + (sub.habits || '')} />,
+    focus: <FocusTab startFocus={setFocusRun} initial={sub.focus} key={'foc' + (sub.focus || '')} />,
+    mind: <Meditate start={setPick} openProgram={setProgram} openSleep={() => setSleep(true)} />,
     insights: <Insights initial={sub.insights} key={'ins' + (sub.insights || '')} openBlocker={() => setShowBlocker(true)} />,
   }
   return (

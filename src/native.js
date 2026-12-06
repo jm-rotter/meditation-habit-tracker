@@ -116,15 +116,16 @@ export const localAI = {
   deleteModel: () => safe(LocalAI?.deleteModel()),
   warmUp: () => safe(LocalAI?.warmUp()),
   stop: () => safe(LocalAI?.stop()),
+  setGpuAllowed: on => safe(LocalAI?.setGpuAllowed({ on })),
   onStatus: async fn => (LocalAI ? LocalAI.addListener('aiStatus', fn) : { remove() {} }),
   /** stream an answer: onDelta(textSoFar) is called as tokens arrive; resolves with the full text */
-  async generate({ system, history = [], prompt, temperature = 0.7, maxChars = 4000 }, onDelta) {
+  async generate({ system, history = [], prompt, temperature = 0.7, maxChars = 4000, session }, onDelta) {
     if (!LocalAI) throw new Error('On-device AI needs the Android app')
     const id = `g${++genSeq}`
     let text = ''
     const sub = await LocalAI.addListener('aiToken', e => { if (e.id === id) { text += e.delta; onDelta?.(text) } })
     try {
-      const r = await LocalAI.generate({ id, system, history, prompt, temperature, maxChars })
+      const r = await LocalAI.generate({ id, system, history, prompt, temperature, maxChars, session })
       return r?.text ?? text
     } finally { sub.remove() }
   },

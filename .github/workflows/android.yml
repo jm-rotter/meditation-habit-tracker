@@ -1,10 +1,12 @@
 name: Build Android APK
+# CI only builds. Releases are signed with a private key that never leaves the maintainer's machine:
+# see scripts/release.sh, which downloads the unsigned APK from this workflow, signs it and publishes it.
 on:
   workflow_dispatch:
   push:
     tags: ['v*']
 permissions:
-  contents: write
+  contents: read
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -17,14 +19,9 @@ jobs:
       - run: npm ci
       - run: CAP=1 npm run build
       - run: npx cap sync android
-      - name: Build debug APK
+      - name: Build release APK (unsigned)
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
-      - name: Name the APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk CalmHabits.apk
+        run: ./gradlew assembleRelease --no-daemon
+      - run: cp android/app/build/outputs/apk/release/app-release-unsigned.apk CalmHabits-unsigned.apk
       - uses: actions/upload-artifact@v4
-        with: { name: CalmHabits-apk, path: CalmHabits.apk }
-      - name: Attach to release (tags only)
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with: { files: CalmHabits.apk }
+        with: { name: CalmHabits-unsigned, path: CalmHabits-unsigned.apk }

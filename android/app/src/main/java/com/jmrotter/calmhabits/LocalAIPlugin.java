@@ -59,7 +59,10 @@ public class LocalAIPlugin extends Plugin {
     private final ExecutorService io = Executors.newSingleThreadExecutor();     // hashing
     private final Handler main = new Handler(Looper.getMainLooper());
     private Engine engine;
+    private String backendName = null;
     private volatile Conversation active;
+    private Conversation chat;      // kept between turns of one chat, so its context isn't re-read each time
+    private String chatKey = null;
     private volatile String state = null; // transient: "verifying" | "loading" | "error:<msg>"
     private final Runnable unload = this::unloadEngine;
 
@@ -88,6 +91,8 @@ public class LocalAIPlugin extends Plugin {
         r.put("supported", supported());
         r.put("freeBytes", new StatFs(dir().getPath()).getAvailableBytes());
         r.put("loaded", engine != null);
+        r.put("backend", backendName != null ? backendName : prefs().getString("gpu", "").equals("ok") ? "GPU" : prefs().getString("gpu", "").equals("failed") ? "CPU" : "auto");
+        r.put("gpuAllowed", prefs().getBoolean("gpuAllowed", true));
         String s = "none";
         long done = 0;
         long id = prefs().getLong("downloadId", -1);
@@ -201,9 +206,29 @@ public class LocalAIPlugin extends Plugin {
         notifyListeners("aiStatus", new JSObject().put("state", "loading"));
         String cache = new File(getContext().getCacheDir(), "litertlm").getPath();
         new File(cache).mkdirs();
-        EngineConfig cfg = new EngineConfig(modelFile().getPath(), new Backend.CPU(), null, null, null, null, cache);
-        Engine e = new Engine(cfg);
-        e.initialize();
+        SharedPreferences p = prefs();
+        // GPU makes reading the prompt many times faster. If a previous GPU attempt never finished
+        // (the driver crashed the app), or it failed, stay on the CPU from then on.
+        if ("trying".equals(p.getString("gpu", ""))) p.edit().putString("gpu", "failed").commit();
+        Engine e = null;
+        if (p.getBoolean("gpuAllowed", true) && !"failed".equals(p.getString("gpu", ""))) {
+            p.edit().putString("gpu", "trying").commit();
+            try {
+                e = new Engine(new EngineConfig(modelFile().getPath(), new Backend.GPU(), null, null, null, null, cache));
+                e.initialize();
+                p.edit().putString("gpu", "ok").commit();
+                backendName = "GPU";
+            } catch (Throwable t) {
+                try { if (e != null) e.close(); } catch (Throwable ignored) {}
+                e = null;
+                p.edit().putString("gpu", "failed").commit();
+            }
+        }
+        if (e == null) {
+            e = new Engine(new EngineConfig(modelFile().getPath(), new Backend.CPU(), null, null, null, null, cache));
+            e.initialize();
+            backendName = "CPU";
+        }
         engine = e;
         notifyListeners("aiStatus", new JSObject().put("state", "loaded"));
     }
@@ -211,8 +236,32 @@ public class LocalAIPlugin extends Plugin {
     private void unloadEngine() {
         worker.execute(() -> {
             if (active != null) return; // busy; it will schedule another unload when done
-            if (engine != null) { try { engine.close(); } catch (Throwable ignored) {} engine = null; }
+            closeChat();
+            if (engine != null) { try { engine.close(); } catch (Throwable ignored) {} engine = null; backendName = null; }
         });
+    }
+
+    /** a generation failed on the GPU: use the CPU from now on (the user can re-enable it in Settings) */
+    private void gpuFailed() {
+        if (!"GPU".equals(backendName)) return;
+        prefs().edit().putString("gpu", "failed").apply();
+        closeChat();
+        if (engine != null) { try { engine.close(); } catch (Throwable ignored) {} engine = null; backendName = null; }
+    }
+
+    private void closeChat() {
+        if (chat != null) { try { chat.close(); } catch (Throwable ignored) {} }
+        chat = null; chatKey = null;
+    }
+
+    @PluginMethod
+    public void setGpuAllowed(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", true));
+        SharedPreferences.Editor ed = prefs().edit().putBoolean("gpuAllowed", on);
+        if (on) ed.remove("gpu"); // give the GPU another try
+        ed.apply();
+        unloadEngine();
+        call.resolve();
     }
 
     private static String textOf(Message m) {
@@ -223,8 +272,10 @@ public class LocalAIPlugin extends Plugin {
     }
 
     /**
-     * generate({ id, system, history: [{ role: 'user'|'model', text }], prompt, temperature, maxTokens })
+     * generate({ id, system, history: [{ role: 'user'|'model', text }], prompt, temperature, maxChars, session })
      * Streams { id, delta } on "aiToken" and resolves with { text } when done.
+     * With a session key the conversation is kept, and later calls with the same key just add a turn
+     * (system and history are only read when the session starts).
      */
     @PluginMethod
     public void generate(PluginCall call) {
@@ -234,17 +285,23 @@ public class LocalAIPlugin extends Plugin {
         double temp = call.getDouble("temperature", 0.7);
         int maxChars = call.getInt("maxChars", 4000);
         JSArray hist = call.getArray("history", new JSArray());
+        String session = call.getString("session", null);
         worker.execute(() -> {
             try {
                 ensureEngine();
-                List<Message> initial = new ArrayList<>();
-                for (int i = 0; i < hist.length(); i++) {
-                    JSONObject h = hist.getJSONObject(i);
-                    String t = h.optString("text");
-                    initial.add("model".equals(h.optString("role")) ? Message.Companion.model(t) : Message.Companion.user(t));
+                Conversation conv;
+                if (session != null && session.equals(chatKey) && chat != null) conv = chat;
+                else {
+                    List<Message> initial = new ArrayList<>();
+                    for (int i = 0; i < hist.length(); i++) {
+                        JSONObject h = hist.getJSONObject(i);
+                        String t = h.optString("text");
+                        initial.add("model".equals(h.optString("role")) ? Message.Companion.model(t) : Message.Companion.user(t));
+                    }
+                    ConversationConfig cc = new ConversationConfig(Contents.Companion.of(system), initial, new ArrayList<>(), new SamplerConfig(40, 0.95, temp, 0));
+                    conv = engine.createConversation(cc);
+                    if (session != null) { closeChat(); chat = conv; chatKey = session; }
                 }
-                ConversationConfig cc = new ConversationConfig(Contents.Companion.of(system), initial, new ArrayList<>(), new SamplerConfig(40, 0.95, temp, 0));
-                Conversation conv = engine.createConversation(cc);
                 active = conv;
                 final StringBuilder acc = new StringBuilder();
                 final Object lock = new Object();
@@ -266,13 +323,16 @@ public class LocalAIPlugin extends Plugin {
                     @Override public void onError(Throwable t) { synchronized (lock) { failure[0] = t; finished[0] = true; lock.notifyAll(); } }
                 });
                 synchronized (lock) { while (!finished[0]) lock.wait(); }
-                try { conv.close(); } catch (Throwable ignored) {}
+                if (conv != chat) { try { conv.close(); } catch (Throwable ignored) {} }
+                else if (failure[0] != null) closeChat(); // don't keep a conversation in an unknown state
                 active = null;
                 main.postDelayed(unload, IDLE_UNLOAD_MS);
-                if (failure[0] != null && acc.length() == 0) { call.reject(String.valueOf(failure[0].getMessage())); return; }
+                if (failure[0] != null && acc.length() == 0) { gpuFailed(); call.reject(String.valueOf(failure[0].getMessage())); return; }
                 call.resolve(new JSObject().put("text", acc.toString()));
             } catch (Throwable e) {
                 active = null;
+                closeChat();
+                gpuFailed();
                 main.postDelayed(unload, IDLE_UNLOAD_MS);
                 call.reject(e.getMessage() == null ? e.toString() : e.getMessage());
             }
@@ -298,6 +358,6 @@ public class LocalAIPlugin extends Plugin {
     @Override
     protected void handleOnDestroy() {
         main.removeCallbacks(unload);
-        worker.execute(() -> { if (engine != null) { try { engine.close(); } catch (Throwable ignored) {} engine = null; } });
+        worker.execute(() -> { closeChat(); if (engine != null) { try { engine.close(); } catch (Throwable ignored) {} engine = null; } });
     }
 }

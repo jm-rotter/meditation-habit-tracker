@@ -97,7 +97,7 @@ export default function Weekly() {
 
       <CoachTake summary={summary} />
 
-      <h2 className="section">Highlights</h2>
+      {(r.newBadges.length > 0 || r.journal > 0 || r.A.insights?.length > 0 || (r.bestDay && (d.minutesByDay[r.bestDay] || d.focusByDay[r.bestDay]))) ? <h2 className="section">Highlights</h2> : null}
       <div className="insights">
         {r.bestDay && (d.minutesByDay[r.bestDay] || d.focusByDay[r.bestDay]) ? <div className="card insight good"><span className="insight-emoji">⭐</span><p>Your best day was <b>{parseKey(r.bestDay).toLocaleDateString(undefined, { weekday: 'long' })}</b> with {d.minutesByDay[r.bestDay] || 0} min of meditation and {fmtDur((d.focusByDay[r.bestDay] || 0) * 60000)} of focus.</p></div> : null}
         {r.newBadges.map(b => <div key={b.id} className="card insight good"><span className="insight-emoji">{b.icon}</span><p>You unlocked <b>{b.title}</b>: {b.desc.toLowerCase()}.</p></div>)}
@@ -107,7 +107,7 @@ export default function Weekly() {
 
       {r.ideas.length > 0 && <><h2 className="section">For next week</h2>
         <div className="card list-card">{r.ideas.map(s => <div key={s.key} className="row-item"><span className="big-emoji">{s.icon}</span><div className="grow"><b>{s.name}</b><div className="muted small">{s.why}</div></div></div>)}</div>
-        <p className="muted small center">Add these from Routine → Habits.</p></>}
+        <p className="muted small center">Add any of these from the Habits tab.</p></>}
 
       <button className="ghost share-btn" onClick={() => shareText(summary)}><Icon name="upload" size={18} /> Share my week{!isNative && ' (copies text)'}</button>
     </div>

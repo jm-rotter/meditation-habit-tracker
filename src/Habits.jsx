@@ -8,7 +8,6 @@ import { learnModel, suggestHabits, topInterests } from './suggest.js'
 import { weekTotals, autoBlocks } from './timelog.js'
 import { Chips, Empty, Segmented, Sheet, Toggle } from './ui.jsx'
 import { useUX } from './ux.jsx'
-import DayLog from './DayLog.jsx'
 import Journal from './Journal.jsx'
 import Icon from './Icon.jsx'
 import AIIdeas from './AIIdeas.jsx'
@@ -242,14 +241,13 @@ function HabitList() {
   )
 }
 
-export default function Routine() {
-  const [view, setView] = useState('Habits')
+export default function Habits({ initial = 'Habits' }) {
+  const [view, setView] = useState(initial === 'Journal' ? 'Journal' : 'Habits')
   return (
     <section>
-      <header className="page-head"><h1 className="serif">Routine</h1><p className="muted">{({ Habits: 'Small things, done daily.', 'Day log': 'See how your time really goes.', Journal: 'Reflect, a few lines at a time.' })[view]}</p></header>
-      <Segmented options={['Habits', 'Day log', 'Journal']} value={view} onChange={setView} />
+      <header className="page-head"><h1 className="serif">Habits</h1><p className="muted">{({ Habits: 'Small things, done consistently.', Journal: 'Reflect, a few lines at a time.' })[view]}</p></header>
+      <Segmented options={['Habits', 'Journal']} value={view} onChange={setView} />
       {view === 'Habits' && <HabitList />}
-      {view === 'Day log' && <DayLog />}
       {view === 'Journal' && <Journal />}
     </section>
   )

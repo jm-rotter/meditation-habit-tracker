@@ -3,7 +3,7 @@ import { BREATHING, CATEGORIES, MEDITATIONS, SILENT } from './content.js'
 import { PROGRAMS, ProgramCard } from './Programs.jsx'
 import { AMBIENTS, VOICES, audioCtx, loadVoices } from './audio.js'
 import { useData } from './data.jsx'
-import { Chips, Sheet, Toggle, grad } from './ui.jsx'
+import { Chips, Sheet, grad } from './ui.jsx'
 import Icon from './Icon.jsx'
 
 export function SessionSheet({ item, onClose, onBegin }) {
@@ -61,7 +61,7 @@ export default function Meditate({ start, openProgram, openSleep }) {
   const tag = m => `${m.category} · ${m.durations[0]}${m.durations.length > 1 ? `–${m.durations[m.durations.length - 1]}` : ''} min`
   return (
     <section>
-      <header className="page-head"><h1 className="serif">Meditate</h1><p className="muted">Programs, guided sessions, sleep and breathing.</p></header>
+      <header className="page-head"><h1 className="serif">Mind</h1><p className="muted">Guided sessions, programs, sleep and breathing.</p></header>
       {cat === 'All' && <>
         <h2 className="section first">Programs</h2>
         <div className="hscroll">{PROGRAMS.map(p => <ProgramCard key={p.id} p={p} onOpen={openProgram} />)}</div>

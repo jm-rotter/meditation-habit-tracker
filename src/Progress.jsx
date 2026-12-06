@@ -66,7 +66,7 @@ function Practice() {
 
       <h2 className="section">Mood · 14 days</h2>
       <div className="card">
-        {moodPts.length < 2 ? <p className="muted">Check in on the Home tab each day to see your mood trend.</p> : (
+        {moodPts.length < 2 ? <p className="muted">Check in on the Today tab each day to see your mood trend.</p> : (
           <svg viewBox="0 0 300 80" className="mood-chart" role="img" aria-label="Mood trend">
             <path d={path} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
             {moodPts.map(([i, v]) => <circle key={i} cx={(i / 13) * 280 + 10} cy={70 - (v - 1) * 15} r="4" fill="var(--accent2)" />)}
@@ -87,17 +87,16 @@ function Practice() {
   )
 }
 
-const SUBS = { Week: 'Your week across everything.', Practice: 'Your meditation at a glance.', Phone: 'Where your phone time really goes.', Awards: 'Milestones worth celebrating.' }
+const SUBS = { Week: 'Your week across everything.', Practice: 'Your meditation at a glance.', Phone: 'Where your phone time really goes.' }
 export default function Insights({ initial = 'Week', openBlocker }) {
-  const [view, setView] = useState(initial)
+  const [view, setView] = useState(SUBS[initial] ? initial : 'Week')
   return (
     <section>
       <header className="page-head"><h1 className="serif">Insights</h1><p className="muted">{SUBS[view]}</p></header>
-      <Segmented options={['Week', 'Practice', 'Phone', 'Awards']} value={view} onChange={setView} />
-      {view === 'Week' && <Weekly />}
+      <Segmented options={['Week', 'Practice', 'Phone']} value={view} onChange={setView} />
+      {view === 'Week' && <><Weekly /><Awards /></>}
       {view === 'Practice' && <Practice />}
       {view === 'Phone' && <Phone openBlocker={openBlocker} />}
-      {view === 'Awards' && <Awards />}
     </section>
   )
 }

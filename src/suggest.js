@@ -164,7 +164,7 @@ export function topInterests(model, max = 3) {
 }
 
 /** Correlate mood tags with mood: which parts of life go with your better days. */
-function moodLinks(moods, moodTags) {
+export function moodLinks(moods, moodTags) {
   const days = Object.keys(moods); if (days.length < 6) return []
   const MAP = { Exercise: 'body', Sleep: 'sleep', Friends: 'social', Family: 'social', Nature: 'nature', Food: 'food', Study: 'focus', Work: 'focus', 'Alone time': 'mind', 'Screen time': 'phone' }
   const out = []
@@ -234,10 +234,10 @@ export function suggestHabits(ctx) {
   const logged = timeWeek.filter(d => Object.keys(d.totals).length)
   if (logged.length >= 3) {
     const avg = cat => logged.reduce((s, d) => s + (d.totals[cat] || 0), 0) / logged.length
-    if (avg('Exercise') < 20 * 60000) { sig('move20', 1, `Your day log shows only ${fmtDur(avg('Exercise'))} of exercise a day.`); tsig('body', 0.3) }
+    if (avg('Exercise') < 20 * 60000) { sig('move20', 1, `Your time log shows only ${fmtDur(avg('Exercise'))} of exercise a day.`); tsig('body', 0.3) }
     const sleep = avg('Sleep'); if (sleep > 0 && sleep < 7 * 3600000) { sig('sleep7', 1.2, `You've logged about ${fmtDur(sleep)} of sleep a night.`); tsig('sleep', 0.4) }
     if (avg('Work / Study') > 6 * 3600000) sig('posture', 0.6, `You log ${fmtDur(avg('Work / Study'))} of work/study a day. Short breaks keep you sharp.`)
-    if (avg('Social') < 15 * 60000) tsig('social', 0.3, 'Your day log shows little time with people.')
+    if (avg('Social') < 15 * 60000) tsig('social', 0.3, 'Your time log shows little time with people.')
   }
 
   // chronotype: when you actually do things

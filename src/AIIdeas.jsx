@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useData } from './data.jsx'
 import { useStored } from './store.js'
 import { localAI } from './native.js'
-import { parseIdeas, prompts, useLocalAI } from './ai.js'
+import { parseIdeas, prompts, useLocalAI, wrongScript } from './ai.js'
 import { HABIT_COLORS } from './content.js'
 import { useUX } from './ux.jsx'
 import Icon from './Icon.jsx'
@@ -11,10 +11,16 @@ import Icon from './Icon.jsx'
 export default function AIIdeas() {
   const d = useData()
   const ai = useLocalAI()
-  const { toast } = useUX()
+  const { toast, confirm } = useUX()
   const [ideas, setIdeas] = useStored('ch.aiideas', [])
   const [busy, setBusy] = useState(false)
-  if (!ai.ready) return null
+  const foreign = d.habits.filter(h => wrongScript(h.name))
+  const cleanup = async () => {
+    if (!(await confirm({ title: `Remove ${foreign.length} habit${foreign.length > 1 ? 's' : ''}?`, body: foreign.map(h => h.name).join(', '), danger: true, ok: 'Remove' }))) return
+    foreign.forEach(h => d.removeHabit(h.id)); toast('Removed', { icon: '🧹' })
+  }
+  const cleanupCard = foreign.length > 0 && <div className="card cleanup-card"><span>🧹</span><div className="grow"><b>Habits in another language</b><div className="muted small">An earlier version of the coach sometimes wrote in Chinese. Remove {foreign.length === 1 ? 'it' : `these ${foreign.length}`}?</div></div><button className="ghost small-btn" onClick={cleanup}>Remove</button></div>
+  if (!ai.ready) return cleanupCard || null
   const have = n => d.habits.some(h => h.name.toLowerCase() === n.toLowerCase())
   const list = ideas.filter(x => !have(x.name))
 
@@ -29,11 +35,12 @@ export default function AIIdeas() {
     } catch (e) { toast(e?.message || 'The coach is unavailable right now', { icon: '⚠️' }) }
     setBusy(false)
   }
-  const add = x => { d.addHabit({ name: x.name, icon: x.icon, color: x.color, auto: null }); setIdeas(l => l.filter(y => y.id !== x.id)); toast(`Added “${x.name}”`, { icon: x.icon }) }
+  const add = x => { d.addHabit({ name: x.name, icon: x.icon, color: x.color, auto: null, source: 'ai' }); setIdeas(l => l.filter(y => y.id !== x.id)); toast(`Added “${x.name}”`, { icon: x.icon }) }
   const drop = x => setIdeas(l => l.filter(y => y.id !== x.id))
 
   return (
     <div className="suggest ai-ideas">
+      {cleanupCard}
       <div className="section-row"><h2 className="section"><span className="ai-orb sm">✨</span> From your coach</h2>
         <button className="link" disabled={busy} onClick={generate}>{busy ? 'Thinking…' : list.length ? '↻ New ideas' : 'Get ideas'}</button></div>
       {list.length === 0 && !busy && <button className="card coach-card" onClick={generate}>

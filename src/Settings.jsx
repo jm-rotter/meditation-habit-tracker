@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useData } from './data.jsx'
 import { Chips, Sheet, Toggle } from './ui.jsx'
 import { VOICES } from './audio.js'
-import { APK_URL, isNative, saveFile, setReminder } from './native.js'
+import { APK_URL, isNative, localAI, saveFile, setReminder } from './native.js'
 import Icon from './Icon.jsx'
 import { useUX } from './ux.jsx'
 import { AISetup } from './Coach.jsx'
@@ -31,11 +31,15 @@ export default function Settings({ onClose, installPrompt, onInstall, openBlocke
       <div className="form">
         <label className="field">Your name<input value={settings.name} onChange={e => updateSettings({ name: e.target.value })} placeholder="Optional" maxLength={24} /></label>
         <label className="field">Daily goal: <b>{settings.goal} min</b>
-          <input type="range" min="1" max="60" value={settings.goal} onChange={e => updateSettings({ goal: +e.target.value })} /></label>
+          <input type="range" min="1" max="60" value={settings.goal} onChange={e => updateSettings({ goal: +e.target.value, goalChangedAt: Date.now() })} /></label>
         <h3 className="label">Appearance</h3>
         <Chips options={['auto', 'dark', 'light']} value={settings.theme} onChange={v => updateSettings({ theme: v })} render={v => v[0].toUpperCase() + v.slice(1)} />
-        <h3 className="label">AI coach</h3>
+        <h3 className="label">Coach &amp; auto-tune</h3>
         <AISetup ai={ai} />
+        {ai.ready && <div className="row-between"><div><strong>Use the GPU</strong><div className="muted small">Much faster answers. Turn off if replies look garbled. {ai.backend && ai.backend !== 'auto' ? `Using: ${ai.backend}` : ''}</div></div>
+          <Toggle on={ai.gpuAllowed !== false} onChange={async v => { await localAI.setGpuAllowed(v); ai.refresh() }} label="Use GPU" /></div>}
+        <div className="row-between"><div><strong>Auto-tune my plan</strong><div className="muted small">Adjust goals, habit schedules, reminder times and focus length based on how you're doing. You can undo any change.</div></div>
+          <Toggle on={!!settings.autoTune} onChange={v => updateSettings({ autoTune: v })} label="Auto-tune" /></div>
         <h3 className="label">Sound</h3>
         <div className="row-between"><strong>Bell at start &amp; end</strong><Toggle on={settings.bell} onChange={v => updateSettings({ bell: v })} label="Bell" /></div>
         <div className="row-between"><strong>Spoken guidance by default</strong><Toggle on={settings.voice} onChange={v => updateSettings({ voice: v })} label="Voice" /></div>
