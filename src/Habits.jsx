@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { HABIT_COLORS, HABIT_ICONS } from './content.js'
 import { useData } from './data.jsx'
-import { addDays, dayKey, lastDays, parseKey } from './store.js'
+import { addDays, dayKey, parseKey } from './store.js'
 import { AUTO_TYPES } from './habitAuto.js'
 import { canRest as canRestDay, pausedLabel } from './habitRest.js'
 import { ConsistencySheet } from './Consistency.jsx'
@@ -11,8 +11,9 @@ import Journal from './Journal.jsx'
 import Icon from './Icon.jsx'
 import HabitGrid from './HabitGrid.jsx'
 import { PARTS, PART_LABEL, partOf } from './habitGroups.js'
-import { WEEKDAYS, habitStats, isDue, isPaused, isScheduled, isSkipped, scheduleLabel, scheduleOf, weekStartOf } from './habitStats.js'
+import { WEEKDAYS, habitStats, isDue, isScheduled, isSkipped, scheduleLabel, scheduleOf, weekStartOf } from './habitStats.js'
 import { ensureReminderPermission } from './habitReminders.js'
+import { REST_CAP, restsIn30 } from './habitReminderPlan.js'
 import { useHabitStep, useHabitToggle } from './habitToggle.js'
 import { COUNT_MAX, GOAL_MAX, GOAL_MIN, UNIT_MAX, countOn, goalOf } from './habitAmount.js'
 import { isNative, phone as nativePhone } from './native.js'
@@ -135,9 +136,6 @@ function HabitSheet({ habit, onClose }) {
 }
 
 const shortDate = k => parseKey(k).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-/** rest days: a soft cap per habit, UI only (habitStats.js stays pure) */
-const REST_CAP = 4
-const restsIn30 = (h, done) => lastDays(30).filter(k => isSkipped(h, k) && !isPaused(h, k) && !done(k) && isScheduled(h, k)).length
 const dayState = (h, k, done) => (done(k) ? 'done' : isSkipped(h, k) ? 'rest day' : 'not done')
 const restCls = (h, k, done) => (isSkipped(h, k) && !done(k) ? 'skip' : '')
 /** amount habits: a day with some steps but short of the goal */
