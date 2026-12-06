@@ -8,6 +8,7 @@ import { QuickAddInput } from './QuickAdd.jsx'
 import QuickAdd from './QuickAdd.jsx'
 import TaskEditor from './TaskEditor.jsx'
 import Icon from './Icon.jsx'
+import { chromeFlags } from './taskChrome.js'
 import { logbook, logbookSize, logDay, searchTasks } from './taskSearch.js'
 import { buildTask } from './taskParse.js'
 import { planLoad } from './planLoad.js'
@@ -110,7 +111,9 @@ export default function Tasks({ startFocus }) {
   const q = query?.trim() || ''
   const results = useMemo(() => searchTasks(tasks, q), [tasks, q])
   const qTags = useMemo(() => tagsOnly(q), [q])
-  const closeSearch = () => { setQuery(null); setTimeout(() => searchBtn.current?.focus(), 0) }
+  const chrome = useMemo(() => chromeFlags(tasks), [tasks])
+  const openSearch = () => { setTag(null); setQuery('') }
+  const closeSearch = () => { setQuery(null); setTag(null); setTimeout(() => searchBtn.current?.focus(), 0) }
 
   const d = useMemo(() => {
     const tags = [...new Set(tasks.flatMap(t => t.tags || []))].sort()
@@ -129,6 +132,11 @@ export default function Tasks({ startFocus }) {
     const doneToday = done.filter(t => t.doneAt && keyOf(new Date(t.doneAt)) === today)
     return { tags, b, groups: [...groups], later, pick, logN: logbookSize(pick), doneToday, open: pick.filter(t => !t.done) }
   }, [tasks, tag, today])
+  const tagRow = (
+    <div className="chips tag-filter" role="group" aria-label="Filter by tag" style={{ flex: 1, minWidth: 0, margin: 0, paddingBottom: '.2rem' }}>
+      {d.tags.map(x => <button key={x} className={`chip small-chip ${tag === x ? 'on' : ''}`} aria-pressed={tag === x} onClick={() => setTag(tag === x ? null : x)}>#{x}</button>)}
+    </div>
+  )
   const load = usePlanLoad(d.pick, today) // follows the tag filter, like the counts beside it
   const log = useMemo(() => (doneN ? logbook(d.pick, today, doneN) : []), [d.pick, today, doneN])
   const doneWeek = useMemo(() => completedBetween(tasks, daysAgoTs(7)), [tasks])
@@ -146,32 +154,37 @@ export default function Tasks({ startFocus }) {
     <div className="tasks">
       <QuickAddInput defaults={defaults} placeholder={view === 'Today' ? 'Add to today…  try “call Sam 5pm”' : 'Add a task…  try “report fri !”'} />
 
-      <div className="tviews" role="tablist" aria-label="Task views">
+      {tasks.length === 0 && <>
+        <Empty emoji="📝" title="No tasks yet" text="Capture the first thing on your mind." />
+        <div className="btn-row"><button className="primary grow" onClick={() => { setAddText(''); setAdding({ today }) }}>Add task</button></div>
+      </>}
+
+      {tasks.length > 0 && <div className="tviews" role="tablist" aria-label="Task views">
         {VIEWS.map(v => (
           <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
             {v}{v !== 'Matrix' && counts[v] > 0 && <span className={`cnt ${v === 'Today' && d.b.today.some(t => t.due && t.due < today) ? 'late' : ''}`}>{counts[v]}</span>}
           </button>
         ))}
-      </div>
+      </div>}
 
-      {query === null ? (
-        <div className="tv-head tsearch-row">
-          {d.tags.length > 0 ? (
-            <div className="chips tag-filter" role="group" aria-label="Filter by tag" style={{ flex: 1, minWidth: 0, margin: 0, paddingBottom: '.2rem' }}>
-              {d.tags.map(x => <button key={x} className={`chip small-chip ${tag === x ? 'on' : ''}`} aria-pressed={tag === x} onClick={() => setTag(tag === x ? null : x)}>#{x}</button>)}
-            </div>
-          ) : <span />}
-          <button ref={searchBtn} className="icon-btn sm" onClick={() => setQuery('')} aria-label="Search tasks"><Icon name="search" size={17} /></button>
-        </div>
-      ) : (
-        <div className="tv-head tsearch-row" role="search">
-          <input className="search" style={{ margin: 0, flex: 1, minWidth: 0 }} type="search" value={query} autoFocus autoComplete="off" enterKeyHint="search"
-            onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); closeSearch() } }}
-            placeholder={tag ? "Search all tasks…" : "Search titles, notes, #tags…"} aria-label="Search tasks" maxLength={200} />
-          {tag && !q && <button className="chip small-chip on tag-chip-x" onClick={() => setTag(null)} aria-label={`Remove tag filter #${tag}`}>#{tag}<Icon name="x" size={12} stroke={2.4} /></button>}
-          <button className="icon-btn sm" onClick={closeSearch} aria-label="Close search"><Icon name="x" size={17} /></button>
+      {tasks.length > 0 && (chrome.showTags || chrome.showSearch) && (
+        <div className="tv-head tsearch-row" role={query === null ? undefined : 'search'}>
+          {query === null ? (
+            <>
+              {chrome.showTags && d.tags.length > 0 ? tagRow : <span />}
+              {chrome.showSearch && <button ref={searchBtn} className="icon-btn sm" onClick={openSearch} aria-label="Search tasks"><Icon name="search" size={17} /></button>}
+            </>
+          ) : (
+            <>
+              <input className="search" style={{ margin: 0, flex: 1, minWidth: 0 }} type="search" value={query} autoFocus autoComplete="off" enterKeyHint="search"
+                onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); closeSearch() } }}
+                placeholder="Search titles, notes, #tags…" aria-label="Search tasks" maxLength={200} />
+              <button className="icon-btn sm" onClick={closeSearch} aria-label="Close search"><Icon name="x" size={17} /></button>
+            </>
+          )}
         </div>
       )}
+      {query !== null && chrome.showTags && d.tags.length > 0 && <div className="tv-head tsearch-row">{tagRow}</div>}
 
       {q && <>
         <p className="muted small tv-sub" aria-live="polite" style={results.length ? undefined : SR_ONLY}>{results.length ? `${results.length} ${results.length === 1 ? 'task' : 'tasks'}` : 'No matches'}</p>
@@ -184,7 +197,7 @@ export default function Tasks({ startFocus }) {
         <div className="tlist">{results.map(t => row(t, t.done ? { snooze: false } : {}))}</div>
       </>}
 
-      {!q && <>
+      {!q && tasks.length > 0 && <>
 
       {view === 'Today' && <>
         <div className="tv-head">
@@ -225,7 +238,7 @@ export default function Tasks({ startFocus }) {
         <p className="muted small center">Tap a task to edit · drag between boxes on desktop</p>
       </>}
 
-      {d.logN > 0 && (
+      {chrome.showLogbook && d.logN > 0 && (
         <div className="tgroup logbook">
           <button className="link" onClick={() => setDoneN(n => (n ? 0 : DONE_PAGE))} aria-expanded={doneN > 0}>{doneN ? 'Hide' : 'Show'} logbook ({d.logN} done)</button>
           {log.map(([k, es]) => (
