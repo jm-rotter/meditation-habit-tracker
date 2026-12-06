@@ -746,3 +746,24 @@ button.ag-item { border-radius: 12px; }
 .qa-batch .btn-row { margin-top: .1rem; } .qa-batch .btn-row .primary:disabled { opacity: .45; box-shadow: none; cursor: default; }
 /* feature: q-repeat-intervals */
 .ed-every { display: flex; align-items: center; gap: .6rem; font-weight: 600; }
+
+/* feature: q-goals */
+.goal-trk { width: 100%; background: none; border: 0; text-align: left; color: var(--text); }
+.goal-card .row-item + .row-item, .goal-list .goal-item + .goal-item { border-top: 1px solid var(--border); }
+.goal-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); opacity: .6; }
+.goal-dot.ok { background: var(--accent); opacity: 1; } .goal-dot.risk { background: var(--q-delegate); opacity: 1; } .goal-dot.broken { background: var(--q-do); opacity: 1; }
+.goal-form { display: grid; gap: .7rem; margin-bottom: 1rem; }
+.goal-form .btn-row .primary:disabled { opacity: .45; box-shadow: none; }
+.goal-readback { display: grid; gap: .2rem; padding: .75rem .9rem; border-radius: 14px; background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
+.goal-reason { padding: 0 .2rem; }
+.goal-examples { gap: .4rem; }
+.goal-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; padding: .8rem 0; }
+.goal-item.paused .goal-title { color: var(--muted); }
+.goal-main { display: flex; align-items: flex-start; gap: .75rem; } .goal-main .goal-dot { margin-top: .4rem; }
+.goal-hist { display: flex; align-items: center; gap: .5rem; margin-top: .3rem; }
+.goal-week { display: inline-flex; gap: 3px; }
+.goal-week i { width: 8px; height: 8px; border-radius: 2px; background: var(--track); }
+.goal-week i.met { background: var(--accent); } .goal-week i.miss { background: color-mix(in srgb, var(--q-do) 70%, transparent); }
+.goal-actions { display: flex; justify-content: flex-end; gap: .4rem; }
+.goal-actions .icon-btn.sm { width: 40px; height: 40px; }

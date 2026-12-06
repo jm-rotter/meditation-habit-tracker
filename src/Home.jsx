@@ -5,6 +5,7 @@ import { fmtDur } from './phone.js'
 import { Rings, grad } from './ui.jsx'
 import { haptic } from './ux.jsx'
 import { programProgress, ProgramCard } from './Programs.jsx'
+import GoalCard from './GoalCard.jsx'
 import Icon from './Icon.jsx'
 import { APK_URL, isAndroidWeb, isNative } from './native.js'
 import { isDue, scheduleLabel, scheduleOf, weekStartOf } from './habitStats.js'
@@ -108,6 +109,7 @@ export default function Home({ start, go, openSettings, openProgram, openSleep, 
         {dueHabits.length > HOME_HABITS && <button className="row-item link-row muted small" onClick={() => go('habits', 'Habits')}>+{dueHabits.length - HOME_HABITS} more due today</button>}
       </div>
 
+      <GoalCard />
       <Agenda />
       <TodayTasks go={go} startFocus={startFocus} />
 

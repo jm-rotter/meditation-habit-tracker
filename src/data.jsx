@@ -39,6 +39,7 @@ const STORES = {
   mix: ['ch.mix', { layers: { rain: 0.6 }, timer: 30 }],
   suggest: ['ch.suggest', { events: [], hidden: {} }],
   adapt: ['ch.adapt', { dismissed: {}, log: [] }],
+  goals: ['ch.goals', []], // feature: q-goals · { id, text, rule (goalParse.js), created, paused?, habitId? }
 }
 
 const listOps = set => ({
@@ -54,8 +55,8 @@ export function DataProvider({ children }) {
     const [v, set] = useStored(key, def)
     st[name] = v; st['set' + name[0].toUpperCase() + name.slice(1)] = set
   }
-  const { settings, sessions, moods, moodTags, habits, tasks, time, phone, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt } = st
-  const { setSettings, setSessions, setMoods, setMoodTags, setHabits, setTasks, setTime, setPhone, setFocus, setPlans, setJournal, setPrograms, setBadges, setBlocker, setMix, setSuggest, setAdapt } = st
+  const { settings, sessions, moods, moodTags, habits, tasks, time, phone, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt, goals } = st
+  const { setSettings, setSessions, setMoods, setMoodTags, setHabits, setTasks, setTime, setPhone, setFocus, setPlans, setJournal, setPrograms, setBadges, setBlocker, setMix, setSuggest, setAdapt, setGoals } = st
 
   const value = useMemo(() => {
     const minutesByDay = {}
@@ -67,7 +68,7 @@ export function DataProvider({ children }) {
     return {
       settings: { ...DEFAULT_SETTINGS, ...settings, voiceName: resolveVoice(settings.voiceName) },
       blocker: { ...DEFAULT_BLOCKER, ...blocker },
-      sessions, moods, moodTags, habits, tasks, minutesByDay, focusByDay, phone, time, focus, plans, journal, programs, badges, mix, suggest, adapt,
+      sessions, moods, moodTags, habits, tasks, minutesByDay, focusByDay, phone, time, focus, plans, journal, programs, badges, mix, suggest, adapt, goals: Array.isArray(goals) ? goals : [],
       habitDone: (h, date) => {
         if (h.done[date]) return true
         const d = phone.days[date], goal = settings.screenGoal
@@ -86,7 +87,7 @@ export function DataProvider({ children }) {
       todayFocus: focusByDay[today] || 0,
       streak: streakOf(k => (minutesByDay[k] || 0) > 0),
     }
-  }, [settings, sessions, moods, moodTags, habits, tasks, phone, time, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt])
+  }, [settings, sessions, moods, moodTags, habits, tasks, phone, time, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt, goals])
 
   const actions = useMemo(() => {
     const habitsOps = listOps(setHabits), timeOps = listOps(setTime), taskOps = listOps(setTasks)
@@ -176,6 +177,11 @@ export function DataProvider({ children }) {
         for (const [k, v] of Object.entries(r.apps)) apps[k] = { ...apps[k], ...v, icon: v.icon || apps[k]?.icon }
         return { ...p, days, apps, syncedAt: r.generatedAt }
       }),
+      // feature: q-goals. removeGoal returns { goal, index } for Undo via restoreGoal
+      addGoal: g => { const item = { id: uid(), created: Date.now(), ...g }; setGoals(l => [...(l || []), item]); return item },
+      updateGoal: (id, p) => setGoals(l => (l || []).map(x => (x.id === id ? { ...x, ...p } : x))),
+      removeGoal: id => { const index = goals.findIndex(x => x.id === id); setGoals(l => (l || []).filter(x => x.id !== id)); return { goal: goals[index], index } },
+      restoreGoal: ({ goal, index }) => goal && setGoals(l => { const n = (l || []).filter(x => x.id !== goal.id); n.splice(Math.max(0, index), 0, goal); return n }),
       setAppCategory: (pkg, cat) => setPhone(p => ({ ...p, overrides: { ...p.overrides, [pkg]: cat } })),
       exportAll: () => JSON.stringify({ version: 2, ...Object.fromEntries(Object.keys(STORES).map(k => [k, st[k]])) }, null, 2),
       importAll: json => {
@@ -186,7 +192,7 @@ export function DataProvider({ children }) {
       resetAll: () => { for (const [k, [, def]] of Object.entries(STORES)) st['set' + k[0].toUpperCase() + k.slice(1)](def) },
     }
     // st values change whenever any store changes; setters are stable
-  }, [settings, sessions, moods, moodTags, habits, tasks, phone, time, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [settings, sessions, moods, moodTags, habits, tasks, phone, time, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt, goals]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const ctx = useMemo(() => ({ ...value, ...actions }), [value, actions])
   return <Ctx.Provider value={ctx}>{children}</Ctx.Provider>
