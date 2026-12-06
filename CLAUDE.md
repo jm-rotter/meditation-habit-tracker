@@ -23,7 +23,7 @@ than basic paid apps. Not monetised. Everything stays on the device.**
 ## Hard constraints
 - `litertlm-android` is pinned to **0.19.1**: 0.20+ ships Java 25 bytecode that AGP 8.7 can't dex. minSdk is 24.
 - **Never read, print, move or commit `signing/`** (private release key). Never change `android/app/calmhabits-sideload.keystore` or `signing/lineage.bin`.
-- Notification id ranges: daily reminder 4101, focus 7401–7402, digest 4102–4104, habits 50000–89999, tasks 90000–99999.
+- Notification id ranges: daily reminder 4101, bedtime nudge 4110, focus 7401–7402, digest 4102–4104, habits 50000–89999, tasks 90000–99999.
 - Deep links `calmhabits://home|breathe|focus|focusrun|sleep|blocker|coach|add?text=` are used by the widget, shortcuts and notifications. Don't rename them.
 - Privacy: no network calls with user data, no analytics, no accounts.
 
