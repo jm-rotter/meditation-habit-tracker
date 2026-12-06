@@ -1,5 +1,5 @@
 import { isNative } from './native.js'
-import { scheduleOf } from './habitStats.js'
+import { isPaused, scheduleOf } from './habitStats.js'
 
 // Per-habit reminders (native only). Ids live in 50000–89999: a slot of 10 per habit, derived from
 // its id (offset 0 = daily, 1–7 = Capacitor weekday 1=Sunday…7=Saturday).
@@ -23,7 +23,9 @@ async function sync(habits) {
   const ln = await LN()
   const pending = ((await ln.getPending())?.notifications || []).filter(n => isHabitReminderId(n.id))
   if (pending.length) await ln.cancel({ notifications: pending.map(n => ({ id: n.id })) })
-  const want = habits.filter(h => /^\d{2}:\d{2}$/.test(h.remind || '')).sort((a, b) => (a.id < b.id ? -1 : 1))
+  const t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
+  // a paused habit ("pause a week") stays quiet; reminders come back on the first sync after the pause ends
+  const want = habits.filter(h => /^\d{2}:\d{2}$/.test(h.remind || '') && !isPaused(h, today)).sort((a, b) => (a.id < b.id ? -1 : 1))
   if (!want.length || (await ln.checkPermissions())?.display !== 'granted') return
   await registerTypes(ln)
   const used = new Set(), notifications = []

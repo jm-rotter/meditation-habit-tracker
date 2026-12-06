@@ -122,7 +122,7 @@ function Shell() {
   }, [todayMinutes, settings.goal, streak, todayFocus, phoneToday?.totalMs, habitsDone, dueToday.length, todayTasks[0]?.title, todayTasks.length])
 
   // per-habit reminders: reschedule when anything that shapes them changes; Done action ticks the habit
-  const reminderSig = JSON.stringify(habits.map(h => [h.id, h.remind, h.schedule, h.name, h.icon]))
+  const reminderSig = JSON.stringify(habits.map(h => [h.id, h.remind, h.schedule, h.name, h.icon, h.pausedFrom, h.pausedUntil]))
   useEffect(() => { if (isNative) syncHabitReminders(habits) }, [reminderSig]) // eslint-disable-line react-hooks/exhaustive-deps
   const taskSig = JSON.stringify(tasks.filter(t => t.time && !t.done).map(t => [t.id, t.title, t.due, t.time, t.remind, t.subtasks?.length]))
   useEffect(() => { if (isNative) syncTaskReminders(tasks) }, [taskSig]) // eslint-disable-line react-hooks/exhaustive-deps
