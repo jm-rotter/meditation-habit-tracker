@@ -166,7 +166,7 @@ function Steps({ task, onToggle }) {
       <div style={{ marginBottom: '.35rem' }} aria-live="polite">Steps · {done}/{subs.length}</div>
       <div className="chips wrap" role="group" aria-label={`Steps for ${task.title}`} style={{ justifyContent: 'center', padding: 0 }}>
         {subs.map(s => (
-          <button key={s.id} type="button" className="chip small-chip glass-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem' }}
+          <button key={s.id} type="button" className="chip small-chip glass-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', minHeight: 40 }}
             onClick={() => { haptic(10); onToggle(s.id) }} aria-pressed={!!s.done} aria-label={`${s.done ? 'Untick' : 'Tick'} step: ${s.title}`}>
             {s.done && <Icon name="check" size={12} stroke={3} />}{s.done ? <s>{clip(s.title, 28)}</s> : clip(s.title, 28)}
           </button>
@@ -179,8 +179,9 @@ function Steps({ task, onToggle }) {
 /** one row of the "What are you working on?" picker */
 function PickRow({ on, onPick, title, sub, q }) {
   return (
-    <button type="button" className={`plan-row ${on ? 'on' : ''}`} aria-pressed={on} onClick={onPick}>
-      <span className={`plan-tog q-${q}`}>{on && <Icon name="check" size={13} stroke={3} />}</span>
+    <button type="button" className="plan-row" aria-pressed={on} onClick={onPick}>
+      {/* radio-style dot, not the filled check used for done/planned tasks elsewhere */}
+      <span className={`plan-tog q-${q}`}>{on && <i style={{ width: 10, height: 10, borderRadius: '50%', background: 'currentColor' }} />}</span>
       <span className="grow">{title}{sub && <span className="muted small block">{sub}</span>}</span>
     </button>
   )
@@ -223,7 +224,7 @@ export default function Focus({ startFocus }) {
           {picks.map(t => <PickRow key={t.id} on={picked?.id === t.id} onPick={() => setTaskId(t.id)} q={quadrantOf(t)} title={t.title} sub={subOf(whenOf(t), stepsOf(t))} />)}
           <PickRow on={!picked} onPick={() => setTaskId('')} q="drop" title="Deep work" sub="No task, just focus" />
         </div>
-        {!shown.size && <p className="muted small">Add tasks in the Tasks tab and they’ll show up here, one tap to focus on.</p>}
+        {!shown.size && !others.length && <p className="muted small">Add tasks in the Tasks tab and they’ll show up here, one tap to focus on.</p>}
         {others.length > 0 && <label className="field">Other task…
           <select value={picked && !shown.has(picked.id) ? picked.id : ''} onChange={e => setTaskId(e.target.value)}>
             <option value="">{picked && shown.has(picked.id) ? 'Pick another task' : 'Choose a task'}</option>
@@ -238,7 +239,7 @@ export default function Focus({ startFocus }) {
         )}
         <div className="row-between"><div><strong>Keep screen on</strong><div className="muted small">{isNative ? 'Off is best: lock your phone and it rings when the round ends' : 'Keep this tab open; the bell rings at the end'}</div></div>
           <Toggle on={!!settings.focusKeepAwake} onChange={v => updateSettings({ focusKeepAwake: v })} label="Keep screen on" /></div>
-        <button className="primary big" onClick={async () => { updateSettings({ focusLen: fLen }); if (isNative) await focusTimer.ensurePermission(); startFocus({ focus: fLen, brk: bLen, taskId: picked ? picked.id : '', label, sound, block }) }}><Icon name="play" size={18} fill stroke={0} /> {picked ? `Start: ${clip(picked.title, 20)}` : 'Start focus'}</button>
+        <button className="primary big" style={{ minWidth: 0 }} onClick={async () => { updateSettings({ focusLen: fLen }); if (isNative) await focusTimer.ensurePermission(); startFocus({ focus: fLen, brk: bLen, taskId: picked ? picked.id : '', label, sound, block }) }}><span style={{ display: 'inline-flex', flex: 'none' }}><Icon name="play" size={18} fill stroke={0} /></span> <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{picked ? `Start: ${picked.title}` : 'Start focus'}</span></button>
       </div>
 
       <h2 className="section">Focus stats</h2>
@@ -253,7 +254,7 @@ export default function Focus({ startFocus }) {
         <p className="muted small">Minutes of focus per day</p>
       </div>
       {perTask.length > 0 && <><h2 className="section">Where your focus went</h2>
-        <div className="card list-card">{perTask.map(([n, m], i) => <div key={i} className="row-item"><span className="grow">{n}</span><b>{fmtSpan(m * 60000)}</b></div>)}</div></>}
+        <div className="card list-card">{perTask.map(([n, m], i) => <div key={`${i}:${n}`} className="row-item"><span className="grow">{n}</span><b>{fmtSpan(m * 60000)}</b></div>)}</div></>}
     </div>
   )
 }
