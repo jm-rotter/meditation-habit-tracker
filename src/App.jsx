@@ -3,6 +3,8 @@ import { DataProvider, useData } from './data.jsx'
 import { UXProvider, handleBack, useUX } from './ux.jsx'
 import Home from './Home.jsx'
 import { AutoTune } from './Tuned.jsx'
+import { AutoChangesProvider, useAutoLog } from './AutoChanges.jsx' // feature: q-today-calm
+import { prevOf } from './autoLog.js'
 import Meditate, { SessionSheet } from './Meditate.jsx'
 import FocusTab from './FocusTab.jsx'
 import Habits from './Habits.jsx'
@@ -62,17 +64,18 @@ function useTheme(theme) {
   }, [theme])
 }
 
-/** unlock achievements as data changes; silent on the very first evaluation */
+/** unlock achievements as data changes; silent on the very first evaluation; at most one toast per app open */
 function useBadgeWatcher() {
   const d = useData()
   const { toast } = useUX()
   useAutoBackup() // feature: q-auto-backup
-  const first = useRef(Object.keys(d.badges).length === 0)
+  const first = useRef(Object.keys(d.badges).length === 0), shown = useRef(false)
+  useEffect(() => { const f = () => { if (!document.hidden) shown.current = false }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f) }, [])
   useEffect(() => {
     const fresh = evaluateBadges(d).filter(b => b.done && !d.badges[b.id])
     if (!fresh.length) return
     d.unlockBadges(fresh.map(b => b.id))
-    if (!first.current) fresh.slice(0, 2).forEach(b => toast(`Achievement unlocked: ${b.title}`, { icon: b.icon, ms: 4000 }))
+    if (!first.current && !shown.current) { shown.current = true; toast(`Achievement unlocked: ${fresh[0].title}`, { icon: fresh[0].icon, ms: 4000 }) }
     first.current = false
   }, [d.sessions, d.focus, d.tasks, d.habits, d.journal, d.moods, d.programs, d.plans, d.time, d.phone]) // eslint-disable-line react-hooks/exhaustive-deps
 }
@@ -80,6 +83,7 @@ function useBadgeWatcher() {
 function Shell() {
   const data = useData()
   const { toast } = useUX()
+  const { record } = useAutoLog() // feature: q-today-calm · automatic changes report here, not as their own toasts
   const { settings, addSession, completeProgramDay, blocker, phone, habits, habitDone, tasks } = data
   const [tab, setTab] = useState('home')
   const [sub, setSub] = useState({})          // initial sub-view per tab (deep links)
@@ -152,25 +156,24 @@ function Shell() {
   // feature: q-auto-reschedule: leftovers roll off an overfull Today (once a day), missed timed tasks take the next free slot
   const rollRef = useRef(null)
   const calEvents = useCalendarEvents(todayKey).events
-  useEffect(() => { rollRef.current = { tasks, settings, events: calEvents, updateTask: data.updateTask, updateSettings: data.updateSettings, toast } })
+  useEffect(() => { rollRef.current = { tasks, settings, events: calEvents, updateTask: data.updateTask, updateSettings: data.updateSettings, record } })
   useEffect(() => {
     const run = () => {
-      const { tasks, settings, events, updateTask, updateSettings, toast } = rollRef.current, now = Date.now(), today = dayKey()
-      const apply = (moves, text) => {
-        const prev = moves.map(m => ({ id: m.id, old: Object.fromEntries(Object.keys(m.patch).map(k => [k, tasks.find(t => t.id === m.id)[k]])) }))
+      const { tasks, settings, events, updateTask, updateSettings, record } = rollRef.current, now = Date.now(), today = dayKey()
+      const apply = (kind, from, moves, text) => {
+        record({ kind, text, prev: moves.map(m => prevOf('tasks', from.find(t => t.id === m.id), m.patch)) })
         moves.forEach(m => updateTask(m.id, m.patch))
-        toast(text, { icon: '📅', action: { label: 'Undo', onClick: () => prev.forEach(p => updateTask(p.id, p.old)) } })
       }
       let list = tasks
       if (settings.rolledOn !== today) {
         const rolled = rollMorning(tasks, today, { focusLen: settings.focusLen })
         updateSettings({ rolledOn: today })
-        if (rolled.length) { apply(rolled, rollMessage(rolled, today)); list = tasks.map(t => ({ ...t, ...rolled.find(m => m.id === t.id)?.patch })) }
+        if (rolled.length) { apply('roll', tasks, rolled, rollMessage(rolled, today)); list = tasks.map(t => ({ ...t, ...rolled.find(m => m.id === t.id)?.patch })) }
       }
       const slots = reslotMissed(list, agendaFor({ tasks: list, events, today, now, focusLen: settings.focusLen }), now, { skip: settings.reslotted || {}, focusLen: settings.focusLen })
       if (slots.length) {
         updateSettings(st => ({ reslotted: { ...Object.fromEntries(Object.entries(st.reslotted || {}).filter(([, v]) => v === today)), ...Object.fromEntries(slots.map(m => [m.id, today])) } }))
-        apply(slots, slots.length === 1 ? reslotMessage(slots[0]) : `Moved ${slots.length} missed tasks to later today`)
+        apply('reslot', list, slots, slots.length === 1 ? reslotMessage(slots[0]) : `Moved ${slots.length} missed tasks to later today`)
       }
     }
     run()
@@ -179,9 +182,9 @@ function Shell() {
     return () => document.removeEventListener('visibilitychange', vis)
   }, [])
   // feature: q-focus-detect: usage syncs on open (at most every 15 min); after each sync, phone-down time during a
-  // planned task today or yesterday logs itself as focus, with one toast and Undo. Logged keys stay in settings.focusSeen.
+  // planned task today or yesterday logs itself as focus, recorded in Done for you (AutoChanges.jsx) with Undo. Logged keys stay in settings.focusSeen.
   const detectRef = useRef(null)
-  useEffect(() => { detectRef.current = { tasks, focus: data.focus, phoneDays: phone.days, settings, addFocus: data.addFocus, removeFocus: data.removeFocus, updateSettings: data.updateSettings, toast } })
+  useEffect(() => { detectRef.current = { tasks, focus: data.focus, phoneDays: phone.days, settings, addFocus: data.addFocus, updateSettings: data.updateSettings, record } })
   useEffect(() => {
     if (!isNative) return
     const sync = () => {
@@ -201,14 +204,14 @@ function Shell() {
       const { granted } = await calendar.status()
       const raw = granted ? await calendar.events(dateOf(plusDays(today, -2)).getTime(), dateOf(plusDays(today, 2)).getTime()) : []
       if (!live) return
-      const { tasks, focus, phoneDays, settings, addFocus, removeFocus, updateSettings, toast } = detectRef.current
+      const { tasks, focus, phoneDays, settings, addFocus, updateSettings, record } = detectRef.current
       const seen = { ...settings.focusSeen, ...Object.fromEntries([...detectedKeys].map(k => [k, today])) }
       const found = days.flatMap(day => detectFocus({ day, tasks, focus, events: toAgendaItems(raw, day), gaps: phoneDays[day]?.screenOff, seen, focusLen: settings.focusLen }))
       if (!found.length) return
       found.forEach(f => detectedKeys.add(f.gapKey))
       const added = found.map(addFocus)
       updateSettings(st => ({ focusSeen: { ...Object.fromEntries(Object.entries(st.focusSeen || {}).filter(([, d]) => d >= days[0])), ...Object.fromEntries(found.map(f => [f.gapKey, f.date])) } }))
-      toast(detectMessage(found), { icon: '📵', action: { label: 'Undo', onClick: () => added.forEach(f => removeFocus(f.id)) } })
+      record({ kind: 'focus', text: detectMessage(found), prev: added.map(f => ({ store: 'focus', id: f.id, fields: null })) })
     })()
     return () => { live = false }
   }, [phone.syncedAt])
@@ -285,5 +288,5 @@ function Shell() {
 }
 
 export default function App() {
-  return <DataProvider><UXProvider><Shell /></UXProvider></DataProvider>
+  return <DataProvider><UXProvider><AutoChangesProvider><Shell /></AutoChangesProvider></UXProvider></DataProvider>
 }

@@ -1074,3 +1074,12 @@ button.dl-time:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .sleep-line .sleep-moon { font-size: 1.05rem; }
 .sleep-line-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .sleep-line .link { min-height: 44px; min-width: 44px; padding: 0; font-size: .95rem; text-align: right; }
+
+/* feature: q-today-calm */
+.auto-line { display: flex; align-items: center; gap: .6rem; width: 100%; margin-top: .6rem; padding: .55rem .9rem; min-height: 44px; border-radius: 14px; border: 1px solid var(--border); background: none; color: var(--muted); font: inherit; font-size: .85rem; text-align: left; }
+.auto-review { flex: none; color: var(--accent); font-weight: 600; }
+.mood-row { display: flex; gap: .2rem; padding: .25rem; }
+.mood-row button { flex: 1; height: 44px; border: 0; border-radius: 14px; background: none; font-size: 1.4rem; line-height: 1; padding: 0; transition: background .15s; }
+.mood-row button.on { background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
+.auto-row.undone .grow { color: var(--muted); }
+.auto-row .small-btn { flex: none; min-height: 40px; } .auto-row .small-btn:disabled { background: none; border-color: transparent; color: var(--muted); }

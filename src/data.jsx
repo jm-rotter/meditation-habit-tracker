@@ -5,6 +5,7 @@ import { useStored, dayKey, streakOf, uid } from './store.js'
 import { resolveVoice } from './audio.js'
 import { rollForward, snoozePatch } from './taskDates.js'
 import { matchEntry } from './focusLog.js'
+import { addEntry, markUndone } from './autoLog.js'
 
 const Ctx = createContext(null)
 export const useData = () => useContext(Ctx)
@@ -45,6 +46,7 @@ const STORES = {
   adapt: ['ch.adapt', { dismissed: {}, log: [] }],
   sleep: ['ch.sleep', {}], // feature: q-sleep · { [wakeDayKey]: { bed, wake, ms, source, confirmed } }
   goals: ['ch.goals', []], // feature: q-goals · { id, text, rule (goalParse.js), created, paused?, habitId? }
+  autoLog: ['ch.autolog', {}], // feature: q-today-calm · today's automatic changes with Undo data (autoLog.js)
 }
 
 const listOps = set => ({
@@ -60,8 +62,8 @@ export function DataProvider({ children }) {
     const [v, set] = useStored(key, def)
     st[name] = v; st['set' + name[0].toUpperCase() + name.slice(1)] = set
   }
-  const { settings, sessions, moods, moodTags, habits, tasks, time, phone, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals } = st
-  const { setSettings, setSessions, setMoods, setMoodTags, setHabits, setTasks, setTime, setPhone, setFocus, setPlans, setJournal, setPrograms, setBadges, setBlocker, setMix, setSuggest, setAdapt, setSleep, setGoals } = st
+  const { settings, sessions, moods, moodTags, habits, tasks, time, phone, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals, autoLog } = st
+  const { setSettings, setSessions, setMoods, setMoodTags, setHabits, setTasks, setTime, setPhone, setFocus, setPlans, setJournal, setPrograms, setBadges, setBlocker, setMix, setSuggest, setAdapt, setSleep, setGoals, setAutoLog } = st
 
   const value = useMemo(() => {
     const minutesByDay = {}
@@ -74,7 +76,7 @@ export function DataProvider({ children }) {
       settings: { ...DEFAULT_SETTINGS, ...settings, voiceName: resolveVoice(settings.voiceName) },
       blocker: { ...DEFAULT_BLOCKER, ...blocker },
       sessions, moods, moodTags, habits, tasks, minutesByDay, focusByDay, phone, time, focus, plans, journal, programs, badges, mix, suggest, adapt,
-      sleep,
+      sleep, autoLog,
       goals: Array.isArray(goals) ? goals : [],
       habitDone: (h, date) => {
         if (h.done[date]) return true
@@ -94,7 +96,7 @@ export function DataProvider({ children }) {
       todayFocus: focusByDay[today] || 0,
       streak: streakOf(k => (minutesByDay[k] || 0) > 0),
     }
-  }, [settings, sessions, moods, moodTags, habits, tasks, phone, time, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals])
+  }, [settings, sessions, moods, moodTags, habits, tasks, phone, time, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals, autoLog])
 
   const actions = useMemo(() => {
     const habitsOps = listOps(setHabits), timeOps = listOps(setTime), taskOps = listOps(setTasks)
@@ -115,7 +117,9 @@ export function DataProvider({ children }) {
       // adaptive tuning (see adapt.js)
       adaptDismiss: id => setAdapt(a => ({ ...a, dismissed: { ...(a.dismissed || {}), [id]: Date.now() } })),
       adaptLog: entry => setAdapt(a => ({ ...a, log: [...(a.log || []), { ts: Date.now(), ...entry }].slice(-50) })),
-      adaptMarkUndone: ts => setAdapt(a => ({ ...a, log: (a.log || []).map(e => (e.ts === ts ? { ...e, undone: true } : e)) })),
+      // feature: q-today-calm · record an automatic change (entry from AutoChanges.jsx) and mark one undone
+      addAutoLog: e => setAutoLog(l => addEntry(l, e)),
+      markAutoUndone: (day, id) => setAutoLog(l => markUndone(l, day, id)),
       setMixState: patch => setMix(s => ({ ...s, ...patch })),
       addSession: s => setSessions(list => [...list, { id: uid(), date: dayKey(), ts: Date.now(), ...s }]),
       setMood: v => setMoods(m => ({ ...m, [dayKey()]: v })),
@@ -213,7 +217,7 @@ export function DataProvider({ children }) {
       resetAll: () => { for (const [k, [, def]] of Object.entries(STORES)) st['set' + k[0].toUpperCase() + k.slice(1)](def) },
     }
     // st values change whenever any store changes; setters are stable
-  }, [settings, sessions, moods, moodTags, habits, tasks, phone, time, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [settings, sessions, moods, moodTags, habits, tasks, phone, time, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals, autoLog]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const ctx = useMemo(() => ({ ...value, ...actions }), [value, actions])
   return <Ctx.Provider value={ctx}>{children}</Ctx.Provider>
