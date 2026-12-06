@@ -18,14 +18,22 @@ export const taskMinutes = (t, focusLen = 25) => Math.max(15, (Number(t.est) || 
  * time and not overdue. Overdue timed tasks don't: their time belonged to another day.
  */
 export const timedToday = (t, today = keyOf()) => !t.done && HM.test(t.time || '') &&
-  (t.due === today || (!!t.today && t.today <= today && !(t.due && t.due < today)))
+  (t.due === today || (!!t.today && t.today <= today && !(t.due && t.due < today)) || (!!t.repeat && t.today === today))
 
 /** open tasks for today (planned or due/overdue) that have no slot on today's clock yet */
 export const unscheduled = (tasks = [], today = keyOf()) =>
   tasks.filter(t => !t.done && bucketOf(t, today) === 'today' && !timedToday(t, today))
 
-/** the patch that gives a task a time today (undated or overdue tasks become due today, so reminders fire) */
-export const schedulePatch = (t, time, today = keyOf()) => (!t.due || t.due < today ? { time, due: today } : { time })
+/**
+ * the patch that gives a task a time today. Due-date rule: undated and overdue one-off tasks become
+ * due today (so reminders fire). An overdue repeating task is only planned for today ({ time, today }),
+ * so its series isn't moved. A task due on a later day keeps its due date and is planned for today
+ * ({ time, today }); the UI notes that its reminder stays on the due date.
+ */
+export const schedulePatch = (t, time, today = keyOf()) =>
+  t.due && t.due > today ? { time, today }
+    : t.due && t.due < today ? (t.repeat ? { time, today } : { time, due: today })
+      : t.due ? { time } : { time, due: today }
 
 /**
  * today's agenda, sorted by start: [{ kind: 'task'|'focus'|'meditate', id, title, start, end, past, task? }]
