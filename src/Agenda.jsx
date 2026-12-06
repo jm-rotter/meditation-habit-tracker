@@ -195,7 +195,7 @@ function FitSheet({ todo, items, now, today, focusLen, onApply, onClose }) {
           return <button type="button" key={t.id} className={`plan-row ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => flip(t.id)}>
             <span className={`plan-tog q-${quadrantOf(t)}`}><Icon name="check" size={13} stroke={3} /></span>
             <span className="grow ag-fit-what"><span className="ag-title">{t.title}</span>
-              <span className="small muted block">{p ? range(p) : 'Left out'}{p && t.due && t.due > today ? ` · reminder on ${fmtDay(t.due, today)}` : ''}</span></span>
+              <span className="small muted block">{p ? range(p) : 'Left out'}{p && t.due && t.due > today ? ` · reminder on ${fmtDay(t.due, today)}` : p && t.due && t.due < today ? ' · overdue, no reminder' : ''}</span></span>
           </button>
         })}
       </div>}
