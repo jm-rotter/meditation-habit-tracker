@@ -67,7 +67,8 @@ export const focusTimer = {
 }
 
 // ---- home-screen widget ----
-export const updateWidget = data => safe(PhoneUsage?.updateWidget(data))
+// the plugin stores plain string/number fields, so habitRows ([{ id, label }]) travel as JSON in the habitsList prefs key
+export const updateWidget = ({ habitRows = [], ...data }) => safe(PhoneUsage?.updateWidget({ ...data, habitsList: JSON.stringify(habitRows) }))
 
 // ---- save a file (backup export) ----
 // Android WebViews ignore <a download>, so in the app the file is written to the cache and handed
