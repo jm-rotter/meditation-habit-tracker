@@ -34,6 +34,7 @@ const key = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
 const now = Date.now()
 const doneOn = keys => Object.fromEntries(keys.map(k => [k, true]))
 const SEED = {
+  'ch.sleep': Object.fromEntries([-1, -2, -3, -4, -5, -6].map((d, i) => { const w = new Date(); w.setHours(7, 0, 0, 0); w.setDate(w.getDate() + d + 1); const b = w.getTime() - (8 - (i % 3) * 0.5) * 36e5; return [key(d + 1), { bed: b, wake: w.getTime(), ms: w.getTime() - b, source: 'manual', confirmed: true }] })),
   'ch.habits': [
     { id: 'h1', name: 'Meditate', icon: '🧘', color: '#7ee0c3', auto: 'meditate', created: key(-40), done: {} },
     { id: 'h2', name: 'Evening stretch', icon: '🌿', color: '#ff9eb5', created: key(-40), done: doneOn([0, -1, -2, -4, -5, -7, -8].map(key)), remind: '21:00' },
@@ -110,6 +111,7 @@ async function run(theme) {
     if (s && !(await seg(s))) problems.push(`missing view ${t} → ${s}`)
     await sleep(500)
     await shot(name)
+    if (name === 'insights-week' && await ev(`(() => { const b = document.querySelector('.sleep-bar'); b?.click(); return !!b })()`)) { await sleep(500); await shot('sleep-edit'); await ev(`document.querySelector('.sheet-close, [aria-label="Close"]')?.click()`); await sleep(300) }
   }
   // journal sheet: mood picker + 'Three good things' mode (closing an empty sheet saves nothing)
   await tab('Habits'); await sleep(400); await seg('Journal'); await sleep(400)
