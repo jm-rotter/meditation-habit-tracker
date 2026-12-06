@@ -4,13 +4,14 @@ import { AMBIENTS, MIXES, bell, startLayer, stopAllLayers } from './audio.js'
 import { dayKey, lastDays, parseKey, streakOf } from './store.js'
 import { fmtSpan } from './timelog.js'
 import { blocker as nativeBlocker, focusTimer, isNative, keepAwake } from './native.js'
-import { Chips, Ring, Segmented, Toggle } from './ui.jsx'
+import { Chips, Ring, Segmented, Sheet, Toggle } from './ui.jsx'
 import { haptic, useBack, useUX } from './ux.jsx'
 import Icon from './Icon.jsx'
 import { useTaskOps } from './taskHooks.js'
 import { bucketOf, keyOf } from './taskDates.js'
 import { focusByTask, toggleSub, upNext } from './focusPick.js'
 import { planLoad } from './planLoad.js'
+import { focusHint } from './focusHint.js'
 import { parkedTitle, presetIndexFor, sessionSummary } from './focusSession.js'
 import FocusRecap from './FocusRecap.jsx'
 
@@ -235,6 +236,7 @@ export default function Focus({ startFocus }) {
   const [preset, setPreset] = useState(() => presetIndexFor(settings.focusLen, PRESETS))
   const [custom, setCustom] = useState(settings.focusLen || 25)
   const [taskId, setTaskId] = useState('')
+  const [listOpen, setListOpen] = useState(false)
   const [sound, setSound] = useState('mix:deep')
   const [block, setBlock] = useState(settings.focusBlock)
   const tk = keyOf()
@@ -243,6 +245,9 @@ export default function Focus({ startFocus }) {
   // everything else for "Other task…": today's tasks first, then by priority
   const Q = ['do', 'plan', 'delegate', 'drop']
   const others = tasks.filter(t => !t.done && !shown.has(t.id)).sort((a, b) => (bucketOf(b, tk) === 'today') - (bucketOf(a, tk) === 'today') || Q.indexOf(quadrantOf(a)) - Q.indexOf(quadrantOf(b)))
+  const hint = focusHint({ picks: tasks.filter(t => shown.has(t.id)), openTasks: tasks.filter(t => !t.done) })
+  const byDue = [...tasks.filter(t => !t.done)].sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'))
+  const toTasksTab = () => [...document.querySelectorAll('[role=tablist] button')].find(b => b.textContent === 'Tasks')?.click()
   const stepsOf = t => (t.subtasks?.length ? `${t.subtasks.filter(s => s.done).length}/${t.subtasks.length} steps` : '')
   const whenOf = t => (t.due && t.due < tk ? 'Overdue' : t.due === tk ? 'Due today' : t.today && t.today <= tk ? 'Planned today' : '')
   const subOf = (...parts) => parts.filter(Boolean).join(' · ')
@@ -270,7 +275,11 @@ export default function Focus({ startFocus }) {
           <PickRow on={!picked} onPick={() => setTaskId('')} q="drop" title="Deep work" sub="No task, just focus" />
         </div>
         <PlanProgress load={load} />
-        {!shown.size && !others.length && <p className="muted small">Add tasks in the Tasks tab and they’ll show up here, one tap to focus on.</p>}
+        {hint?.kind === 'add' && <p className="muted small">No tasks yet. <button type="button" className="link-btn" onClick={toTasksTab}>Add one</button></p>}
+        {hint?.kind === 'pick' && <button type="button" className="ghost" onClick={() => setListOpen(true)}>Pick a task from your list</button>}
+        {listOpen && <Sheet title="Pick a task" onClose={() => setListOpen(false)}>
+          <div className="plan-list">{byDue.map(t => <PickRow key={t.id} on={picked?.id === t.id} onPick={() => { setTaskId(t.id); setListOpen(false) }} q={quadrantOf(t)} title={t.title} sub={subOf(t.due && t.due < tk ? 'Overdue' : t.due ? `Due ${t.due}` : '', stepsOf(t))} />)}</div>
+        </Sheet>}
         {others.length > 0 && <label className="field">Other task…
           <select value={picked && !shown.has(picked.id) ? picked.id : ''} onChange={e => setTaskId(e.target.value)}>
             <option value="">{picked && shown.has(picked.id) ? 'Pick another task' : 'Choose a task'}</option>
