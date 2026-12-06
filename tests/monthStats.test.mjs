@@ -5,7 +5,7 @@ let n = 0
 const t = (name, fn) => { fn(); n++; console.log('ok -', name) }
 const done = (h, k) => !!h.done[k]
 const mk = (id, schedule, ticks, extra = {}) => ({ id, name: id, icon: '•', color: '#fff', created: '2026-01-01', schedule, done: Object.fromEntries(ticks.map(k => [k, true])), ...extra })
-const base = { habits: [], habitDone: done, minutesByDay: {}, focusByDay: {}, tasks: [], moods: {}, journal: [], badges: {} }
+const base = { habits: [], habitDone: done, minutesByDay: {}, focusByDay: {}, tasks: [], moods: {}, journal: [] }
 const nov = { year: 2026, month0: 10, today: '2026-12-06' }
 const novDays = (...ds) => ds.map(x => `2026-11-${String(x).padStart(2, '0')}`)
 
@@ -74,9 +74,13 @@ t('each completion of a repeating task counts', () => {
   ]
   assert.equal(monthSummary({ ...base, tasks }, nov).tasks, 3)
 })
-t('journal entries and badges unlocked in the month', () => {
-  const s = monthSummary({ ...base, journal: [{ date: '2026-11-04' }, { date: '2026-12-01' }], badges: { first: '2026-11-09', old: '2026-10-01' } }, nov)
-  assert.equal(s.journal, 1); assert.deepEqual(s.badgeIds, ['first'])
+t('journal entries in the month', () => {
+  const s = monthSummary({ ...base, journal: [{ date: '2026-11-04' }, { date: '2026-12-01' }] }, nov)
+  assert.equal(s.journal, 1)
+})
+t('unlocked awards are not part of the month summary (they live in Achievements)', () => {
+  const s = monthSummary({ ...base, badges: { first: '2026-11-09' } }, nov)
+  assert.equal(s.badgeIds, undefined); assert.equal(s.empty, true)
 })
 t('bestDay is the day with the most meditation + focus', () => {
   const s = monthSummary({ ...base, minutesByDay: { '2026-11-03': 10, '2026-11-04': 5 }, focusByDay: { '2026-11-04': 30 } }, nov)

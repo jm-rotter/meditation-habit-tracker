@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { useData } from './data.jsx'
 import { weekStartOf } from './habitStats.js'
 import { compareMonths, earliestMonth, monthSummary } from './monthStats.js'
-import { BADGES } from './badges.js'
 import { fmtDur } from './phone.js'
 import { dayKey, parseKey } from './store.js'
 import { MOODS } from './content.js'
@@ -79,7 +78,6 @@ export default function MonthReview({ onGo }) {
 
   const habits = s.perHabit.filter(p => p.due > 0 || p.done > 0)
   const topRun = s.perHabit.reduce((b, p) => (p.bestRun > (b?.bestRun || 0) ? p : b), null)
-  const badges = s.badgeIds.map(id => BADGES.find(b => b.id === id)).filter(Boolean)
   const day = k => parseKey(k).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
 
   const summary = [
@@ -124,11 +122,10 @@ export default function MonthReview({ onGo }) {
 
         {s.moodDays > 0 && <><h2 className="section">Mood in {month}</h2><MoodBar counts={s.moodCounts} month={month} /></>}
 
-        {(s.bestDay || badges.length > 0 || topRun?.bestRun >= 2) && <><h2 className="section">Highlights</h2>
+        {(s.bestDay || topRun?.bestRun >= 2) && <><h2 className="section">Highlights</h2>
           <div className="insights">
             {s.bestDay && <div className="card insight good"><span className="insight-emoji">⭐</span><p>Your best day was <b>{day(s.bestDay)}</b> with {Math.round(d.minutesByDay[s.bestDay] || 0)} min of meditation and {fmtDur((d.focusByDay[s.bestDay] || 0) * 60000)} of focus.</p></div>}
             {topRun?.bestRun >= 2 && <div className="card insight good"><span className="insight-emoji">{topRun.icon}</span><p>Your longest run was <b>{topRun.bestRun} days</b> of {topRun.name}.</p></div>}
-            {badges.map(b => <div key={b.id} className="card insight good"><span className="insight-emoji">{b.icon}</span><p>You unlocked <b>{b.title}</b>: {b.desc.toLowerCase()}.</p></div>)}
           </div></>}
 
         <button type="button" className="ghost share-btn" onClick={() => shareText(summary)}><Icon name="upload" size={18} /> Share my month{!isNative && ' (copies text)'}</button>

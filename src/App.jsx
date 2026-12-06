@@ -36,7 +36,7 @@ import { useAutoBackup } from './BackupCard.jsx'
 import { blockerConfig } from './goalBlocks.js'
 import './index.css'
 
-// [id, label, icon]. Sub-views (deep links, go(tab, view)): habits: Habits|Journal · focus: Focus|Tasks · insights: Week|Practice|Phone
+// [id, label, icon]. Sub-views (deep links, go(tab, view)): habits: Habits|Journal · focus: Focus|Tasks · insights: Week|Month|Trends|Phone
 const TABS = [['home', 'Today', 'home'], ['habits', 'Habits', 'circleCheck'], ['focus', 'Focus', 'target'], ['mind', 'Mind', 'lotus'], ['insights', 'Insights', 'chart']]
 
 function useTheme(theme) {

@@ -3,7 +3,7 @@ import { useData } from './data.jsx'
 import { Empty, Segmented, Sheet } from './ui.jsx'
 import { consistencyRows, sortRows, summarize, weekStrip, lastCells } from './consistency.js'
 import { weekStartOf } from './habitStats.js'
-import { dayKey, parseKey } from './store.js'
+import { dayKey, fmtMin, parseKey } from './store.js'
 
 const RANGES = { '7 days': 7, '30 days': 30, '90 days': 90 }
 const ARROW = { up: ['↑', 'up on the period before'], down: ['↓', 'down on the period before'], flat: ['→', 'steady against the period before'] }
@@ -21,19 +21,28 @@ function Heat({ r, weekStart }) {
   )
 }
 
-function Rows({ focusId }) {
+/** every habit and life row with any data (unsorted), plus the week start they were built with */
+export function useConsistencyRows() {
   const d = useData()
-  const [range, setRange] = useState('30 days')
-  const [open, setOpen] = useState(focusId || null)
-  const days = RANGES[range], weekStart = weekStartOf(d.settings)
-  const rows = sortRows(consistencyRows({
+  const weekStart = weekStartOf(d.settings)
+  const rows = consistencyRows({
     today: dayKey(), habits: d.habits, habitDone: d.habitDone, sleep: d.sleep, moods: d.moods, focusByDay: d.focusByDay,
     tasks: d.tasks, phoneDays: d.phone.days, journal: d.journal, settings: d.settings, weekStart,
-  }), days)
-  if (!rows.length) return <Empty emoji="📈" title="Nothing to compare yet" text="Tick a habit, log your mood or finish a task and your steadiness shows up here." />
+  })
+  return { rows, weekStart }
+}
+
+function Rows({ focusId }) {
+  const { sessions } = useData()
+  const [range, setRange] = useState('30 days')
+  const [open, setOpen] = useState(focusId || null)
+  const days = RANGES[range], c = useConsistencyRows(), weekStart = c.weekStart
+  const rows = sortRows(c.rows, days)
+  const medMin = sessions.reduce((s, x) => s + x.minutes, 0)
+  if (!rows.length && !sessions.length) return <Empty emoji="📈" title="Nothing to compare yet" text="Tick a habit, log your mood or finish a task and your steadiness shows up here." />
   return (
     <>
-      <Segmented options={Object.keys(RANGES)} value={range} onChange={setRange} />
+      {rows.length > 0 && <Segmented options={Object.keys(RANGES)} value={range} onChange={setRange} />}
       <div className="card list-card cs-list">
         {rows.map(r => {
           const s = summarize(r, days), strip = weekStrip(r), on = open === r.id, [arrow, why] = ARROW[s.trend] || []
@@ -48,8 +57,12 @@ function Rows({ focusId }) {
             </div>
           )
         })}
+        {sessions.length > 0 && <>
+          <div className="cs-row"><div className="cs-main cs-total"><span className="cs-name">Meditation minutes</span><b>{fmtMin(medMin)}</b></div></div>
+          <div className="cs-row"><div className="cs-main cs-total"><span className="cs-name">Sessions</span><b>{sessions.length}</b></div></div>
+        </>}
       </div>
-      <p className="muted small">Squares are the last 12 weeks, darker is steadier. Tap a row for 90 days. Rest days and paused habits are left out.</p>
+      {rows.length > 0 && <p className="muted small">Squares are the last 12 weeks, darker is steadier. Tap a row for 90 days. Rest days and paused habits are left out.</p>}
     </>
   )
 }

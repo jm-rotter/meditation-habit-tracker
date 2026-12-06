@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { habitWeek, topHabit } from '../src/weeklyStats.js'
+import { bestDay, habitWeek, topHabit } from '../src/weeklyStats.js'
 
 // 2026-12-06 is a Sunday; the window is Mon 30 Nov .. Sun 6 Dec.
 const today = '2026-12-06'
@@ -117,5 +117,15 @@ t('paused days are off, not missed, and stay out of the rate', () => {
 t('habit with no pause fields still counts misses', () => {
   const p = habitWeek([mk('q', { type: 'daily' }, [])], done, keys, opts).perHabit[0]
   assert.equal(p.due, 6)
+})
+t('bestDay: the day with the most meditation + focus minutes', () => {
+  assert.equal(bestDay(keys, { '2026-12-01': 10, '2026-12-03': 5 }, { '2026-12-03': 20 }), '2026-12-03')
+})
+t('bestDay: ties go to the earlier day', () => {
+  assert.equal(bestDay(keys, { '2026-12-01': 10, '2026-12-04': 10 }, {}), '2026-12-01')
+})
+t('bestDay: null when nothing was logged', () => {
+  assert.equal(bestDay(keys, {}, {}), null)
+  assert.equal(bestDay(keys, { '2026-11-01': 30 }, undefined), null)
 })
 console.log(`# ${n} passed`)

@@ -42,3 +42,10 @@ export function topHabit(perHabit) {
   }
   return best
 }
+
+/** the day with the most meditation + focus minutes (ties: the earlier day), or null when nothing was logged */
+export function bestDay(keys, minutesByDay = {}, focusByDay = {}) {
+  let best = null, top = 0
+  for (const k of keys) { const v = (minutesByDay[k] || 0) + (focusByDay[k] || 0); if (v > top) { top = v; best = k } }
+  return best
+}
