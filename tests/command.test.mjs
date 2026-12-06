@@ -90,6 +90,22 @@ eq('rename a task', pick(P('rename call sam to Call Sam about the trip')), { kin
 eq('rename a habit', P('rename meditate to meditate 10 min')?.patch, { name: 'Meditate 10 min' })
 eq('rename to nothing', P('rename gym to  '), null)
 
+// typed text that is itself a task title adds a task (QuickAdd), it never changes the old one
+const own = { ...ctx, tasks: [...tasks, { id: 'net', title: 'Cancel Netflix', done: false }, { id: 'fin', title: 'Finished reading report', done: false }, { id: 'ns', title: 'Cancel Netflix subscription', done: false }, { id: 'mh', title: 'Move house', done: false }] }
+eq('a title typed again is not a delete', parseCommand('Cancel Netflix', own), null)
+eq('a title typed again is not a done', parseCommand('Finished reading report', own), null)
+eq('a title starting with the verb is not the target', parseCommand('cancel netflix sub', own), null)
+eq('a move still finds a title that starts with move', parseCommand('move house to friday', own)?.target.id, 'mh')
+
+// a bare hour after a day word
+eq('day word then bare hour', P('move gym to tomorrow 7')?.patch, { due: '2026-12-08', today: null, time: '07:00' })
+eq('weekday then bare hour (taskParse: 1-6 is pm)', P('move call mum to friday 6')?.patch, { due: '2026-12-11', today: null, time: '18:00' })
+
+// two partial matches and no exact one is a tie
+const den2 = { ...ctx, tasks: [{ id: 'c', title: 'Call the dentist', done: false }, { id: 'p', title: 'Pay dentist bill', done: false }] }
+eq('two partial matches are ambiguous', parseCommand('done dentist', den2), null)
+eq('one partial match is enough', parseCommand('done dentist', { ...den2, tasks: den2.tasks.slice(0, 1) })?.target.id, 'c')
+
 // nothing
 eq('empty', P(''), null)
 eq('whitespace', P('   '), null)

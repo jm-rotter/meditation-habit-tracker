@@ -3,11 +3,10 @@ import { useData } from './data.jsx'
 import { useStored } from './store.js'
 import { localAI } from './native.js'
 import { COACH_NAME, prompts, useLocalAI } from './ai.js'
-import { ACTION_RULES, classify, labelOf, parseActions, stripActions } from './coachActions.js'
+import { ACTION_RULES, classify, freshEdit, labelOf, parseActions, stripActions } from './coachActions.js'
 import { Toggle } from './ui.jsx'
 import { haptic, useBack, useUX } from './ux.jsx'
 import Icon from './Icon.jsx'
-import { parseCommand } from './command.js'
 import { useRunCommand } from './QuickAdd.jsx'
 
 const gb = b => `${(b / 1e9).toFixed(1)} GB`
@@ -125,23 +124,24 @@ export default function Coach({ onClose }) {
   // add one or more actions of message i; Undo removes them again
   const mark = (i, ids) => setMsgs(m => m.map((x, k) => (k === i ? { ...x, added: { ...x.added, ...ids } } : x)))
   const add = (i, js) => {
-    const msg = msgs[i], ids = {}, undo = []
+    const msg = msgs[i], ids = {}, undo = [], said = {}
     for (const j of js) {
       const a = msg.actions[j]
       if (msg.added?.[j]) continue
       if (a.type === 'task') { const t = d.addTask(a.payload); ids[j] = t.id; undo.push(() => d.removeTask(t.id)) }
       else if (a.type === 'habit') { const h = d.addHabit(a.payload); ids[j] = h.id; undo.push(() => d.removeHabit(h.id)) }
       else if (a.type === 'goal') { const g = d.addGoal(a.payload); ids[j] = g.id; undo.push(() => d.removeGoal(g.id)) }
-      else if (a.type === 'edit') { // read the words again against today's data; the stored command if they now point elsewhere
-        const fresh = parseCommand(a.text, opts()), u = run(fresh?.target.id === a.payload.target.id ? fresh : a.payload, { quiet: true })
-        if (u) { ids[j] = true; undo.push(u) }
+      else if (a.type === 'edit') { // read the words again against today's data; never the card's old patch
+        const fresh = freshEdit(a, opts()), u = fresh && run(fresh, { quiet: true })
+        if (!fresh) toast(`Couldn't find ${a.payload.target.title}. Nothing changed.`, { icon: '🔍' })
+        if (u) { ids[j] = true; said[j] = fresh.toast; undo.push(u) }
       }
     }
     const n = Object.keys(ids).length
     if (!n) return
     mark(i, ids); haptic(15)
-    const first = msg.actions[Number(Object.keys(ids)[0])]
-    const what = n > 1 ? `${n} done` : first.type === 'edit' ? first.payload.toast : `${KIND[first.type][1]} added`
+    const [j0] = Object.keys(ids), first = msg.actions[j0]
+    const what = n > 1 ? `${n} ${Object.keys(said).length ? 'done' : 'added'}` : said[j0] || `${KIND[first.type][1]} added`
     toast(what, { icon: '✅', action: { label: 'Undo', onClick: () => { undo.forEach(f => f()); mark(i, Object.fromEntries(Object.keys(ids).map(j => [j, null]))) } } })
   }
   const cards = (m, i) => m.actions?.length > 0 && (

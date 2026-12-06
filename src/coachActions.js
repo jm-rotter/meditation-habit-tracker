@@ -76,6 +76,13 @@ function editAction(text, { tasks, habits, goals, now }) {
   return cmd ? { type: 'edit', text, payload: cmd } : null
 }
 
+/** an edit card tapped later: its words read again against today's data, or null when they no longer point at
+ *  the same item (gone, already done, renamed). The stored patch is a snapshot and is never applied. */
+export function freshEdit(a, { tasks, habits, goals, now = new Date() } = {}) {
+  const cmd = parseCommand(a.text, { tasks, habits, goals, now })
+  return cmd && cmd.target.id === a.payload.target.id ? cmd : null
+}
+
 /** the button text for an action, worked out again from its payload (so a stored "tomorrow" stays right) */
 export function labelOf(a, now = new Date()) {
   const p = a?.payload

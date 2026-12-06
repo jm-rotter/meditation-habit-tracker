@@ -1,4 +1,4 @@
-import { classify, parseActions, stripActions, labelOf, ACTION_RULES } from '../src/coachActions.js'
+import { classify, parseActions, stripActions, labelOf, freshEdit, ACTION_RULES } from '../src/coachActions.js'
 
 let pass = 0, fail = 0
 function eq(name, got, want) {
@@ -141,6 +141,14 @@ eq('ai edit runs through parseCommand', parseActions('ACTION {"type":"edit","tex
 eq('ai edit label', parseActions('ACTION {"type":"edit","text":"done dentist"}', { now, ...data })[0]?.label, 'Mark “Dentist” done')
 eq('ai edit that matches nothing is dropped', parseActions('ACTION {"type":"edit","text":"move dinner to 7pm"}', { now, ...data }), [])
 eq('ai edit cannot set dates itself', parseActions('ACTION {"type":"edit","text":"done dentist","due":"2030-01-01"}', { now, ...data })[0]?.payload?.patch?.due, undefined)
+// an old edit card is read again against today's data; the stored patch is never applied
+const rd = { id: 'r', name: 'Reading', done: {} }
+const card = one('done reading', { tasks: [], habits: [rd], goals: [] })
+const wed = new Date(2026, 11, 9, 9, 0), later = { now: wed, tasks: [], habits: [{ ...rd, done: { '2026-12-06': true, '2026-12-08': true, '2026-12-09': true } }], goals: [] }
+eq('stale card on an already done habit changes nothing', freshEdit(card, later), null)
+eq('stale card is read again for today', freshEdit(card, { now: wed, tasks: [], habits: [rd], goals: [] })?.patch.done, { '2026-12-09': true })
+eq('a deleted target changes nothing', freshEdit(edit, { now, tasks: data.tasks.filter(t => t.id !== 'g'), habits: [], goals: [] }), null)
+eq('words that now point at another item change nothing', freshEdit(edit, { now, tasks: [{ id: 'x', title: 'Gym', done: false }], habits: [], goals: [] }), null)
 eq('rules mention edit', ACTION_RULES.includes('"type":"edit"'), true)
 
 console.log(`\n${pass} passed, ${fail} failed`)
