@@ -44,8 +44,8 @@ public class PhoneUsagePlugin extends Plugin {
     private static final long HOUR = 3600_000L;
     private static final long MICRO_SESSION_MS = 30_000L;
     private static final long APP_HOURLY_MIN_MS = 60_000L;   // per-app hourly only for apps used over 1 min that day
-    private static final long SCREEN_OFF_MIN_MS = 20 * 60_000L; // overnight gaps: screen off for 20 min or more
-    private static final int SCREEN_OFF_MAX = 50;             // per day
+    private static final long SCREEN_OFF_MIN_MS = 20 * 60_000L; // screen-off gaps (night and day): 20 min or more
+    private static final int SCREEN_OFF_MAX = 72;             // per day: 24h / 20 min, so no gap is ever dropped
 
     // UsageEvents.Event ids (several are not exposed as public constants on every API level)
     private static final int EV_RESUMED = 1;          // ACTIVITY_RESUMED / MOVE_TO_FOREGROUND
@@ -314,20 +314,14 @@ public class PhoneUsagePlugin extends Plugin {
     }
 
     /**
-     * Records a screen-off gap [from,to) in the day it started, if it lasted 20 min or more and overlaps
-     * that day's night window (before 12:00, or from 18:00 on, which runs into the next morning).
+     * Records a screen-off gap [from,to) in the day it started, if it lasted 20 min or more, at any time of day:
+     * night gaps feed the sleep estimate, daytime ones focus detection (focusDetect.js).
      * Keeps the longest SCREEN_OFF_MAX per day.
      */
     private static void addScreenOff(Day[] buckets, long[] dayStarts, long from, long to) {
         if (to - from < SCREEN_OFF_MIN_MS) return;
         Day b = bucketFor(buckets, dayStarts, from);
         if (b == null) return;
-        Calendar c = Calendar.getInstance(); c.setTimeInMillis(from);
-        c.set(Calendar.HOUR_OF_DAY, 12); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
-        long noon = c.getTimeInMillis();
-        c.set(Calendar.HOUR_OF_DAY, 18);
-        long evening = c.getTimeInMillis();
-        if (from >= noon && to <= evening) return; // an afternoon gap, not part of a night
         long len = to - from;
         if (b.screenOff.size() >= SCREEN_OFF_MAX) {
             int min = 0;
