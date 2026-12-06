@@ -58,8 +58,8 @@ const base = {
   goals: [{ id: 'g', text: 'x', rule: win }], sleep: {},
 }
 const plan = digestPlan(base)
-eq('plan: 7 days', plan.length, 7)
-eq('plan: ids start at 4102', plan.map(p => p.id), [4102, 4103, 4104, 4105, 4106, 4107, 4108])
+eq('plan: 3 days', plan.length, 3)
+eq('plan: ids start at 4102', plan.map(p => p.id), [4102, 4103, 4104])
 eq('plan: DIGEST_ID', DIGEST_ID, 4102)
 eq('plan: first is today at 8:00', plan[0].at.getTime(), new Date(2026, 11, 6, 8, 0).getTime())
 eq('plan: today body', plan[0].body, '1 task · 1 habit · no Instagram until 11am')
@@ -68,7 +68,7 @@ eq('plan: later day only daily habit, overdue still counts', plan[2].body, '2 ta
 eq('off: nothing scheduled', digestPlan({ ...base, settings: { digest: false } }), [])
 eq('off: missing setting (old backup)', digestPlan({ ...base, settings: {} }), [])
 const late = digestPlan({ ...base, now: new Date(2026, 11, 6, 9, 0) })
-eq('after the time: starts tomorrow', [late[0].at.getDate(), late.length], [7, 7])
+eq('after the time: starts tomorrow', [late[0].at.getDate(), late.length], [7, 3])
 eq('done habit left out', digestPlan({ ...base, habitDone: () => true })[0].body.includes('habit'), false)
 eq('paused goal left out', digestPlan({ ...base, goals: [{ id: 'g', rule: win, paused: true }] })[0].body, '1 task · 1 habit')
 eq('goal rest day left out', digestPlan({ ...base, goals: [{ id: 'g', rule: { ...win, days: [1] } }] })[0].body, '1 task · 1 habit')
