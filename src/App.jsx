@@ -29,6 +29,7 @@ import { syncDigest } from './digestNotify.js' // feature: q-daily-digest
 import { quietOf } from './digest.js'
 import { useHabitToggle } from './habitToggle.js'
 import Icon from './Icon.jsx'
+import { useAutoBackup } from './BackupCard.jsx'
 import { blockerConfig } from './goalBlocks.js'
 import './index.css'
 
@@ -54,6 +55,7 @@ function useTheme(theme) {
 function useBadgeWatcher() {
   const d = useData()
   const { toast } = useUX()
+  useAutoBackup() // feature: q-auto-backup
   const first = useRef(Object.keys(d.badges).length === 0)
   useEffect(() => {
     const fresh = evaluateBadges(d).filter(b => b.done && !d.badges[b.id])

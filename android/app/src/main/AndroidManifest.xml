@@ -100,6 +100,7 @@
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:node="remove" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <!-- read-only: today's events in Now and next (CalendarPlugin), never stored or sent -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Mindful app blocker (opt-in): pause screen over chosen apps, background service, restart after reboot -->

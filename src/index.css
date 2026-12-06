@@ -1077,3 +1077,6 @@ button.ag-item { border-radius: 12px; }
 .goal-suggest .app-name { font-size: .95rem; line-height: 1.3; }
 .goal-suggest .chip { padding: .45rem .8rem; font-size: .85rem; white-space: nowrap; }
 .goal-suggest .icon-btn { width: 36px; height: 36px; }
+
+/* feature: q-auto-backup */
+.backup-card { display: grid; gap: .5rem; padding: .8rem; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); } .backup-card .btn-row { margin-top: 0; } .backup-card .ghost, .backup-card .primary { min-height: 44px; font-size: .9rem; white-space: nowrap; }
