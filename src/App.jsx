@@ -23,7 +23,7 @@ import { evaluateBadges } from './badges.js'
 import { blocker as nativeBlocker, calendar, initNative, isNative, phone as nativePhone, setStatusBar, updateWidget } from './native.js'
 import { dayKey } from './store.js'
 import { widgetPayload } from './widgetData.js'
-import { listenHabitReminders, syncHabitReminders } from './habitReminders.js'
+import { useHabitReminders } from './habitReminders.js'
 import { syncDigest, NOTIFY_EVENT } from './digestNotify.js' // feature: q-daily-digest
 import { quietOf } from './digest.js'
 import { briefTime } from './notifyTimes.js'
@@ -33,7 +33,6 @@ import { agendaFor } from './agenda.js'
 import { toAgendaItems, useCalendarEvents } from './calendar.js'
 import { detectFocus, detectMessage } from './focusDetect.js' // feature: q-focus-detect
 import { dateOf, plusDays } from './taskDates.js'
-import { useHabitToggle } from './habitToggle.js'
 import Icon from './Icon.jsx'
 import { useAutoBackup } from './BackupCard.jsx'
 import { blockerConfig } from './goalBlocks.js'
@@ -131,11 +130,9 @@ function Shell() {
   const widget = useMemo(() => JSON.stringify(widgetPayload(data)), [data]) // feature: q-widget-plus
   useEffect(() => { if (isNative) updateWidget(JSON.parse(widget)) }, [widget])
 
-  // per-habit reminders: reschedule when anything that shapes them changes; Done action ticks the habit
-  const reminderSig = JSON.stringify(habits.map(h => [h.id, h.remind, h.schedule, h.name, h.icon, h.pausedFrom, h.pausedUntil]))
   // feature: q-daily-digest. quiet hours hold per-item reminders; the digest is rescheduled whenever its content changes
   const times = { sleep: data.sleep, phoneDays: phone.days, now: new Date() }, quiet = quietOf(settings, times), quietSig = quiet ? `${quiet.from}-${quiet.to}` : ''
-  useEffect(() => { if (isNative) syncHabitReminders(habits, quiet) }, [reminderSig, quietSig]) // eslint-disable-line react-hooks/exhaustive-deps
+  useHabitReminders({ quiet, onTap: () => go('habits', 'Habits') }) // per-habit reminders, only while a habit is still open
   const taskSig = JSON.stringify(tasks.filter(t => t.time && !t.done).map(t => [t.id, t.title, t.due, t.time, t.subtasks?.length]))
   useEffect(() => { if (isNative) syncTaskReminders(tasks, quiet) }, [taskSig, quietSig]) // eslint-disable-line react-hooks/exhaustive-deps
   const [permTick, setPermTick] = useState(0)
@@ -219,22 +216,6 @@ function Shell() {
       onDone: id => { const { tasks, toggleTask, toast } = taskRef.current, t = tasks.find(x => x.id === id); if (!t || t.done) return; toggleTask(id); toast(`${t.title} done`, { icon: '✅' }) },
       onSnooze: id => { const { tasks, updateTask, toast } = taskRef.current, t = tasks.find(x => x.id === id); if (!t) return; updateTask(id, snoozeHour()); toast('Snoozed for an hour', { icon: '⏰' }) },
       onTap: () => go('focus', 'Tasks'),
-    }).then(f => { if (dead) f(); else off = f })
-    return () => { dead = true; off() }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const toggleHabitUI = useHabitToggle()
-  const reminderRef = useRef(null)
-  useEffect(() => { reminderRef.current = { habits, habitDone, toggleHabitUI, toast } })
-  useEffect(() => {
-    let off = () => {}, dead = false
-    listenHabitReminders({
-      onDone: id => {
-        const { habits, habitDone, toggleHabitUI, toast } = reminderRef.current, h = habits.find(x => x.id === id)
-        if (!h || habitDone(h, dayKey())) return
-        toggleHabitUI(h)
-        toast(`${h.name} done`, { icon: h.icon })
-      },
-      onTap: () => go('habits', 'Habits'),
     }).then(f => { if (dead) f(); else off = f })
     return () => { dead = true; off() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
