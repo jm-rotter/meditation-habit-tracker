@@ -2,18 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { HABIT_COLORS, HABIT_ICONS } from './content.js'
 import { useData } from './data.jsx'
 import { addDays, dayKey, lastDays, parseKey } from './store.js'
-import { analyze } from './phone.js'
 import { AUTO_TYPES } from './habitAuto.js'
 import { canRest as canRestDay, pausedLabel } from './habitRest.js'
-import { learnModel, suggestHabits, topInterests } from './suggest.js'
-import { weekTotals, autoBlocks } from './timelog.js'
 import { ConsistencySheet } from './Consistency.jsx'
 import { Chips, Segmented, Sheet, Toggle } from './ui.jsx'
 import { useUX } from './ux.jsx'
 import Journal from './Journal.jsx'
 import Icon from './Icon.jsx'
-import AIIdeas from './AIIdeas.jsx'
-import HabitSlipCard from './HabitSlipCard.jsx'
 import HabitGrid from './HabitGrid.jsx'
 import { PARTS, PART_LABEL, partOf } from './habitGroups.js'
 import { WEEKDAYS, habitStats, isDue, isPaused, isScheduled, isSkipped, scheduleLabel, scheduleOf, weekStartOf } from './habitStats.js'
@@ -23,7 +18,7 @@ import { COUNT_MAX, GOAL_MAX, GOAL_MIN, UNIT_MAX, countOn, goalOf } from './habi
 import { isNative, phone as nativePhone } from './native.js'
 import { autoApps } from './habitAutoApps.js'
 import { autoLabel } from './habitInfer.js'
-import InferCard from './InferCard.jsx'
+import IdeaCard from './InferCard.jsx'
 const APPY = k => k === 'app' || k === 'limit'
 
 function HabitSheet({ habit, onClose }) {
@@ -139,53 +134,6 @@ function HabitSheet({ habit, onClose }) {
   )
 }
 
-const PAGE = 6
-function Suggestions() {
-  const d = useData()
-  const { habits, addHabit, updateSettings, suggestFeedback, restoreSuggestions, habitDone } = d
-  const { toast } = useUX()
-  const [round, setRound] = useState(0)
-  const [page, setPage] = useState(0)
-  const A = useMemo(() => analyze({ phoneDays: d.phone.days, apps: d.phone.apps, overrides: d.phone.overrides, n: 7, sessionMinutes: d.minutesByDay, moods: d.moods, screenGoalMin: d.settings.screenGoal }), [d.phone, d.minutesByDay, d.moods, d.settings.screenGoal])
-  const ideas = useMemo(() => suggestHabits({ habits, habitDone, A, sessions: d.sessions, moods: d.moods, moodTags: d.moodTags, tasks: d.tasks, focus: d.focus, journal: d.journal,
-    timeWeek: weekTotals([...d.time, ...autoBlocks(d.sessions)]), settings: d.settings, learn: d.suggest, seed: `${dayKey()}:${round}` }),
-  [habits, A, d.sessions, d.moods, d.moodTags, d.tasks, d.focus, d.journal, d.time, d.settings, d.suggest, round]) // eslint-disable-line react-hooks/exhaustive-deps
-  const tuned = useMemo(() => topInterests(learnModel({ habits, habitDone, learn: d.suggest })), [habits, d.suggest]) // eslint-disable-line react-hooks/exhaustive-deps
-  const hiddenCount = Object.keys(d.suggest?.hidden || {}).length
-  const pages = Math.max(1, Math.ceil(ideas.length / PAGE))
-  const shown = ideas.slice((page % pages) * PAGE, (page % pages) * PAGE + PAGE)
-  if (!ideas.length && !hiddenCount) return null
-  const add = s => {
-    const h = addHabit({ name: s.name, icon: s.icon, color: s.color, auto: s.auto || null, suggestKey: s.key })
-    suggestFeedback('add', s.key, h.id)
-    if (s.setGoal) updateSettings({ screenGoal: s.setGoal })
-  }
-  const dismiss = s => { suggestFeedback('dismiss', s.key); toast('Got it. You won’t see that one again.', { icon: '👋' }) }
-  const more = () => { if (page + 1 >= pages) { setPage(0); setRound(r => r + 1) } else setPage(p => p + 1) }
-  return (
-    <div className="suggest">
-      <div className="section-row"><h2 className="section"><Icon name="sparkle" size={18} /> Suggested for you</h2>
-        {shown.length > 1 && <button className="link" onClick={() => shown.slice(0, 3).forEach(add)}>Add top 3</button>}</div>
-      {tuned.length > 0 && <p className="muted small suggest-tuned">Tuned to you on this device: {tuned.join(' · ')}</p>}
-      {shown.length > 0 && <div className="hscroll">
-        {shown.map(s => (
-          <div key={s.key} className="card idea" style={{ '--c': s.color }}>
-            <div className="idea-top"><span className="habit-icon">{s.icon}</span>
-              <span className="idea-tags">{s.auto && <span className="tag auto">auto-tracked</span>}
-                <button className="icon-btn idea-x" onClick={() => dismiss(s)} aria-label={`Don’t suggest ${s.name}`}><Icon name="x" size={16} /></button></span></div>
-            <b>{s.name}</b><p className="muted small">{s.why}</p>
-            <button className="ghost" onClick={() => add(s)}><Icon name="plus" size={16} stroke={2.4} /> Add</button>
-          </div>
-        ))}
-      </div>}
-      <div className="suggest-foot">
-        {ideas.length > 0 && <button className="link" onClick={more}>↻ More ideas</button>}
-        {hiddenCount > 0 && <button className="link muted" onClick={() => { restoreSuggestions(); toast(`Restored ${hiddenCount} hidden suggestion${hiddenCount > 1 ? 's' : ''}`) }}>{hiddenCount} hidden · restore</button>}
-      </div>
-    </div>
-  )
-}
-
 const shortDate = k => parseKey(k).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 /** rest days: a soft cap per habit, UI only (habitStats.js stays pure) */
 const REST_CAP = 4
@@ -249,12 +197,17 @@ function HabitDetail({ habit: h, onClose, onEdit }) {
     updateHabit(h.id, { skip: resting ? cleared : { ...prev, [today]: true } })
     toast(resting ? 'Rest day removed' : 'Rest day. Your streak is safe.', { icon: resting ? undefined : '🌙', action: { label: 'Undo', onClick: () => updateHabit(h.id, { skip: prev }) } })
   }
+  const resume = () => {
+    const prev = { pausedFrom: h.pausedFrom ?? null, pausedUntil: h.pausedUntil ?? null }
+    updateHabit(h.id, { pausedFrom: null, pausedUntil: null })
+    toast(`${h.name} resumed`, { action: { label: 'Undo', onClick: () => updateHabit(h.id, prev) } })
+  }
   return (
     <Sheet title="Habit details" onClose={onClose}>
       <div className="hd-head" style={{ '--c': h.color }}>
         <span className="hd-icon">{h.icon}</span>
         <div className="grow"><h2 className="serif">{h.name}</h2>
-          <p className="muted small">{scheduleLabel(h)}{g ? ` · ${g.n} ${g.unit} a day` : ''}{isNative && h.remind ? ` · ⏰ ${h.remind}` : ''}{h.auto ? ` · auto: ${autoLabel(h, phone.apps)}` : ''}</p></div>
+          <p className="muted small">{scheduleLabel(h)}{g ? ` · ${g.n} ${g.unit} a day` : ''}{isNative && h.remind ? ` · ⏰ ${h.remind}` : ''}{h.auto ? ` · auto: ${autoLabel(h, phone.apps)}` : ''}{paused ? ` · ${paused}` : ''}</p></div>
       </div>
       {g && <div className="amt-today card" style={{ '--c': h.color }}>
         <span className="grow"><b>Today</b><span className="muted small block">{x >= g.n ? 'Goal reached ✓' : `${g.n - x} to go`}</span></span>
@@ -279,7 +232,8 @@ function HabitDetail({ habit: h, onClose, onEdit }) {
       <div className="btn-row">
         <button type="button" className="ghost hd-edit grow" onClick={onEdit}><Icon name="edit" size={18} /> Edit habit</button>
         <button type="button" className="ghost hd-edit grow" onClick={() => setSteady(true)}><Icon name="chart" size={18} /> Consistency</button>
-        {canRest && <button type="button" className="ghost hd-edit grow" onClick={rest} disabled={capped || !!paused} aria-pressed={resting}>{paused || (resting ? 'Undo rest' : '🌙 Rest today')}</button>}
+        {paused ? <button type="button" className="ghost hd-edit grow" onClick={resume} aria-label={`${paused}. Resume`}>Resume</button>
+          : canRest && <button type="button" className="ghost hd-edit grow" onClick={rest} disabled={capped} aria-pressed={resting}>{resting ? 'Undo rest' : '🌙 Rest today'}</button>}
       </div>
       {canRest && capped && !paused && <p className="muted small" style={{ marginTop: 10 }}>{REST_CAP} rest days used in the last 30 days. Rest days are for the odd off day.</p>}
       {steady && <ConsistencySheet habitId={h.id} onClose={() => setSteady(false)} />}
@@ -293,12 +247,9 @@ function HabitBoard() {
   const [open, setOpen] = useState(null)
   const detail = habits.find(h => h.id === open)
   return (
-    <div>
-      <InferCard />
-      <HabitSlipCard onEdit={setSheet} />
+    <div className="habit-board">
       <HabitGrid onOpen={setOpen} onAdd={() => setSheet({})} />
-      <AIIdeas />
-      <Suggestions />
+      <IdeaCard onEdit={setSheet} />
       <button className="fab" onClick={() => setSheet({})} aria-label="Add habit"><Icon name="plus" size={28} stroke={2.4} /></button>
       {detail && <HabitDetail habit={detail} onClose={() => setOpen(null)} onEdit={() => { setOpen(null); setSheet(detail) }} />}
       {sheet && <HabitSheet habit={sheet.id ? sheet : null} onClose={() => setSheet(null)} />}

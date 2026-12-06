@@ -1,18 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BREATHING, CATEGORIES, MEDITATIONS, SILENT, sessionById } from './content.js'
+import { sessionById } from './content.js'
 import { PROGRAMS, ProgramCard } from './Programs.jsx'
 import { AMBIENTS, VOICES, audioCtx, loadVoices } from './audio.js'
 import { useData } from './data.jsx'
 import { dayKey } from './store.js'
-import { Chips, Empty, Sheet, grad } from './ui.jsx'
+import { Chips, Sheet, grad } from './ui.jsx'
 import { haptic } from './ux.jsx'
-import { TIME_BUCKETS, continueProgram, defaultMinutes, favItems, fitsTime, itemKey, recentItems, toggleFav } from './mindPicks.js'
+import { BROWSE, browse, defaultMinutes, forYou, itemKey, toggleFav } from './mindPicks.js'
 import Icon from './Icon.jsx'
-import WindDownCard from './WindDownCard.jsx'
 
-const TIME_LABEL = { any: 'Any', 5: '5 min', 10: '10 min', '15+': '15+ min' }
-const KIND_LABEL = { breath: 'Breath', silent: 'Timer' }
-const BROWSE = [CATEGORIES[0], 'Breathing', ...CATEGORIES.slice(1), 'Unguided']
+const KIND_LABEL = { breath: 'Breathing', silent: 'Timer' }
 const range = d => `${d[0]}${d.length > 1 ? `–${d[d.length - 1]}` : ''} min`
 
 export function SessionSheet({ item, onClose, onBegin, initialMinutes }) {
@@ -56,104 +53,61 @@ export function SessionSheet({ item, onClose, onBegin, initialMinutes }) {
   )
 }
 
-function Card({ item, onClick, tag }) {
+// Night belongs to the evening it started on, so 1am still reads tonight's mood.
+const moodKey = (now = new Date()) => dayKey(new Date(now.getTime() - 4 * 36e5))
+const hourLabel = h => (h >= 20 || h < 4 ? 'Wind down' : h < 11 ? 'This morning' : h < 17 ? 'Midday reset' : 'This evening')
+
+/** The one For you card: the next day of your program, else a session for this time of day. */
+function ForYou({ pick, hour, start, openProgram }) {
+  const prog = pick.kind === 'program', day = prog && pick.program.days[pick.next], s = day && sessionById(day.session)
+  const tag = prog ? `Continue · Day ${pick.next + 1} of ${pick.program.days.length}` : `${hourLabel(hour)} · ${pick.minutes} min`
+  const title = prog ? pick.program.title : pick.title
   return (
-    <button className="med-card" style={{ background: grad(item.hue) }} onClick={onClick}>
+    <button type="button" className="med-card mind-pick" style={{ background: grad(prog ? pick.program.hue : pick.hue) }}
+      onClick={() => (prog ? openProgram(pick.program) : start({ ...pick, lastMinutes: pick.minutes }))} aria-label={`${tag}: ${title}`}>
       <span className="med-tag">{tag}</span>
-      <span className="med-title">{item.title}</span>
-      <span className="med-blurb">{item.blurb}</span>
+      <span className="med-title">{title}</span>
+      <span className="med-blurb">{prog ? `Next: ${s?.title} · ${day.minutes} min` : pick.blurb}</span>
       <span className="med-play"><Icon name="play" size={16} fill stroke={0} /></span>
     </button>
   )
 }
 
-/** Small card for the For you rows: title + one line, reuses .med-card. */
-function MiniCard({ item, tag, onClick }) {
+function Row({ item, onClick }) {
+  const min = range(item.durations)
   return (
-    <button type="button" className="med-card fy-card" style={{ background: grad(item.hue) }} onClick={onClick} aria-label={`${item.title}, ${tag}`}>
-      <span className="med-tag">{tag}</span>
-      <span className="med-title">{item.title}</span>
-      <span className="med-play"><Icon name="play" size={14} fill stroke={0} /></span>
+    <button type="button" className="row-item mind-row" onClick={onClick} aria-label={`${item.title}, ${KIND_LABEL[item.kind] || item.category}, ${min}${item.fav ? ', favourite' : ''}`}>
+      <b className="grow mind-row-title">{item.title}</b>
+      {item.fav && <Icon name="heart" size={14} fill stroke={2} className="mind-fav" />}
+      <span className="muted small mind-min">{min}</span>
+      <span className="mind-play" style={{ background: grad(item.hue) }} aria-hidden="true"><Icon name="play" size={12} fill stroke={0} /></span>
     </button>
   )
 }
 
-function ForYou({ cont, recent, favs, start, openProgram }) {
-  const kind = it => KIND_LABEL[it.kind] || it.category
-  const day = cont && cont.program.days[cont.next], next = day && sessionById(day.session)
-  return <>
-    <h2 className="section first">For you</h2>
-    {cont && (
-      <button type="button" className="med-card fy-continue" style={{ background: grad(cont.program.hue) }} onClick={() => openProgram(cont.program)}
-        aria-label={`Continue: ${cont.program.title} · Day ${cont.next + 1}`}>
-        <span className="program-icon" aria-hidden="true">{cont.program.icon}</span>
-        <span className="med-tag">Continue · Day {cont.next + 1} of {cont.program.days.length}</span>
-        <span className="med-title">{cont.program.title}</span>
-        {next && <span className="med-blurb">Next: {next.title} · {day.minutes} min</span>}
-        <span className="med-play"><Icon name="play" size={16} fill stroke={0} /></span>
-      </button>
-    )}
-    {recent.length > 0 && <>
-      <h3 className="label">Recent</h3>
-      <div className="hscroll fy-row">
-        {recent.map(it => <MiniCard key={it.key} item={it} tag={`${kind(it)} · ${it.lastMinutes} min`} onClick={() => start(it)} />)}
-      </div>
-    </>}
-    {favs.length > 0 && <>
-      <h3 className="label">Favourites</h3>
-      <div className="hscroll fy-row">
-        {favs.map(it => <MiniCard key={it.key} item={it} tag={`${kind(it)} · ${range(it.durations)}`} onClick={() => start(it)} />)}
-      </div>
-    </>}
-  </>
-}
-
 export default function Meditate({ start, openProgram, openSleep }) {
-  const { sessions, programs, settings } = useData()
+  const { sessions, programs, settings, moods } = useData()
   const [cat, setCat] = useState('All')
-  const [time, setTime] = useState('any')
-  const inCat = MEDITATIONS.filter(m => cat === 'All' ? m.category !== 'Stories' : m.category === cat)
-  const guided = inCat.filter(m => fitsTime(m, time))
-  const mk = (m, kind) => ({ ...m, kind })
-  const tag = m => `${m.category} · ${range(m.durations)}`
-  const cont = useMemo(() => continueProgram(programs, PROGRAMS, dayKey()), [programs])
-  const recent = useMemo(() => recentItems(sessions), [sessions])
-  const favs = useMemo(() => favItems(settings.favMeds), [settings.favMeds])
-  const forYou = cat === 'All' && (cont || recent.length > 0 || favs.length > 0)
-  const reset = () => { setCat('All'); setTime('any') }
+  const now = new Date(), hour = now.getHours(), today = dayKey(now), mood = moods[moodKey(now)]
+  const pick = useMemo(() => forYou({ programs, sessions, hour, today, mood }), [programs, sessions, hour, today, mood])
+  const rows = useMemo(() => browse(cat, undefined, settings.favMeds), [cat, settings.favMeds])
+  const progs = PROGRAMS.filter(p => p.id !== pick?.program?.id)
   return (
     <section>
       <header className="page-head"><h1 className="serif">Mind</h1><p className="muted">Guided sessions, programs, sleep and breathing.</p></header>
-      {cat === 'All' && <WindDownCard start={start} />}
-      {forYou && <ForYou cont={cont} recent={recent} favs={favs} start={start} openProgram={openProgram} />}
-      {cat === 'All' && <>
-        <h2 className={`section ${forYou ? '' : 'first'}`}>Programs</h2>
-        <div className="hscroll">{PROGRAMS.map(p => <ProgramCard key={p.id} p={p} onOpen={openProgram} />)}</div>
-        <button className="sleep-banner" onClick={openSleep}>
-          <span className="sb-moon">🌙</span>
-          <div className="grow"><b>Sleep sounds</b><span>Mix rain, fire, ocean and night sounds with a fading sleep timer</span></div>
-          <Icon name="chevron" />
-        </button>
-      </>}
+      {pick && <><h2 className="section first">For you</h2><ForYou pick={pick} hour={hour} start={start} openProgram={openProgram} /></>}
+      <h2 className={`section ${pick ? '' : 'first'}`}>Programs</h2>
+      <div className="hscroll mind-programs">{progs.map(p => <ProgramCard key={p.id} p={p} onOpen={openProgram} />)}</div>
       <h2 className="section">Browse</h2>
-      <Chips options={BROWSE} value={cat} onChange={c => { setCat(c); if (c === 'Breathing' || c === 'Unguided') setTime('any') }} />
-      {cat === 'Breathing' ? <div className="grid-cards">{BREATHING.map(b => <Card key={b.id} item={b} tag="Breathing" onClick={() => start(mk(b, 'breath'))} />)}</div>
-        : cat === 'Unguided' ? <Card item={SILENT} tag="Timer" onClick={() => start(mk(SILENT, 'silent'))} />
-        : <>
-          <div className="time-chips" role="group" aria-label="Session length">
-            <Chips options={TIME_BUCKETS} value={time} onChange={setTime} render={t => TIME_LABEL[t]} />
-          </div>
-          {guided.length ? (
-            <div className="grid-cards">
-              {guided.map(m => <Card key={m.id} item={m} tag={tag(m)} onClick={() => start(mk(m, 'guided'))} />)}
-            </div>
-          ) : (
-            <div className="fy-empty">
-              <Empty emoji="🕊️" title="Nothing at this length" text={`No ${cat === 'All' ? '' : `${cat.toLowerCase()} `}sessions fit ${TIME_LABEL[time].toLowerCase()}. Try another length or category.`} />
-              <button type="button" className="ghost" onClick={reset}>Show all</button>
-            </div>
-          )}
-        </>}
+      <Chips options={BROWSE} value={cat} onChange={setCat} />
+      <div className="card list-card mind-list">
+        {cat === 'Sleep' && <button type="button" className="row-item mind-row" onClick={openSleep}>
+          <b className="grow mind-row-title">Sleep sounds</b>
+          <span className="muted small mind-min">Mix and fade</span>
+          <span className="mind-play mind-moon" aria-hidden="true">🌙</span>
+        </button>}
+        {rows.map(it => <Row key={it.key} item={it} onClick={() => start(it)} />)}
+      </div>
     </section>
   )
 }
