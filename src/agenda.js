@@ -68,29 +68,19 @@ export function nextUp(items = [], now = Date.now()) {
   return next ? { item: next, state: 'soon', mins: Math.ceil((next.start - now) / MIN) } : null
 }
 
-/** the task or timed event after `item` on the clock (for a "then …" line), or null */
-export const afterThat = (items = [], item) => items.find(i => isBusy(i) && i !== item && i.start >= (item?.start ?? Infinity)) || null
-
 /** '3 min', '1 h', '2 h 5 min' */
 export const fmtMins = m => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`)
 
-/** live relative label for nextUp(): 'in 25 min', 'now', 'started 10 min ago' */
-export function relLabel(n) {
-  if (!n) return ''
-  if (n.state === 'now') return n.mins < 1 ? 'now' : `started ${fmtMins(n.mins)} ago`
-  return n.mins < 1 ? 'now' : `in ${fmtMins(n.mins)}`
-}
-
 /**
  * up to `count` free start times ('HH:MM') on now's day for a task of `durMin` minutes: on :00/:30,
- * after now, not overlapping timed tasks or calendar events, ending by `endHour`:00. Suggestions don't overlap
+ * after now and not before `dayStart` (minutes from midnight), not overlapping timed tasks or calendar events, ending by `endHour`:00. Suggestions don't overlap
  * each other either, so they offer real alternatives. [] when nothing fits (e.g. late at night).
  */
-export function freeSlots(items = [], now = Date.now(), { durMin = 25, count = 3, endHour = 22 } = {}) {
+export function freeSlots(items = [], now = Date.now(), { durMin = 25, count = 3, endHour = 22, dayStart: from = 0 } = {}) {
   const ds = dayStart(keyOf(new Date(now))), cutoff = ds + endHour * 60 * MIN, dur = Math.max(1, durMin) * MIN
   const busy = items.filter(isBusy).map(i => [i.start, i.end])
   const out = []
-  let s = ds + (Math.floor((now - ds) / SLOT) + 1) * SLOT // the first :00/:30 strictly after now
+  let s = ds + Math.max(Math.floor((now - ds) / SLOT) + 1, Math.ceil(from * MIN / SLOT)) * SLOT // the first :00/:30 strictly after now, from dayStart on
   while (out.length < count && s + dur <= cutoff) {
     const hit = busy.filter(([a, b]) => s < b && a < s + dur)
     if (!hit.length) { out.push(hmOf(s)); s = ds + Math.ceil((s + dur - ds) / SLOT) * SLOT; continue }

@@ -1,39 +1,67 @@
-import { useState } from 'react'
-import { MEDITATIONS, MOODS, MOOD_TAGS, PROGRAMS } from './content.js'
+import { useEffect, useRef, useState } from 'react'
+import { MOODS, MOOD_TAGS } from './content.js'
 import { useData } from './data.jsx'
 import { dayKey, greeting } from './store.js'
-import { fmtDur } from './phone.js'
-import { grad } from './ui.jsx'
-import { haptic } from './ux.jsx'
-import { programProgress, ProgramCard } from './Programs.jsx'
+import { haptic, useUX } from './ux.jsx'
 import GoalCard from './GoalCard.jsx'
 import Icon from './Icon.jsx'
-import { APK_URL, isAndroidWeb, isFromPlay, isNative } from './native.js'
+import { APK_URL, isAndroidWeb, isFromPlay } from './native.js'
 import { isDue, scheduleLabel, scheduleOf, weekStartOf } from './habitStats.js'
 import { useHabitStep, useHabitToggle } from './habitToggle.js'
 import { countOn, goalOf } from './habitAmount.js'
 import TodayTasks from './TodayTasks.jsx'
-import Agenda from './Agenda.jsx'
-import { PlanDayEntry } from './DayPlanSheet.jsx'
 import SleepCheckin from './SleepCheckin.jsx'
 import TodaySummary from './TodaySummary.jsx'
-import PlannedCard from './PlannedCard.jsx'
 import { JournalSheet } from './Journal.jsx'
+import { useCalendarEvents } from './calendar.js'
+import { plannedForYou } from './plannedForYou.js'
+
+/** one clock for Today: once a minute and when the app comes back */
+function useMinute() {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const tick = () => setNow(Date.now())
+    const id = setInterval(tick, 60000)
+    const vis = () => { if (document.visibilityState === 'visible') tick() }
+    document.addEventListener('visibilitychange', vis)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', vis) }
+  }, [])
+  return now
+}
 
 const FOCUS_TARGET = 50
 const HOME_HABITS = 6
 
-export default function Home({ start, go, openSettings, openProgram, startFocus, openCoach }) {
-  const { settings, updateSettings, todayMinutes, todayFocus, streak, moods, moodTags, setMood, toggleMoodTag, habits, habitDone, programs, phone } = useData()
-  const today = dayKey()
-  const h = new Date().getHours()
-  const rec = MEDITATIONS.find(m => m.id === (h < 11 ? 'morning' : h >= 21 ? 'sleep' : h < 14 ? 'focus-reset' : h < 18 ? 'basics' : 'stress'))
+/**
+ * The day plans itself: on the first open after the day starts, today's untimed tasks go into free time
+ * (plannedForYou.js), once per day, with Undo. Waits for the calendar so it plans around events.
+ */
+function useAutoPlan(now, cal) {
+  const { tasks, focus, sessions, settings, sleep, phone, updateSettings, updateTask, restoreTasks } = useData()
+  const { toast } = useUX()
+  const ran = useRef(null)
+  useEffect(() => {
+    if (cal.access === 'unknown') return
+    const p = plannedForYou({ tasks, focus, sessions, events: cal.events, settings, sleep, phoneDays: phone.days }, now)
+    if (!p || ran.current === p.day) return
+    ran.current = p.day
+    updateSettings({ dayPlan: { day: p.day } })
+    if (!p.patches.length) return
+    const ids = new Set(p.patches.map(x => x.id)), snaps = tasks.filter(t => ids.has(t.id)), n = p.patches.length
+    p.patches.forEach(x => updateTask(x.id, x.patch))
+    toast(`Planned ${n} task${n === 1 ? '' : 's'} into free time`, { icon: '🗓️', action: { label: 'Undo', onClick: () => restoreTasks(snaps) } })
+  }, [now, cal.access, cal.events, tasks, focus, sessions, settings, sleep, phone.days, updateSettings, updateTask, restoreTasks, toast])
+}
+
+export default function Home({ go, openSettings, startFocus, openCoach }) {
+  const { settings, updateSettings, todayMinutes, todayFocus, streak, moods, moodTags, setMood, toggleMoodTag, habits, habitDone, phone } = useData()
+  const now = useMinute()
+  const today = dayKey(new Date(now))
+  const cal = useCalendarEvents(today)
+  useAutoPlan(now, cal)
   const toggleHabit = useHabitToggle(), step = useHabitStep()
   const dueHabits = habits.filter(x => isDue(x, today, k => habitDone(x, k), { weekStart: weekStartOf(settings) }))
   const doneHabits = dueHabits.filter(x => habitDone(x, today)).length
-  const allDone = dueHabits.length > 0 && doneHabits === dueHabits.length
-  // a program only shows on Today once it's actually in progress; it then replaces the suggestion
-  const program = PROGRAMS.map(p => ({ p, pr: programProgress(programs, p) })).find(x => x.pr.n > 0 && !x.pr.finished)
   const screen = phone.days[today]?.totalMs
   const mood = moods[today]
   const [writing, setWriting] = useState(false)
@@ -42,7 +70,7 @@ export default function Home({ start, go, openSettings, openProgram, startFocus,
     <section className="home">
       <header className="home-head">
         <div className="grow">
-          <p className="muted">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+          <p className="muted">{new Date(now).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
           <h1 className="serif">{greeting()}{settings.name ? `, ${settings.name}` : ''}</h1>
         </div>
         <div className="head-actions">
@@ -62,10 +90,8 @@ export default function Home({ start, go, openSettings, openProgram, startFocus,
         </div>
       )}
 
-      <PlannedCard />
       <TodaySummary habits={{ done: doneHabits, total: dueHabits.length }} mindMin={todayMinutes} focusMin={todayFocus} mindGoal={settings.goal} focusGoal={FOCUS_TARGET} streak={streak} screenMs={screen} allHabits={habits.length} go={go} />
 
-      <SleepCheckin />
       <div className="section-row">
         <h2 className="section">{mood ? 'Today you feel' : 'How are you feeling?'}</h2>
         <button type="button" className="link" onClick={() => setWriting(true)}>Write about it</button>
@@ -79,8 +105,10 @@ export default function Home({ start, go, openSettings, openProgram, startFocus,
       </div>
       {mood && <div className="chips wrap mood-tags"><span className="muted small">What’s affecting it?</span>{MOOD_TAGS.map(t => <button key={t} className={`chip small-chip ${(moodTags[today] || []).includes(t) ? 'on' : ''}`} onClick={() => toggleMoodTag(t)}>{t}</button>)}</div>}
 
+      <SleepCheckin />
+
       <div className="section-row">
-        <h2 className="section">Habits {dueHabits.length > 0 && <small className="muted">{allDone ? 'all done ✓' : `${doneHabits}/${dueHabits.length}`}</small>}</h2>
+        <h2 className="section">Habits</h2>
         {habits.length > 0 && <button className="link" onClick={() => go('habits', 'Habits')}>All habits</button>}
       </div>
       <div className="card list-card">
@@ -111,22 +139,7 @@ export default function Home({ start, go, openSettings, openProgram, startFocus,
       </div>
 
       <GoalCard />
-      <Agenda />
-      <PlanDayEntry />
-      <TodayTasks go={go} startFocus={startFocus} />
-
-      {program ? <>
-        <h2 className="section">Continue your program</h2>
-        <ProgramCard p={program.p} onOpen={openProgram} wide />
-      </> : <>
-        <h2 className="section">For your mind</h2>
-        <button className="feature" style={{ background: grad(rec.hue) }} onClick={() => start({ ...rec, kind: 'guided' })}>
-          <span className="med-tag">Suggested for now · {rec.durations[0]}–{rec.durations[rec.durations.length - 1]} min</span>
-          <span className="feature-title serif">{rec.title}</span>
-          <span className="med-blurb">{rec.blurb}</span>
-          <span className="med-play"><Icon name="play" size={18} fill stroke={0} /></span>
-        </button>
-      </>}
+      <TodayTasks go={go} startFocus={startFocus} now={now} cal={cal} />
       {writing && <JournalSheet entry={null} onClose={() => setWriting(false)} />}
     </section>
   )

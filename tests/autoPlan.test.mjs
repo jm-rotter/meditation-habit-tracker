@@ -42,6 +42,11 @@ eq('peak: heavy that does not fit inside the window is placed normally', slots(r
 eq('peak: window already past starts from now', slots(run([T('big', 2)], [], '11:00', { peak: PEAK })), ['big@11:00'])
 eq('no peak: identical output', run([T('light', 1), T('big', 2)], [], '09:00'), run([T('light', 1), T('big', 2)], [], '09:00', { peak: null }))
 
+// dayStart: nothing is placed before the day starts (minutes from midnight)
+eq('dayStart: at 00:09 nothing before 07:00', slots(run([T('a', 1), T('b', 1)], [], '00:09', { dayStart: 420 })), ['a@07:00', 'b@07:45'])
+eq('dayStart: at 15:00 nothing before 15:00', slots(run([T('a', 1), T('b', 1)], [], '15:00', { dayStart: 900 })), ['a@15:00', 'b@15:45'])
+eq('dayStart: earlier than now never moves before now', slots(run([T('a', 1)], [], '10:07', { dayStart: 420 })), ['a@10:15'])
+
 // applyPatches
 const rep = { id: 'r', repeat: 'daily', due: '2026-12-05' }, later = { id: 'l', due: TMR, today: TODAY }, plain = { id: 'p' }
 eq('applyPatches maps via schedulePatch', applyPatches([rep, later, plain], [{ id: 'r', time: '10:00' }, { id: 'l', time: '11:00' }, { id: 'p', time: '12:00' }, { id: 'gone', time: '13:00' }], TODAY),

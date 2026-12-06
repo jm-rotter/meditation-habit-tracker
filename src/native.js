@@ -114,25 +114,6 @@ export async function setStatusBar(dark) {
   StatusBar.setBackgroundColor({ color: dark ? '#141a3a' : '#f3efe8' }).catch(() => {})
 }
 
-// ---- daily reminder (native local notification) ----
-const REMINDER_ID = 4101
-export async function setReminder(enabled, time) {
-  if (!isNative) return false
-  const { LocalNotifications } = await import('@capacitor/local-notifications')
-  await LocalNotifications.cancel({ notifications: [{ id: REMINDER_ID }] })
-  if (!enabled) return true
-  const perm = await LocalNotifications.requestPermissions()
-  if (perm.display !== 'granted') return false
-  const [hour, minute] = time.split(':').map(Number)
-  await LocalNotifications.schedule({
-    notifications: [{
-      id: REMINDER_ID, title: 'Time to pause 🧘', body: 'A few quiet minutes are waiting for you.',
-      schedule: { on: { hour, minute }, allowWhileIdle: true },
-    }],
-  })
-  return true
-}
-
 // ---- on-device AI (LocalAIPlugin.java: Qwen2.5-1.5B via LiteRT-LM, downloaded on request) ----
 const LocalAI = isNative ? registerPlugin('LocalAI') : null
 let genSeq = 0
