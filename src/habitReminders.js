@@ -1,5 +1,6 @@
 import { isNative } from './native.js'
 import { isPaused, scheduleOf } from './habitStats.js'
+import { holdTime } from './digest.js'
 
 // Per-habit reminders (native only). Ids live in 50000–89999: a slot of 10 per habit, derived from
 // its id (offset 0 = daily, 1–7 = Capacitor weekday 1=Sunday…7=Saturday).
@@ -19,7 +20,7 @@ export async function ensureReminderPermission() {
   return (await ln.requestPermissions().catch(() => null))?.display === 'granted'
 }
 
-async function sync(habits) {
+async function sync(habits, quiet) {
   const ln = await LN()
   const pending = ((await ln.getPending())?.notifications || []).filter(n => isHabitReminderId(n.id))
   if (pending.length) await ln.cancel({ notifications: pending.map(n => ({ id: n.id })) })
@@ -33,19 +34,20 @@ async function sync(habits) {
     let slot = hash(h.id) % SLOTS
     while (used.has(slot)) slot = (slot + 1) % SLOTS // resolve rare collisions deterministically
     used.add(slot)
-    const [hour, minute] = h.remind.split(':').map(Number), s = scheduleOf(h)
+    // quiet hours (if on) hold a reminder until they end; no quiet hours = exactly the saved time
+    const held = holdTime(h.remind, quiet), [hour, minute] = held.hm.split(':').map(Number), s = scheduleOf(h)
     const base = { title: 'Habit reminder', body: `${h.icon} ${h.name} — tap Done when it's done`, actionTypeId: 'HABIT', extra: { habitId: h.id } }
-    if (s.type === 'days') for (const d of s.days) notifications.push({ ...base, id: MIN_ID + slot * 10 + d + 1, schedule: { on: { weekday: d + 1, hour, minute }, allowWhileIdle: true } })
+    if (s.type === 'days') for (const d of s.days) notifications.push({ ...base, id: MIN_ID + slot * 10 + d + 1, schedule: { on: { weekday: ((d + held.dayShift) % 7) + 1, hour, minute }, allowWhileIdle: true } })
     else notifications.push({ ...base, id: MIN_ID + slot * 10, schedule: { on: { hour, minute }, allowWhileIdle: true } })
   }
   await ln.schedule({ notifications })
 }
 
 let chain = Promise.resolve()
-/** cancel this app's pending habit reminders and reschedule them from the current habits */
-export function syncHabitReminders(habits) {
+/** cancel this app's pending habit reminders and reschedule them from the current habits (quiet = { from, to } or null) */
+export function syncHabitReminders(habits, quiet = null) {
   if (!isNative) return chain
-  return (chain = chain.then(() => sync(habits)).catch(() => {}))
+  return (chain = chain.then(() => sync(habits, quiet)).catch(() => {}))
 }
 
 /** notification Done / tap handling; returns an unsubscribe function */

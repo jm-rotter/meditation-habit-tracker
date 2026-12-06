@@ -1,4 +1,5 @@
 import { isNative } from './native.js'
+import { holdAt } from './digest.js'
 
 // Task reminders (native only): one notification at a task's due date + time, with Done and
 // "Snooze 1h" actions. Ids live in 90000–99999, derived from the task id.
@@ -11,17 +12,17 @@ let typesReady = null
 const registerTypes = ln => (typesReady ??= ln.registerActionTypes({ types: [{ id: 'TASK', actions: [{ id: 'done', title: 'Done ✓' }, { id: 'snooze', title: 'Snooze 1h' }] }] }).catch(() => { typesReady = null }))
 
 /** when a task's reminder should fire, or null */
-export function reminderAt(t) {
+export function reminderAt(t, quiet = null) {
   if (t.done || !t.due || !/^\d{2}:\d{2}$/.test(t.time || '') || t.remind === false) return null
-  const at = new Date(`${t.due}T${t.time}:00`).getTime()
+  const at = holdAt(new Date(`${t.due}T${t.time}:00`), quiet).getTime() // held until quiet hours end, if on
   return at > Date.now() && at - Date.now() < HORIZON ? at : null
 }
 
-async function sync(tasks) {
+async function sync(tasks, quiet) {
   const ln = await LN()
   const pending = ((await ln.getPending())?.notifications || []).filter(n => isTaskReminderId(n.id))
   if (pending.length) await ln.cancel({ notifications: pending.map(n => ({ id: n.id })) })
-  const want = tasks.map(t => ({ t, at: reminderAt(t) })).filter(x => x.at).sort((a, b) => a.at - b.at).slice(0, 60)
+  const want = tasks.map(t => ({ t, at: reminderAt(t, quiet) })).filter(x => x.at).sort((a, b) => a.at - b.at).slice(0, 60)
   if (!want.length || (await ln.checkPermissions())?.display !== 'granted') return
   await registerTypes(ln)
   const used = new Set()
@@ -37,9 +38,9 @@ async function sync(tasks) {
 
 let chain = Promise.resolve()
 /** cancel this app's pending task reminders and reschedule them from the current tasks */
-export function syncTaskReminders(tasks) {
+export function syncTaskReminders(tasks, quiet = null) {
   if (!isNative) return chain
-  return (chain = chain.then(() => sync(tasks)).catch(() => {}))
+  return (chain = chain.then(() => sync(tasks, quiet)).catch(() => {}))
 }
 
 /** notification action handling; returns an unsubscribe function */

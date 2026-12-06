@@ -24,6 +24,8 @@ import { blocker as nativeBlocker, initNative, isNative, setStatusBar, updateWid
 import { dayKey } from './store.js'
 import { isDue, weekStartOf } from './habitStats.js'
 import { listenHabitReminders, syncHabitReminders } from './habitReminders.js'
+import { syncDigest } from './digestNotify.js' // feature: q-daily-digest
+import { quietOf } from './digest.js'
 import { useHabitToggle } from './habitToggle.js'
 import Icon from './Icon.jsx'
 import './index.css'
@@ -123,9 +125,15 @@ function Shell() {
 
   // per-habit reminders: reschedule when anything that shapes them changes; Done action ticks the habit
   const reminderSig = JSON.stringify(habits.map(h => [h.id, h.remind, h.schedule, h.name, h.icon, h.pausedFrom, h.pausedUntil]))
-  useEffect(() => { if (isNative) syncHabitReminders(habits) }, [reminderSig]) // eslint-disable-line react-hooks/exhaustive-deps
+  // feature: q-daily-digest. quiet hours hold per-item reminders; the digest is rescheduled whenever its content changes
+  const quiet = quietOf(settings), quietSig = quiet ? `${quiet.from}-${quiet.to}` : ''
+  useEffect(() => { if (isNative) syncHabitReminders(habits, quiet) }, [reminderSig, quietSig]) // eslint-disable-line react-hooks/exhaustive-deps
   const taskSig = JSON.stringify(tasks.filter(t => t.time && !t.done).map(t => [t.id, t.title, t.due, t.time, t.remind, t.subtasks?.length]))
-  useEffect(() => { if (isNative) syncTaskReminders(tasks) }, [taskSig]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (isNative) syncTaskReminders(tasks, quiet) }, [taskSig, quietSig]) // eslint-disable-line react-hooks/exhaustive-deps
+  const digestSig = !settings.digest ? '' : JSON.stringify([settings.digestTime, settings.weekStartsMonday, todayKey,
+    tasks.filter(t => !t.done).map(t => [t.id, t.due, t.today]), habits.map(h => [h.id, h.schedule, h.pausedFrom, h.pausedUntil, h.skip, h.done && Object.keys(h.done).slice(-14)]),
+    data.goals.map(g => [g.id, g.rule, g.paused]), Object.keys(data.sleep || {}).length, !!data.sleep?.[todayKey]])
+  useEffect(() => { if (isNative) syncDigest({ settings, tasks, habits, goals: data.goals, sleep: data.sleep, habitDone }) }, [digestSig]) // eslint-disable-line react-hooks/exhaustive-deps
   const taskRef = useRef(null)
   useEffect(() => { taskRef.current = { tasks, toggleTask: data.toggleTask, updateTask: data.updateTask, toast } })
   useEffect(() => {
