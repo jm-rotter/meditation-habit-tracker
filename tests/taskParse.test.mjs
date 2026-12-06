@@ -163,6 +163,13 @@ eq('completedBetween recurring + plain', completedBetween([r2, { done: true, don
 eq('fmtDay', [fmtDay(T, T), fmtDay('2026-12-07', T), fmtDay('2026-12-05', T)], ['Today', 'Tomorrow', 'Yesterday'])
 console.log('fmtDay samples:', fmtDay('2026-12-10', T), '|', fmtDay('2026-12-14', T), '|', fmtDay('2027-01-04', T))
 
+// default tags (QuickAdd opened from a tag-only search): merged, removable, never a title
+eq('tag-only query', (({ title, tags }) => ({ title, tags }))(buildTask('#work', {}, SUN)), { title: '', tags: ['work'] })
+eq('default tags', buildTask('Write plan #deep', { defaults: { tags: ['work'] } }, SUN).tags, ['work', 'deep'])
+eq('default tags dedup', buildTask('Write plan #work', { defaults: { tags: ['work'] } }, SUN).tags, ['work'])
+eq('default tags removed', buildTask('Write plan', { skip: ['tags'], defaults: { tags: ['work'] } }, SUN).tags, [])
+eq('default tags empty text', (({ title, tags }) => ({ title, tags }))(buildTask('', { defaults: { tags: ['work'] } }, SUN)), { title: '', tags: ['work'] })
+
 // speed: parse 2000 strings
 const t0 = performance.now()
 for (let i = 0; i < 2000; i++) parseTask(`Task ${i} tomorrow at 5pm every mon, wed #work !!`, SUN)

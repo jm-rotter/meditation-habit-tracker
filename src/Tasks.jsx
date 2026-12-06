@@ -9,17 +9,38 @@ import QuickAdd from './QuickAdd.jsx'
 import TaskEditor from './TaskEditor.jsx'
 import Icon from './Icon.jsx'
 import { logbook, logbookSize, logDay, searchTasks } from './taskSearch.js'
+import { buildTask } from './taskParse.js'
+import { planLoad } from './planLoad.js'
+import { fmtSpan } from './timelog.js'
 
 const VIEWS = ['Today', 'Upcoming', 'Anytime', 'Matrix']
 const VIEW_KEY = 'ch.taskview'
 const DONE_PAGE = 25
 const SR_ONLY = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }
-/** magnifier drawn like Icon.jsx (kept local so Icon.jsx stays untouched) */
-const SearchGlyph = ({ size = 17 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4.5 4.5" />
-  </svg>
-)
+const span = min => fmtSpan(min * 60000).replace(' ', '\u00a0') // '2h 05m' never splits across lines
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
+/** today's planned focus load, live (recomputed when tasks, focus or the round length change) */
+function usePlanLoad(tasks, today) {
+  const { focus, settings } = useData()
+  return useMemo(() => planLoad({ tasks, focus, today, focusLen: settings.focusLen, now: Date.now() }), [tasks, focus, today, settings.focusLen])
+}
+/** query made only of #tags ('#work', '#work #home') -> ['work', ...], else null */
+const tagsOnly = q => (q && q.split(/\s+/).every(w => /^#[\p{L}\p{N}_-]+$/u.test(w)) ? buildTask(q).tags : null)
+
+/** one calm line for the Plan sheet: what's on today, and whether it fits before 10 pm */
+function LoadSummary({ load }) {
+  const free = Math.floor(load.availMin / 5) * 5
+  const room = free ? `about ${span(free)} free before 10 pm` : 'it’s past 10 pm'
+  const what = !load.tasks ? 'Nothing on today yet'
+    : load.leftRounds ? `${plural(load.tasks, 'task')} · ~${span(load.leftMin)} of focus (${plural(load.leftRounds, 'round')})`
+      : `${plural(load.tasks, 'task')} · planned rounds done`
+  return (
+    <div className="plan-load" aria-live="polite">
+      <p className="muted small">{what} · {room}</p>
+      {load.over && <p className="plan-load-nudge small"><Icon name="clock" size={14} /> More than fits before 10 pm: consider moving one to tomorrow</p>}
+    </div>
+  )
+}
 
 /** a past completion of a repeating task: read-only, the live task shows elsewhere */
 function PastRow({ t, ts }) {
@@ -39,6 +60,7 @@ function PastRow({ t, ts }) {
 function PlanSheet({ tasks, today, onClose }) {
   const { planTasks } = useData()
   const [all, setAll] = useState(false)
+  const load = usePlanLoad(tasks, today)
   const planned = tasks.filter(t => !t.done && t.today && t.today <= today)
   const sugg = planSuggestions(tasks, today)
   const top = sugg.slice(0, 6), rest = tasks.filter(t => !t.done && !planned.includes(t) && !top.includes(t)).sort(priorityOrder)
@@ -51,6 +73,7 @@ function PlanSheet({ tasks, today, onClose }) {
   return (
     <Sheet title="Plan today" onClose={onClose}>
       <p className="muted small">Pick what you’ll actually do today. Three good things beat ten maybes.</p>
+      <LoadSummary load={load} />
       {planned.length > 0 && <><h3 className="label">Planned · {planned.length}</h3><div className="card list-card">{planned.map(t => <Row key={t.id} t={t} on />)}</div></>}
       {top.length > 0 && <><h3 className="label">Suggested</h3><div className="card list-card">{top.map(t => <Row key={t.id} t={t} />)}</div></>}
       {rest.length > 0 && <>
@@ -83,6 +106,7 @@ export default function Tasks({ startFocus }) {
   const today = keyOf()
   const q = query?.trim() || ''
   const results = useMemo(() => searchTasks(tasks, q), [tasks, q])
+  const qTags = useMemo(() => tagsOnly(q), [q])
   const closeSearch = () => { setQuery(null); setTimeout(() => searchBtn.current?.focus(), 0) }
 
   const d = useMemo(() => {
@@ -102,6 +126,7 @@ export default function Tasks({ startFocus }) {
     const doneToday = done.filter(t => t.doneAt && keyOf(new Date(t.doneAt)) === today)
     return { tags, b, groups: [...groups], later, pick, logN: logbookSize(pick), doneToday, open: pick.filter(t => !t.done) }
   }, [tasks, tag, today])
+  const load = usePlanLoad(d.pick, today) // follows the tag filter, like the counts beside it
   const log = useMemo(() => (doneN ? logbook(d.pick, today, doneN) : []), [d.pick, today, doneN])
   const doneWeek = useMemo(() => completedBetween(tasks, daysAgoTs(7)), [tasks])
   const counts = { Today: d.b.today.length, Upcoming: d.b.upcoming.length, Anytime: d.b.anytime.length, Matrix: d.open.length }
@@ -133,13 +158,14 @@ export default function Tasks({ startFocus }) {
               {d.tags.map(x => <button key={x} className={`chip small-chip ${tag === x ? 'on' : ''}`} aria-pressed={tag === x} onClick={() => setTag(tag === x ? null : x)}>#{x}</button>)}
             </div>
           ) : <span />}
-          <button ref={searchBtn} className="icon-btn sm" onClick={() => setQuery('')} aria-label="Search tasks"><SearchGlyph /></button>
+          <button ref={searchBtn} className="icon-btn sm" onClick={() => setQuery('')} aria-label="Search tasks"><Icon name="search" size={17} /></button>
         </div>
       ) : (
         <div className="tv-head tsearch-row" role="search">
           <input className="search" style={{ margin: 0, flex: 1, minWidth: 0 }} type="search" value={query} autoFocus autoComplete="off" enterKeyHint="search"
             onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); closeSearch() } }}
-            placeholder="Search titles, notes, #tags…" aria-label="Search tasks" maxLength={200} />
+            placeholder={tag ? "Search all tasks…" : "Search titles, notes, #tags…"} aria-label="Search tasks" maxLength={200} />
+          {tag && !q && <button className="chip small-chip on tag-chip-x" onClick={() => setTag(null)} aria-label={`Remove tag filter #${tag}`}>#{tag}<Icon name="x" size={12} stroke={2.4} /></button>}
           <button className="icon-btn sm" onClick={closeSearch} aria-label="Close search"><Icon name="x" size={17} /></button>
         </div>
       )}
@@ -148,7 +174,9 @@ export default function Tasks({ startFocus }) {
         <p className="muted small tv-sub" aria-live="polite" style={results.length ? undefined : SR_ONLY}>{results.length ? `${results.length} ${results.length === 1 ? 'task' : 'tasks'}` : 'No matches'}</p>
         {results.length === 0 && <>
           <Empty emoji="🔍" title="Nothing found" text="Try fewer words, or capture it now." />
-          <div className="btn-row"><button className="primary grow" onClick={() => { setAddText(q); setAdding({}) }}>Add “{q.length > 30 ? q.slice(0, 29) + '…' : q}” as a task</button></div>
+          <div className="btn-row">{qTags
+            ? <button className="primary grow" onClick={() => { setAddText(''); setAdding({ tags: qTags }) }}>Add a task tagged {qTags.map(x => '#' + x).join(' ')}</button>
+            : <button className="primary grow" onClick={() => { setAddText(q); setAdding({}) }}>Add “{q.length > 30 ? q.slice(0, 29) + '…' : q}” as a task</button>}</div>
         </>}
         <div className="tlist">{results.map(t => row(t, t.done ? { snooze: false } : {}))}</div>
       </>}
@@ -157,7 +185,7 @@ export default function Tasks({ startFocus }) {
 
       {view === 'Today' && <>
         <div className="tv-head">
-          <span className="muted small">{d.b.today.length ? `${d.b.today.length} to do` : 'Nothing left'}{d.doneToday.length ? ` · ${d.doneToday.length} done today` : ''} · {doneWeek} this week</span>
+          <span className="muted small">{d.b.today.length ? `${d.b.today.length} to do` : 'Nothing left'}{d.doneToday.length ? ` · ${d.doneToday.length} done today` : ''} · {doneWeek} this week{load.leftRounds > 0 ? ` · ~${span(load.leftMin)} planned` : ''}</span>
           <button className="ghost small-btn" onClick={() => setPlan(true)}><Icon name="sun" size={15} /> Plan</button>
         </div>
         {d.b.today.length === 0 && <Empty emoji={d.doneToday.length ? '🎉' : '🌤️'} title={d.doneToday.length ? 'Today is done' : 'A clear day'} text={d.doneToday.length ? 'Everything planned is finished. Rest, or pull something forward.' : 'Plan a few tasks for today, or add one above.'} />}
