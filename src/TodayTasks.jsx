@@ -9,6 +9,7 @@ import TaskEditor from './TaskEditor.jsx'
 import Icon from './Icon.jsx'
 import Shutdown from './Shutdown.jsx'
 import { closedLine } from './shutdown.js'
+import { dayClose, DISMISS_KEY } from './dayClose.js'
 
 const HOME_MAX = 7
 
@@ -22,6 +23,7 @@ export default function TodayTasks({ go, startFocus }) {
   const [adding, setAdding] = useState(false)
   const [off, setOff] = useState([]) // suggestions the user unticked
   const [shutting, setShutting] = useState(false)
+  const [dismissed, setDismissed] = useState(() => { try { return localStorage.getItem(DISMISS_KEY) } catch { return null } })
   const today = keyOf(), h = hourNow()
 
   const list = tasks.filter(t => !t.done && bucketOf(t, today) === 'today').sort(todayOrder(today))
@@ -30,10 +32,13 @@ export default function TodayTasks({ go, startFocus }) {
   const sugg = planSuggestions(tasks, today).slice(0, Math.max(1, 3 - planned.length))
   const closed = settings.taskShutdown === today // evening shutdown done (Shutdown.jsx)
   const showPlan = !closed && sugg.length > 0 && planned.length < 3 && (h < 14 || planned.length === 0) && settings.taskPlanSkip !== today
-  const showWrap = !closed && h >= 18 && list.length > 0
+  const nudge = dayClose(new Date(), tasks, settings.taskShutdown, dismissed)
+  const wrapDue = !closed && h >= 18 && list.length > 0
+  const showWrap = wrapDue && !nudge.show // the nudge line is the entry point until dismissed
+  const dismissNudge = () => { try { localStorage.setItem(DISMISS_KEY, today) } catch { /* private mode */ } setDismissed(today) }
   const pick = sugg.filter(t => !off.includes(t.id))
   // while the plan card is up, its suggestions show there instead of twice
-  const shown = showPlan && !showWrap ? list.filter(t => !sugg.includes(t)) : list
+  const shown = showPlan && !wrapDue ? list.filter(t => !sugg.includes(t)) : list
 
   const planPicked = () => { planTasks(pick.map(t => t.id), today); setOff([]); haptic(16) }
   const plannedTmr = closed ? tasks.filter(t => !t.done && t.today === plusDays(today, 1)).length : 0
@@ -45,6 +50,13 @@ export default function TodayTasks({ go, startFocus }) {
         <h2 className="section">Today {list.length > 0 && <small className="muted">{list.length} to do{doneToday.length ? ` · ${doneToday.length} done` : ''}</small>}</h2>
         <button className="link" onClick={() => go('focus', 'Tasks')}>All tasks</button>
       </div>
+
+      {nudge.show && (
+        <div className="row-item day-nudge">
+          <button type="button" className="day-nudge-main" onClick={() => setShutting(true)}><span aria-hidden="true">🌙</span> {nudge.label}</button>
+          <button type="button" className="icon-btn sm" onClick={dismissNudge} aria-label="Hide for today"><Icon name="x" size={16} /></button>
+        </div>
+      )}
 
       {showWrap && (
         <div className="card ritual wrap-card">
@@ -66,7 +78,7 @@ export default function TodayTasks({ go, startFocus }) {
       )}
       {shutting && <Shutdown list={list} today={today} onClose={() => setShutting(false)} />}
 
-      {showPlan && !showWrap && (
+      {showPlan && !wrapDue && (
         <div className="card ritual plan-card">
           <div className="ritual-head"><span className="ritual-emoji">☀️</span>
             <div className="grow"><b>Plan your day</b><div className="muted small">{planned.length ? 'Add a couple more?' : 'Pick up to 3 things that would make today a win.'}</div></div>
