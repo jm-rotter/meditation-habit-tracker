@@ -707,3 +707,23 @@ button.ag-item { border-radius: 12px; }
 :root[data-theme='light'] .j-otd-label { color: color-mix(in srgb, var(--accent2) 70%, #000); }
 :root[data-theme='light'] .j-otd { border-left-color: color-mix(in srgb, var(--accent2) 80%, #000); background: color-mix(in srgb, var(--accent2) 7%, var(--surface)); }
 :root[data-theme='light'] .j-moods button.on { border-color: color-mix(in srgb, var(--accent) 70%, #000); }
+
+/* feature: q-mind-for-you */
+.fy-continue { min-height: 118px; margin-bottom: .2rem; padding-right: 4rem; }
+.fy-continue .med-blurb { max-width: 100%; }
+.fy-row .med-card.fy-card { width: 150px; min-height: 104px; padding: .85rem .9rem; padding-bottom: 2.9rem; justify-content: flex-start; gap: .2rem; }
+.fy-card .med-title { font-size: 1rem; line-height: 1.25; }
+.fy-card .med-tag { font-size: .66rem; }
+.fy-card .med-play { width: 32px; height: 32px; right: .7rem; bottom: .7rem; }
+.time-chips { margin-top: .45rem; }
+.time-chips .chip { font-size: .85rem; }
+.fy-empty { display: grid; justify-items: center; padding-bottom: 1rem; }
+.fy-empty .empty { padding-bottom: 1rem; }
+.sheet-hero.has-fav { position: relative; padding-right: 3.6rem; min-height: 64px; }
+.fav-btn { position: absolute; top: .6rem; right: .6rem; width: 40px; height: 40px; border-radius: 50%; border: 0; display: grid; place-items: center; color: #fff; background: rgba(255,255,255,.22); backdrop-filter: blur(6px); transition: transform .15s, background .15s; }
+.fav-btn:active { transform: scale(.9); }
+.fav-btn.on { background: rgba(255,255,255,.95); color: #e0457b; }
+.fav-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+:root[data-theme='light'] .fav-btn { background: rgba(0,0,0,.18); }
+:root[data-theme='light'] .fav-btn.on { background: #fff; color: #c92f66; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.fy-card .med-tag { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
