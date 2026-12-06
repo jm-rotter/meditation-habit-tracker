@@ -10,7 +10,7 @@ const MIN_SIDE = 3 // days needed on each side of a comparison
 const MIN_DIFF = 0.3 // smallest gap worth showing (mood is 1..5)
 const MAX_LIFTS = 3, MAX_DRAGS = 2
 
-export const TAG_ICONS = { Work: '💼', Study: '📚', Sleep: '😴', Exercise: '🏃', Family: '👪', Friends: '🫂', Health: '🩺', Weather: '🌤️', Food: '🍲', Nature: '🌿', 'Screen time': '📱', 'Alone time': '🌙' }
+export const TAG_ICONS = { Work: '💼', Study: '📚', Sleep: '😴', Exercise: '🏋️', Family: '👪', Friends: '🫂', Health: '🩺', Weather: '🌤️', Food: '🍲', Nature: '🌿', 'Screen time': '📱', 'Alone time': '🌙' }
 
 const mean = a => a.reduce((s, v) => s + v, 0) / a.length
 const validMood = v => typeof v === 'number' && v >= 1 && v <= 5
@@ -29,6 +29,7 @@ function compare(days, moods, has, meta) {
  * → { ready, need, days, lifts: [{ id, label, icon, diff, nWith, nWithout }], drags: [...] }
  * habitDone(h, k) is the store predicate (auto-tracked habits count). Habit days only count when
  * scheduled, on/after h.created and not a rest day; for those, has() returns undefined to drop the day.
+ * Today only counts once the habit is done (an unticked habit today is not a miss yet).
  */
 export function moodPatterns({ moods = {}, moodTags = {}, habits = [], habitDone = () => false, minutesByDay = {}, focusByDay = {}, journal = [], today = dayKey(), days = 60 } = {}) {
   const from = dayKey(addDays(parseKey(today), -(days - 1)))
@@ -40,7 +41,11 @@ export function moodPatterns({ moods = {}, moodTags = {}, habits = [], habitDone
   const add = f => { if (f) found.push(f) }
   for (const tag of MOOD_TAGS) add(compare(keys, moods, k => (moodTags?.[k] || []).includes(tag), { id: `tag:${tag}`, label: tag, icon: TAG_ICONS[tag] || '🏷️' }))
   for (const h of habits || []) {
-    add(compare(keys, moods, k => (isScheduled(h, k) && (!h.created || k >= h.created) && !isSkipped(h, k)) ? !!habitDone(h, k) : undefined,
+    add(compare(keys, moods, k => {
+      if (!isScheduled(h, k) || (h.created && k < h.created) || isSkipped(h, k)) return undefined
+      const done = !!habitDone(h, k)
+      return done || k !== today ? done : undefined // today isn't a miss until it's over
+    },
       { id: `habit:${h.id}`, label: h.name, icon: h.icon || '✅' }))
   }
   add(compare(keys, moods, k => (minutesByDay?.[k] || 0) > 0, { id: 'meditate', label: 'Meditated', icon: '🧘' }))

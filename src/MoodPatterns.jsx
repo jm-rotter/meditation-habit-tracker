@@ -34,8 +34,8 @@ function MoodCalendar({ cells, today }) {
           const d = parseKey(c.key).getDate()
           if (c.future) return <span key={c.key} className="mp-day future" aria-hidden="true">{d}</span>
           const label = `${short(c.key)}: ${c.mood ? MOODS[c.mood - 1][1] : 'no check-in'}`
-          return <span key={c.key} role="listitem" aria-label={label} title={label}
-            className={`mp-day m${c.mood || 0}${c.key === today ? ' today' : ''}`}>{d}</span>
+          return <span key={c.key} role="listitem" title={label}
+            className={`mp-day m${c.mood || 0}${c.key === today ? ' today' : ''}`}><span aria-hidden="true">{d}</span><span className="sr-only">{label}</span></span>
         })}
       </div>
       <div className="legend muted small mp-legend" aria-hidden="true">

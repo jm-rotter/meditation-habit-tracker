@@ -103,6 +103,20 @@ t('habits: days before created are not counted as misses', () => {
   const f2 = moodPatterns({ ...base, moods, habits: [{ ...h, created: undefined }], habitDone: (_, k) => done.has(k) }).lifts.find(x => x.id === 'habit:w')
   assert.equal(f2.nWithout, 8) // no created: every day counts
 })
+t('habits: today is not a miss until the day is over (only counts once done)', () => {
+  // daily habit; 3 past misses at mood 2, 5 past done days at mood 4, today pending at mood 1
+  const moods = series(9, [4])
+  ;[1, 2, 3].forEach(i => { moods[back(i)] = 2 })
+  moods[back(0)] = 1
+  const h = { id: 'd', name: 'Daily', icon: '⭐' }
+  const done = new Set([4, 5, 6, 7, 8].map(back))
+  const run = d => moodPatterns({ ...base, moods, habits: [h], habitDone: (_, k) => d.has(k) }).lifts.find(x => x.id === 'habit:d')
+  const f = run(done)
+  assert.ok(f, 'factor present'); assert.equal(f.nWith, 5); assert.equal(f.nWithout, 3) // today left out
+  assert.ok(Math.abs(f.diff - 2) < 1e-9)
+  const f2 = run(new Set([...done, back(0)])) // once ticked, today counts on the "with" side
+  assert.equal(f2.nWith, 6); assert.equal(f2.nWithout, 3)
+})
 t('meditation / focus / journal factors from the passed maps', () => {
   const moods = series(12, [3])
   const minutesByDay = {}, focusByDay = {}, journal = []
