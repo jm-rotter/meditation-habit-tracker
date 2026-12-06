@@ -35,6 +35,7 @@ fills it in before starting agents. Each agent reads `CLAUDE.md` plus its own se
 | Branch | Reviewer verdict | UI verdict | Findings fixed |
 |--------|------------------|------------|----------------|
 | feat/r1-weekly-review-actionable | APPROVE (nits: Undo leaves 'add' suggest event; rolling window vs calendar week; h.skip shape unverified) | APPROVE / LOOKS GOOD (follow-up: suggest.js still says old habits×7 %) | setGoal on Add + Undo restore; topHabit ignores 0-kept, prefers due>=3; weekly-count dots match x/y; distinct off/future dots; full-width mood strip. Merger applied screens.mjs request (SCREENS_PORT/SCREENS_CDP, --bypass-lock, fail if own preview dies) |
+| feat/r1-task-search-logbook | APPROVE (nits: open search hides active tag chip; tag-only query prefills empty title; SearchGlyph duplicates Icon style) | APPROVE / LOOKS GOOD (nits: search row ~11px taller than chip row; Icon.jsx 'search' icon optional) | Merger: PastRow role=group so its label is read; 'No matches' line visually hidden (kept for aria-live) to avoid duplicating Empty state. screens.mjs port request already applied in previous merge; full check.sh green on free ports (SCREENS_PORT=4513). Follow-ups: keep active tag visible while search open; hide add button for tag-only queries; optional Icon.jsx search icon |
 
 ### Integration
 - [ ] merged in order: …
