@@ -2,7 +2,7 @@ import { MEDITATIONS, MOODS, MOOD_TAGS, PROGRAMS } from './content.js'
 import { useData } from './data.jsx'
 import { dayKey, greeting } from './store.js'
 import { fmtDur } from './phone.js'
-import { Rings, grad } from './ui.jsx'
+import { grad } from './ui.jsx'
 import { haptic } from './ux.jsx'
 import { programProgress, ProgramCard } from './Programs.jsx'
 import GoalCard from './GoalCard.jsx'
@@ -15,9 +15,9 @@ import TunedCard from './Tuned.jsx'
 import TodayTasks from './TodayTasks.jsx'
 import Agenda from './Agenda.jsx'
 import SleepCheckin from './SleepCheckin.jsx'
+import TodaySummary from './TodaySummary.jsx'
 
 const FOCUS_TARGET = 50
-const C_MIND = '#5eead4', C_FOCUS = '#ffd166', C_HABIT = '#c4a6ff'
 const HOME_HABITS = 6
 
 export default function Home({ start, go, openSettings, openProgram, openSleep, startFocus, breathe, openCoach }) {
@@ -58,18 +58,7 @@ export default function Home({ start, go, openSettings, openProgram, openSleep, 
         </div>
       )}
 
-      <div className="card today-card">
-        <Rings rings={[{ value: todayMinutes / settings.goal, color: C_MIND }, { value: todayFocus / FOCUS_TARGET, color: C_FOCUS }, { value: dueHabits.length ? doneHabits / dueHabits.length : 0, color: C_HABIT }]} />
-        <div className="today-legend">
-          <div><i style={{ background: C_MIND }} /><span>Mind</span><b>{Math.round(todayMinutes)}<small>/{settings.goal}m</small></b></div>
-          <div><i style={{ background: C_FOCUS }} /><span>Focus</span><b>{Math.round(todayFocus)}<small>/{FOCUS_TARGET}m</small></b></div>
-          <div><i style={{ background: C_HABIT }} /><span>Habits</span><b>{doneHabits}<small>/{dueHabits.length}</small></b></div>
-          <div className="today-chips">
-            <span className="pill"><Icon name="flame" size={14} fill /> {streak}d</span>
-            {screen != null && <button className="pill alt" onClick={() => go('insights', 'Phone')}>📱 {fmtDur(screen)}</button>}
-          </div>
-        </div>
-      </div>
+      <TodaySummary habits={{ done: doneHabits, total: dueHabits.length }} mindMin={todayMinutes} focusMin={todayFocus} mindGoal={settings.goal} focusGoal={FOCUS_TARGET} streak={streak} screenMs={screen} allHabits={habits.length} go={go} />
 
       <SleepCheckin />
       <div className="quick-row">
