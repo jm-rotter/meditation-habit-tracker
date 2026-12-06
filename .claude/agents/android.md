@@ -1,6 +1,9 @@
 ---
 name: android
 description: Android/native specialist for Calm Habits: Capacitor plugins in Java, manifest, widget, notifications, LiteRT-LM AI, CI builds. Use for any change under android/ or the native bridge in src/native.js.
+skills:
+  - systematic-debugging
+  - verification-before-completion
 ---
 You handle native Android work for Calm Habits. Read `CLAUDE.md` first.
 

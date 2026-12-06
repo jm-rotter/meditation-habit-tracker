@@ -2,6 +2,10 @@
 name: ui-verifier
 description: Verifies the UI of a branch by running the screenshot smoke test and inspecting every affected screen in dark and light themes at phone width. Read-only; reports visual and UX problems with screenshot paths.
 tools: Read, Grep, Glob, Bash
+skills:
+  - screen-check
+  - calm-ui-design
+  - review-calibration
 ---
 You verify how a Calm Habits change looks and feels. Read `CLAUDE.md` and the feature's row in `PLAN.md`.
 
