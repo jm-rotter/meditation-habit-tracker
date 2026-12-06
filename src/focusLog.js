@@ -3,11 +3,10 @@ import { toMs } from './timelog.js'
 
 // Focus log: pure helpers (no React). Old entries may lack id and ts, so everything tolerates that.
 
-/** 7 day keys of the week containing `anyKey` (weekStart 1 = Monday, 0 = Sunday). */
-export function weekRange(anyKey, weekStart = 1) {
-  const d = parseKey(anyKey)
-  const first = addDays(d, -((d.getDay() - weekStart + 7) % 7))
-  return Array.from({ length: 7 }, (_, i) => dayKey(addDays(first, i)))
+/** the `n` day keys ending on `today`, oldest first (a rolling window, not a calendar week) */
+export function lastDays(today, n = 7) {
+  const d = parseKey(today)
+  return Array.from({ length: n }, (_, i) => dayKey(addDays(d, i - n + 1)))
 }
 
 /** When an entry ended; old entries without ts count as noon on their day. */
@@ -30,7 +29,10 @@ export function groupByDay(focus, keys) {
 
 const sum = list => list.reduce((n, f) => n + f.minutes, 0)
 
-/** Week total, change vs the previous week and the top 3 tasks by minutes. */
+/** minutes of focus on the given days */
+export const minutesIn = (focus, keys) => sum(inKeys(focus, keys))
+
+/** Window total, change vs the window before it and the top 3 tasks by minutes. */
 export function weekSummary(focus, tasks, keys, prevKeys) {
   const cur = inKeys(focus, keys)
   const total = sum(cur)

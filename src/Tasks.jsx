@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useData, quadrantOf, QUADRANTS } from './data.jsx'
+import { useData } from './data.jsx'
 import { Empty, Sheet } from './ui.jsx'
-import { bucketOf, completedBetween, dateOf, daysAgoTs, dayFor, fmtTime, keyOf, planSuggestions, plusDays, priorityOrder, todayOrder } from './taskDates.js'
+import { bucketOf, completedBetween, dateOf, daysAgoTs, dayFor, fmtTime, keyOf, plusDays, priorityOrder, todayOrder } from './taskDates.js'
 import { TaskItem } from './TaskItem.jsx'
 import { useFocusOn, useRoundsByTask, useTaskAct } from './taskHooks.js'
 import { QuickAddInput } from './QuickAdd.jsx'
@@ -18,7 +18,7 @@ import { spreadWeek, weekLoad } from './weekPlan.js'
 import { movePatch } from './moveDay.js'
 import { useUX } from './ux.jsx'
 
-const VIEWS = ['Today', 'Upcoming', 'Anytime', 'Matrix']
+const VIEWS = ['Today', 'Upcoming', 'Anytime']
 const VIEW_KEY = 'ch.taskview'
 const DONE_PAGE = 25
 const SR_ONLY = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }
@@ -35,21 +35,6 @@ function usePlanLoad(tasks, today) {
 /** query made only of #tags ('#work', '#work #home') -> ['work', ...], else null */
 const tagsOnly = q => (q && q.split(/\s+/).every(w => /^#[\p{L}\p{N}_-]+$/u.test(w)) ? buildTask(q).tags : null)
 
-/** one calm line for the Plan sheet: what's on today, and whether it fits before 10 pm */
-function LoadSummary({ load }) {
-  const free = Math.floor(load.availMin / 5) * 5
-  const room = free ? `about ${span(free)} free before 10 pm` : 'it’s past 10 pm'
-  const what = !load.tasks ? 'Nothing on today yet'
-    : load.leftRounds ? `${plural(load.tasks, 'task')} · ~${span(load.leftMin)} of focus (${plural(load.leftRounds, 'round')})`
-      : `${plural(load.tasks, 'task')} · planned rounds done`
-  return (
-    <div className="plan-load" aria-live="polite">
-      <p className="muted small">{what} · {room}</p>
-      {load.over && <p className="plan-load-nudge small"><Icon name="clock" size={14} /> More than fits before 10 pm: consider moving one to tomorrow</p>}
-    </div>
-  )
-}
-
 /** a past completion of a repeating task: read-only, the live task shows elsewhere */
 function PastRow({ t, ts }) {
   const hm = new Date(ts).toTimeString().slice(0, 5)
@@ -61,37 +46,6 @@ function PastRow({ t, ts }) {
           <span className="trow-meta"><span className="tm"><Icon name="repeat" size={12} />{fmtTime(hm)}</span></span></span>
       </div>
     </div>
-  )
-}
-
-/** pick tasks for today: what's planned, then suggestions, then everything else */
-function PlanSheet({ tasks, today, onClose }) {
-  const { planTasks } = useData()
-  const [all, setAll] = useState(false)
-  const load = usePlanLoad(tasks, today)
-  const planned = tasks.filter(t => !t.done && t.today && t.today <= today)
-  const sugg = planSuggestions(tasks, today)
-  const top = sugg.slice(0, 6), rest = tasks.filter(t => !t.done && !planned.includes(t) && !top.includes(t)).sort(priorityOrder)
-  const Row = ({ t, on }) => (
-    <button className={`plan-row ${on ? 'on' : ''}`} onClick={() => planTasks([t.id], on ? null : today)} aria-pressed={on}>
-      <span className={`plan-tog q-${quadrantOf(t)}`}><Icon name={on ? 'check' : 'plus'} size={14} stroke={2.8} /></span>
-      <span className="grow">{t.title}{t.due && <span className={`muted small block ${t.due < today ? 'late' : ''}`}>{t.due < today ? 'Overdue' : t.due === today ? 'Due today' : `Due ${dateOf(t.due).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`}</span>}</span>
-    </button>
-  )
-  return (
-    <Sheet title="Plan today" onClose={onClose}>
-      <p className="muted small">Pick what you’ll actually do today. Three good things beat ten maybes.</p>
-      <LoadSummary load={load} />
-      {planned.length > 0 && <><h3 className="label">Planned · {planned.length}</h3><div className="card list-card">{planned.map(t => <Row key={t.id} t={t} on />)}</div></>}
-      {top.length > 0 && <><h3 className="label">Suggested</h3><div className="card list-card">{top.map(t => <Row key={t.id} t={t} />)}</div></>}
-      {rest.length > 0 && <>
-        <h3 className="label">Everything else · {rest.length}</h3>
-        <div className="card list-card">{(all ? rest : rest.slice(0, 12)).map(t => <Row key={t.id} t={t} />)}</div>
-        {!all && rest.length > 12 && <button className="link" onClick={() => setAll(true)}>Show all {rest.length}</button>}
-      </>}
-      {!planned.length && !top.length && !rest.length && <Empty emoji="🌤️" title="Nothing to plan" text="Add a few tasks first." />}
-      <div className="btn-row"><button className="primary grow" onClick={onClose}>Done</button></div>
-    </Sheet>
   )
 }
 
@@ -122,7 +76,7 @@ function SpreadSheet({ moves, tasks, today, onClose }) {
 }
 
 export default function Tasks({ startFocus }) {
-  const { tasks, updateTask, settings } = useData()
+  const { tasks, settings } = useData()
   const act = useTaskAct()
   const focusOn = useFocusOn(startFocus)
   const rounds = useRoundsByTask()
@@ -131,11 +85,9 @@ export default function Tasks({ startFocus }) {
   const [tag, setTag] = useState(null)
   const [edit, setEdit] = useState(null)       // task being edited, or { preset } for a new one
   const [adding, setAdding] = useState(null)   // QuickAdd sheet defaults
-  const [plan, setPlan] = useState(false)
   const [selDay, setSelDay] = useState(null)   // Upcoming: day filter from the week strip
   const [spread, setSpread] = useState(false)
   const [doneN, setDoneN] = useState(0)        // completed shown (0 = collapsed)
-  const [over, setOver] = useState(null)
   const [query, setQuery] = useState(null)     // null = search closed
   const [addText, setAddText] = useState('')   // QuickAdd prefill (from "no results")
   const searchBtn = useRef(null)
@@ -162,7 +114,7 @@ export default function Tasks({ startFocus }) {
       else { if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t) }
     }
     const doneToday = done.filter(t => t.doneAt && keyOf(new Date(t.doneAt)) === today)
-    return { tags, b, groups: [...groups], later, pick, logN: logbookSize(pick), doneToday, open: pick.filter(t => !t.done) }
+    return { tags, b, groups: [...groups], later, pick, logN: logbookSize(pick), doneToday }
   }, [tasks, tag, today])
   const tagRow = (
     <div className="chips tag-filter" role="group" aria-label="Filter by tag" style={{ flex: 1, minWidth: 0, margin: 0, paddingBottom: '.2rem' }}>
@@ -174,32 +126,22 @@ export default function Tasks({ startFocus }) {
   const week = useMemo(() => weekLoad(d.pick, today, settings.focusLen), [d.pick, today, settings.focusLen])
   const moves = useMemo(() => spreadWeek(d.pick, today, { focusLen: settings.focusLen }), [d.pick, today, settings.focusLen])
   const doneWeek = useMemo(() => completedBetween(tasks, daysAgoTs(7)), [tasks])
-  const counts = { Today: d.b.today.length, Upcoming: d.b.upcoming.length, Anytime: d.b.anytime.length, Matrix: d.open.length }
+  const counts = { Today: d.b.today.length, Upcoming: d.b.upcoming.length, Anytime: d.b.anytime.length }
 
   const row = (t, extra = {}) => <TaskItem key={t.id} t={t} today={today} rounds={rounds[t.id] || 0} act={act} onOpen={setEdit} {...extra} />
-  const drop = (e, q) => {
-    e.preventDefault(); setOver(null)
-    const id = e.dataTransfer.getData('text/plain')
-    if (id) updateTask(id, { urgent: QUADRANTS[q].urgent, important: QUADRANTS[q].important })
-  }
   const defaults = useMemo(() => (view === 'Today' ? { today } : {}), [view, today])
 
   return (
     <div className="tasks">
       <QuickAddInput defaults={defaults} placeholder={view === 'Today' ? 'Add to today…  try “call Sam 5pm”' : 'Add a task…  try “report fri !”'} />
 
-      {tasks.length === 0 && <>
-        <Empty emoji="📝" title="No tasks yet" text="Capture the first thing on your mind." />
-        <div className="btn-row"><button className="primary grow" onClick={() => { setAddText(''); setAdding({ today }) }}>Add task</button></div>
-      </>}
-
-      {tasks.length > 0 && <div className="tviews" role="tablist" aria-label="Task views">
+      <div className="tviews" role="tablist" aria-label="Task views">
         {VIEWS.map(v => (
           <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
-            {v}{v !== 'Matrix' && counts[v] > 0 && <span className={`cnt ${v === 'Today' && d.b.today.some(t => t.due && t.due < today) ? 'late' : ''}`}>{counts[v]}</span>}
+            {v}{counts[v] > 0 && <span className={`cnt ${v === 'Today' && d.b.today.some(t => t.due && t.due < today) ? 'late' : ''}`}>{counts[v]}</span>}
           </button>
         ))}
-      </div>}
+      </div>
 
       {tasks.length > 0 && (chrome.showTags || chrome.showSearch) && (
         <div className="tv-head tsearch-row" role={query === null ? undefined : 'search'}>
@@ -231,14 +173,16 @@ export default function Tasks({ startFocus }) {
         <div className="tlist">{results.map(t => row(t, t.done ? { snooze: false } : {}))}</div>
       </>}
 
-      {!q && tasks.length > 0 && <>
-
+      {!q && <>
       {view === 'Today' && <>
-        <div className="tv-head">
+        {tasks.length > 0 && <div className="tv-head">
           <span className="muted small">{d.b.today.length ? `${d.b.today.length} to do` : 'Nothing left'}{d.doneToday.length ? ` · ${d.doneToday.length} done today` : ''} · {doneWeek} this week{load.leftRounds > 0 ? ` · ~${span(load.leftMin)} planned` : ''}</span>
-          <button className="ghost small-btn" onClick={() => setPlan(true)}><Icon name="sun" size={15} /> Plan</button>
-        </div>
-        {d.b.today.length === 0 && <Empty emoji={d.doneToday.length ? '🎉' : '🌤️'} title={d.doneToday.length ? 'Today is done' : 'A clear day'} text={d.doneToday.length ? 'Everything planned is finished. Rest, or pull something forward.' : 'Plan a few tasks for today, or add one above.'} />}
+        </div>}
+        {d.b.today.length === 0 && <>
+          <Empty emoji={d.doneToday.length ? '🎉' : '🌤️'} title={d.doneToday.length ? 'Today is done' : tasks.length ? 'A clear day' : 'No tasks yet'}
+            text={d.doneToday.length ? 'Everything planned is finished. Rest, or pull something forward.' : tasks.length ? 'Nothing due or planned today.' : 'Capture the first thing on your mind.'} />
+          <div className="btn-row"><button type="button" className="primary grow" onClick={() => { setAddText(''); setAdding({ today }) }}>Add task for today</button></div>
+        </>}
         <div className="tlist">{d.b.today.map(t => row(t, { hideDay: today, onFocus: focusOn }))}</div>
         {d.doneToday.length > 0 && <div className="tlist done-today">{d.doneToday.map(t => row(t, { hideDay: today }))}</div>}
       </>}
@@ -267,20 +211,12 @@ export default function Tasks({ startFocus }) {
       </>}
 
       {view === 'Anytime' && <>
-        <p className="muted small tv-sub">No date yet. Swipe left to do it tomorrow, or plan it for today.</p>
-        {d.b.anytime.length === 0 && <Empty emoji="📥" title="All sorted" text="Tasks without a date land here." />}
+        {d.b.anytime.length > 0 && <p className="muted small tv-sub">No date yet. Swipe left to do it tomorrow, or plan it for today.</p>}
+        {d.b.anytime.length === 0 && <>
+          <Empty emoji="📥" title="All sorted" text="Tasks without a date land here." />
+          <div className="btn-row"><button type="button" className="primary grow" onClick={() => { setAddText(''); setAdding({}) }}>Add task</button></div>
+        </>}
         <div className="tlist">{d.b.anytime.map(t => row(t))}</div>
-      </>}
-
-      {view === 'Matrix' && <>
-        <div className="axis"><span /><span>Urgent</span><span>Not urgent</span></div>
-        <div className="matrix">
-          <div className="axis-y"><span>Important</span></div>
-          {['do', 'plan'].map(renderQuadrant)}
-          <div className="axis-y"><span>Not important</span></div>
-          {['delegate', 'drop'].map(renderQuadrant)}
-        </div>
-        <p className="muted small center">Tap a task to edit · drag between boxes on desktop</p>
       </>}
 
       {chrome.showLogbook && d.logN > 0 && (
@@ -300,23 +236,6 @@ export default function Tasks({ startFocus }) {
       {edit && <TaskEditor task={edit.preset ? null : edit} preset={edit.preset} onClose={() => setEdit(null)} />}
       {adding && <QuickAdd defaults={adding} initialText={addText} onClose={() => { setAdding(null); setAddText('') }} />}
       {spread && <SpreadSheet moves={moves} tasks={d.pick} today={today} onClose={() => setSpread(false)} />}
-      {plan && <PlanSheet tasks={tasks} today={today} onClose={() => setPlan(false)} />}
     </div>
   )
-
-  function renderQuadrant(q) {
-    const items = d.open.filter(t => quadrantOf(t) === q).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'))
-    return (
-      <div key={q} className={`quad q-${q} ${over === q ? 'over' : ''}`} onDragOver={e => { e.preventDefault(); setOver(q) }} onDragLeave={() => setOver(null)} onDrop={e => drop(e, q)}>
-        <div className="quad-head">
-          <div><b>{QUADRANTS[q].title}</b><span className="count">{items.length}</span></div>
-          <button className="mini-add" onClick={() => setAdding({ urgent: QUADRANTS[q].urgent, important: QUADRANTS[q].important })} aria-label={`Add to ${QUADRANTS[q].title}`}><Icon name="plus" size={16} stroke={2.4} /></button>
-        </div>
-        <div className="quad-list">
-          {items.length === 0 && <span className="quad-empty">{q === 'do' ? 'Crises & deadlines' : q === 'plan' ? 'Goals & growth' : q === 'delegate' ? 'Interruptions' : 'Time-wasters'}</span>}
-          {items.map(t => row(t, { compact: true, draggable: true }))}
-        </div>
-      </div>
-    )
-  }
 }
