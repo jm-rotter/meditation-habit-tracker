@@ -6,25 +6,37 @@ import { taskMinutes, schedulePatch, hmOf, isBusy } from './agenda.js'
 const MIN = 60000, Q = 15 * MIN
 
 /**
- * autoPlan({ tasks, items, today, now, focusLen, endHour = 22, buffer = 10 }) -> { placed, leftover }
+ * autoPlan({ tasks, items, today, now, focusLen, endHour = 22, buffer = 10, peak }) -> { placed, leftover }
  * `tasks` are the untimed ones, `items` is agendaFor() output (its timed tasks and timed calendar events count as busy).
  * Starts are rounded up to :00/:15, never before now; blocks end by endHour; `buffer` minutes are left
- * after every busy block and every placed block. placed: [{ id, time, start, end }], leftover: [ids].
+ * after every busy block and every placed block. `peak` ({ from, to } as 'HH:MM', optional): heavy tasks go inside it first. placed: [{ id, time, start, end }], leftover: [ids].
  */
-export function autoPlan({ tasks = [], items = [], today, now = Date.now(), focusLen = 25, endHour = 22, buffer = 10 } = {}) {
+export function autoPlan({ tasks = [], items = [], today, now = Date.now(), focusLen = 25, endHour = 22, buffer = 10, peak = null } = {}) {
   const ds = dateOf(today).getTime(), cutoff = ds + endHour * 60 * MIN, gap = Math.max(0, buffer) * MIN
   const up = ms => ds + Math.ceil((ms - ds) / Q) * Q
   const busy = items.filter(isBusy).map(i => [i.start, i.end + gap])
-  const placed = [], leftover = []
-  for (const t of [...tasks].sort(todayOrder(today))) {
-    const dur = taskMinutes(t, focusLen) * MIN
-    let s = up(Math.max(now, ds))
-    for (let hit; s + dur <= cutoff && (hit = busy.filter(([a, b]) => s < b && a < s + dur)).length;) s = up(Math.max(...hit.map(h => h[1])))
-    if (s + dur > cutoff) { leftover.push(t.id); continue }
-    placed.push({ id: t.id, time: hmOf(s), start: s, end: s + dur })
-    busy.push([s, s + dur + gap])
+  const at = hm => { const [h, m] = hm.split(':').map(Number); return ds + (h * 60 + m) * MIN }
+  const fit = (dur, from, limit) => {
+    let s = up(Math.max(now, ds, from))
+    for (let hit; s + dur <= limit && (hit = busy.filter(([a, b]) => s < b && a < s + dur)).length;) s = up(Math.max(...hit.map(h => h[1])))
+    return s + dur > limit ? -1 : s
   }
-  return { placed, leftover }
+  const placed = [], leftover = []
+  const put = (t, s, dur) => { placed.push({ id: t.id, time: hmOf(s), start: s, end: s + dur }); busy.push([s, s + dur + gap]) }
+  const ordered = [...tasks].sort(todayOrder(today)), done = new Set()
+  if (peak) { // heavy tasks (est >= 2 or important) take the peak window first, when free
+    for (const t of ordered) {
+      if (!(Number(t.est) >= 2 || t.important)) continue
+      const dur = taskMinutes(t, focusLen) * MIN, s = fit(dur, at(peak.from), Math.min(cutoff, at(peak.to)))
+      if (s >= 0) { put(t, s, dur); done.add(t.id) }
+    }
+  }
+  for (const t of ordered) {
+    if (done.has(t.id)) continue
+    const dur = taskMinutes(t, focusLen) * MIN, s = fit(dur, 0, cutoff)
+    if (s < 0) leftover.push(t.id); else put(t, s, dur)
+  }
+  return { placed: peak ? placed.sort((a, b) => a.start - b.start) : placed, leftover }
 }
 
 /** [{ id, patch }] for placements, via schedulePatch (see its due-date rule) */

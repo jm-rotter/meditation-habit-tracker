@@ -7,6 +7,7 @@ import { clock } from './timelog.js'
 import { agendaFor, nextUp, afterThat, relLabel, freeSlots, unscheduled, taskMinutes, schedulePatch, clashWith, fmtMins, hmOf, isBusy } from './agenda.js'
 import { useCalendarEvents } from './calendar.js'
 import { autoPlan, applyPatches } from './autoPlan.js'
+import { peakWindow } from './focusPeak.js'
 import TaskEditor from './TaskEditor.jsx'
 import Icon from './Icon.jsx'
 
@@ -29,7 +30,7 @@ function useMinute() {
 
 /** "Now & next": today on a clock, what's next and how long until it, and one-tap scheduling */
 export default function Agenda({ onOpenTask }) {
-  const { tasks, focus, sessions, settings, updateTask, restoreTasks, snoozeTasks } = useData()
+  const { tasks, focus, sessions, settings, phone, updateTask, restoreTasks, snoozeTasks } = useData()
   const { toast } = useUX()
   const now = useMinute()
   const today = keyOf(new Date(now))
@@ -37,6 +38,7 @@ export default function Agenda({ onOpenTask }) {
   const cal = useCalendarEvents(today)
   const items = useMemo(() => agendaFor({ tasks, focus, sessions, events: cal.events, today, focusLen, now }), [tasks, focus, sessions, cal.events, today, focusLen, now])
   const todo = useMemo(() => unscheduled(tasks, today), [tasks, today])
+  const peak = useMemo(() => peakWindow(focus, phone.days, today), [focus, phone.days, today])
   const [editId, setEditId] = useState(null)
   const [fitOpen, setFitOpen] = useState(false)
   const [schedId, setSchedId] = useState(null)
@@ -141,7 +143,7 @@ export default function Agenda({ onOpenTask }) {
       </section>
 
       {scheduling && <ScheduleSheet task={scheduling} items={items} now={now} today={today} focusLen={focusLen} onPick={time => schedule(scheduling, time)} onClose={() => setSchedId(null)} />}
-      {fitOpen && <FitSheet todo={todo} items={items} now={now} today={today} focusLen={focusLen}
+      {fitOpen && <FitSheet peak={peak} todo={todo} items={items} now={now} today={today} focusLen={focusLen}
         onApply={({ patches, moveIds, label }) => {
           const ids = new Set([...patches.map(p => p.id), ...moveIds]), snaps = tasks.filter(t => ids.has(t.id))
           patches.forEach(p => updateTask(p.id, p.patch))
@@ -180,10 +182,10 @@ function ScheduleSheet({ task, items, now, today, focusLen, onPick, onClose }) {
 }
 
 /** preview of "Fit into my day": a proposed time per task, untick to leave one out, nothing changes until Schedule */
-function FitSheet({ todo, items, now, today, focusLen, onApply, onClose }) {
+function FitSheet({ peak, todo, items, now, today, focusLen, onApply, onClose }) {
   const [gap, setGap] = useState(true), [tmr, setTmr] = useState(false), [off, setOff] = useState(() => new Set())
   const ordered = useMemo(() => [...todo].sort(todayOrder(today)), [todo, today])
-  const plan = useMemo(() => autoPlan({ tasks: ordered.filter(t => !off.has(t.id)), items, today, now, focusLen, endHour: END_HOUR, buffer: gap ? 10 : 0 }), [ordered, off, items, today, now, focusLen, gap])
+  const plan = useMemo(() => autoPlan({ tasks: ordered.filter(t => !off.has(t.id)), items, today, now, focusLen, endHour: END_HOUR, buffer: gap ? 10 : 0, peak }), [ordered, off, items, today, now, focusLen, gap, peak])
   const at = useMemo(() => new Map(plan.placed.map(p => [p.id, p])), [plan])
   const lost = new Set(plan.leftover), left = ordered.filter(t => lost.has(t.id))
   const rows = ordered.filter(t => !lost.has(t.id))

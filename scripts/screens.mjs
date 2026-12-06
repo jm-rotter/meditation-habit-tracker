@@ -51,7 +51,7 @@ const SEED = {
   ],
   'ch.sessions': [[1, 'Mindful Breathing', 'guided'], [2, 'Calm Breath', 'breath'], [3, 'Morning Clarity', 'guided'], [5, 'Mindful Breathing', 'guided'], [6, 'Silent Timer', 'silent']].map(([i, title, kind]) => ({ id: `m${i}`, date: key(-i), ts: now - i * 864e5, minutes: 10, title, kind, completed: true })),
   'ch.programs': { calm7: { started: now - 3 * 864e5, done: { 0: key(-3), 1: key(-1) } } },
-  'ch.focus': [1, 2, 4].map(i => ({ id: `f${i}`, date: key(-i), ts: now - i * 864e5, minutes: 25, label: 'Finish the project proposal', taskId: 't1', completed: true })),
+  'ch.focus': [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => ({ id: `f${i}`, date: key(-i), ts: new Date(new Date(now - i * 864e5).setHours(9, 40, 0, 0)).getTime(), minutes: 25, label: 'Finish the project proposal', taskId: 't1', completed: true })),
   'ch.moods': { [key(-1)]: 4, [key(-2)]: 3, [key(-3)]: 4, [key(-5)]: 2 },
   'ch.journal': [
     { id: 'j1', date: key(-1), ts: now - 864e5, prompt: 'What went well today?', text: 'Got the outline done and went for a run.', mood: 4 },
