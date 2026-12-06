@@ -83,3 +83,4 @@ fills it in before starting agents. Each agent reads `CLAUDE.md` plus its own se
 | feat/q-app-habits | APPROVE (previous run) | already in trunk (via 7c39752); full gate green on 4600/9600 |
 | feat/q-coach-do | APPROVE (nits: Coach not in smoke screenshots; stored due dates fixed at send time; Added state has no button, Undo via toast) | merged; conflicts in Home.jsx imports and index.css kept both; full gate green on 4600/9600 |
 | feat/q-consistency | APPROVE (nits: missed days look like rest days; bedtime 100% from few nights; habit-detail sheet not scrolled to row) | merged; conflict in index.css (kept both); full gate green on 4600/9600 |
+| feat/q-auto-infer | APPROVE (should-fix: sleep-before-read rule, "in bed by"/"up by 12"; nits: add-path toast count, long auto label wrap) | merged; index.css conflict kept both; fixed both should-fix in habitInfer.js; full gate green on 4600/9600 |

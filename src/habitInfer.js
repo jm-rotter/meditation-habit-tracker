@@ -1,0 +1,125 @@
+// The app notices: link habits to what the phone already knows, and spot new ones. Pure, on-device.
+import { AUTO_TYPES } from './habitAuto.js'
+import { APP_CATS, catOf } from './habitAutoApps.js'
+
+const M = 60000
+const pad = n => String(n).padStart(2, '0')
+const hm = (h, m = 0) => `${pad(h)}:${pad(m)}`
+const keyBack = (today, i) => { const [y, mo, d] = today.split('-').map(Number), x = new Date(y, mo - 1, d - i); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}` }
+const TIME = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/
+
+/** What could track a habit, from its name: { kind, ... } or null */
+export function ruleFor(name) {
+  const s = String(name || '').toLowerCase()
+  if (!s.trim()) return null
+  if (/\b(no|without)\s+(phone|screens?)\b|\b(phone|screen)[- ]free\b|\bunplug|\bphone down\b|\bbed by\b/.test(s)) {
+    if (/\bin bed\b/.test(s)) return { kind: 'night' }
+    const m = /\b(?:after|by|from)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/.exec(s)
+    if (!m) return /\bin bed\b|\bnight\b/.test(s) ? { kind: 'night' } : { kind: 'off', time: '21:00' }
+    let h = +m[1]
+    if (h === 12 || h === 0) return { kind: 'night' }
+    if (h < 12 && m[3] !== 'am') h += 12
+    return h < 24 ? { kind: 'off', time: hm(h, +(m[2] || 0)) } : null
+  }
+  if (/\b(less|limit|reduce|cut|fewer|quit|no|stop)\b/.test(s)) {
+    const app = /\b(instagram|tiktok|youtube|twitter|reddit|facebook|snapchat|threads)\b/.exec(s)
+    if (app) return { kind: 'limit', app: app[1] }
+    if (/\bsocial\b/.test(s)) return { kind: 'limit', app: null }
+    if (/\b(phone|screen)\b/.test(s)) return { kind: 'screen' }
+  }
+  if (/\bsle(ep|pt)\b/.test(s) && !/\b(read|reading|run|running|walk|walking|workout|gym|meditat\w*)\b/.test(s)) { const m = /(\d+(?:\.\d+)?)\s*(?:h|hrs?|hours?)\b/.exec(s); return { kind: 'sleep', hours: m ? +m[1] : null } }
+  if (/\b(wake|up by|up at|get up|rise)\b/.test(s)) {
+    const m = TIME.exec(s.replace(/^\D*/, '')), h = m ? +m[1] : 7
+    return { kind: 'wake', time: h >= 1 && h <= 12 ? hm(h === 12 ? 12 : h % 12, +(m?.[2] || 0)) : '07:00' }
+  }
+  if (/meditat|mindful/.test(s)) return { kind: 'meditate' }
+  if (/\b(spanish|french|german|italian|japanese|korean|chinese|mandarin|portuguese|russian|arabic|hindi|language|duolingo|vocab)/.test(s)) return { kind: 'app', cat: 'language' }
+  if (/\b(read|reading|books?|kindle)\b/.test(s)) return { kind: 'app', cat: 'reading' }
+  if (/\b(run|running|jog|jogging|walk|walking|workout|work out|gym|exercise|cardio|cycling|bike|swim|steps|lift|lifting)\b/.test(s)) return { kind: 'app', cat: 'fitness' }
+  return null
+}
+
+const labelOf = (apps, pkg) => apps?.[pkg]?.label || String(pkg).split('.').pop()
+const clock = t => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}${m ? ':' + pad(m) : ''}${h >= 12 ? 'pm' : 'am'}` }
+
+/** Short text for what an auto habit watches ("Kindle 10m", "Sleep 8h", "Up by 7:00") */
+export function autoLabel(h, apps) {
+  switch (h?.auto) {
+    case 'app': return `${labelOf(apps, h.autoApp)} ${h.autoMin}m`
+    case 'limit': return `${labelOf(apps, h.autoApp)} < ${h.autoMin}m`
+    case 'sleep': return `Sleep ${h.autoHours}h`
+    case 'wake': return `Up by ${String(h.autoTime).replace(/^0/, '')}`
+    case 'off': return `Phone down ${clock(h.autoTime)}`
+    default: return AUTO_TYPES[h?.auto]?.label || ''
+  }
+}
+
+const TEXT = {
+  app: (p, apps) => `It ticks itself after ${p.autoMin} min in ${labelOf(apps, p.autoApp)}.`,
+  limit: (p, apps) => `It ticks itself on days you use ${labelOf(apps, p.autoApp)} under ${p.autoMin} min.`,
+  meditate: () => 'It ticks itself when you meditate in the app.',
+  sleep: p => `It ticks itself after ${p.autoHours} hours of sleep.`,
+  wake: p => `It ticks itself when you first pick up your phone before ${p.autoTime.replace(/^0/, '')}.`,
+  off: p => `It ticks itself when your phone stays down after ${clock(p.autoTime)}.`,
+  night: () => 'It ticks itself when your phone stays down from midnight to 5 am.',
+  screen: (p, apps, goal) => `It ticks itself on days you stay under ${Math.floor(goal / 60)}h ${pad(goal % 60)}m on your phone.`,
+}
+
+/**
+ * Suggestions to track habits automatically, most useful first. Links for existing habits come before new ones.
+ * Only apps seen in the last 14 days of usage are offered; with no usage data at all, nothing is offered.
+ * -> [{ key, title, text, habitId?, patch? (for updateHabit), add? (for addHabit), setGoal? (screen minutes) }]
+ */
+export function inferSuggestions({ habits = [], phone, hidden = {}, today, settings = {} }) {
+  const days = Array.from({ length: 14 }, (_, i) => phone?.days?.[keyBack(today, i)])
+  if (!days.some(d => d?.available)) return []
+  const apps = phone.apps || {}
+  const msOn = (d, pkg) => d?.apps?.[pkg]?.ms || 0
+  const total = pkg => days.reduce((t, d) => t + msOn(d, pkg), 0)
+  const watched = new Set(habits.filter(h => h.autoApp).map(h => h.autoApp))
+  const seen = [...new Set(days.flatMap(d => Object.keys(d?.apps || {})))].filter(p => total(p) > 0 && !apps[p]?.self && !watched.has(p))
+  const top = cat => seen.filter(p => catOf(p, apps[p]?.label) === cat).sort((a, b) => total(b) - total(a))[0]
+  const out = [], used = new Set()
+
+  for (const h of habits) {
+    if (h.auto) continue
+    const r = ruleFor(h.name)
+    let patch = null, setGoal
+    if (r?.kind === 'app') { const p = top(r.cat); if (p) patch = { auto: 'app', autoApp: p, autoMin: APP_CATS[r.cat].min } }
+    else if (r?.kind === 'limit') {
+      const p = r.app ? seen.find(x => (apps[x]?.label || x).toLowerCase().includes(r.app) || x.includes(r.app)) : top('social')
+      if (p) patch = { auto: 'limit', autoApp: p, autoMin: 30 }
+    } else if (r?.kind === 'screen') {
+      patch = { auto: 'screen' }
+      if (!(settings.screenGoal > 0)) {
+        const av = days.slice(0, 7).filter(d => d?.available && d.totalMs > 0)
+        if (!av.length) patch = null
+        else setGoal = Math.max(15, Math.round((av.reduce((t, d) => t + d.totalMs, 0) / av.length / M) * 0.8 / 15) * 15)
+      }
+    }
+    else if (r?.kind === 'meditate') patch = { auto: 'meditate' }
+    else if (r?.kind === 'sleep') patch = { auto: 'sleep', autoHours: r.hours || settings.sleepTarget || 8 }
+    else if (r?.kind === 'wake') patch = { auto: 'wake', autoTime: r.time }
+    else if (r?.kind === 'off') patch = { auto: 'off', autoTime: r.time }
+    else if (r?.kind === 'night') patch = { auto: 'night' }
+    if (!patch || (patch.autoApp && used.has(patch.autoApp))) continue
+    const key = `infer:${h.id}:${patch.auto}:${patch.autoApp || ''}`
+    if (patch.autoApp) used.add(patch.autoApp)
+    if (hidden[key]) continue
+    const goal = setGoal || settings.screenGoal
+    out.push({ key, habitId: h.id, title: `Track “${h.name}” automatically?`, text: TEXT[patch.auto](patch, apps, goal), patch, ...(setGoal ? { setGoal } : {}) })
+  }
+
+  const spots = []
+  for (const p of seen) {
+    const cat = catOf(p, apps[p]?.label)
+    if (!cat || cat === 'social' || used.has(p) || hidden[`infer:new:${p}`]) continue
+    const n = days.slice(0, 7).filter(d => msOn(d, p) >= 10 * M).length
+    if (n < 5) continue
+    const c = APP_CATS[cat], label = labelOf(apps, p)
+    const first = days.findLastIndex(d => msOn(d, p) > 0) // history starts at first use, so filled-in days count
+    const add = { name: label, icon: c.icon, color: c.color, auto: 'app', autoApp: p, autoMin: c.min, created: keyBack(today, first) }
+    spots.push({ n, s: { key: `infer:new:${p}`, title: `You used ${label} ${n} of 7 days. Track it?`, text: TEXT.app(add, apps), add } })
+  }
+  return [...out, ...spots.sort((a, b) => b.n - a.n).map(x => x.s)]
+}
