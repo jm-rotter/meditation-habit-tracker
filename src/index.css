@@ -1069,3 +1069,18 @@ button.ag-item { border-radius: 12px; }
 .stuck-btns { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .55rem; }
 .stuck-btns .chip { min-height: 40px; }
 .stuck-btns .link { min-height: 40px; margin-left: auto; }
+
+/* feature: q-week-plan */
+.wk-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: .3rem; margin: .1rem 0 .6rem; }
+.wk-day { display: flex; flex-direction: column; align-items: center; gap: .25rem; padding: .4rem 0 .35rem; min-height: 40px; border-radius: 12px; border: 1px solid transparent; background: var(--track); color: var(--text); font: inherit; }
+.wk-day.on { border-color: var(--accent); }
+.wk-name { font-size: .72rem; color: var(--muted); }
+.wk-bar { width: 12px; height: 34px; border-radius: 6px; background: var(--track); display: flex; align-items: flex-end; overflow: hidden; }
+.wk-bar i { display: block; width: 100%; background: var(--accent); border-radius: 6px; min-height: 0; }
+.wk-day.over .wk-bar i { background: var(--accent2); }
+.wk-n { font-size: .78rem; font-variant-numeric: tabular-nums; }
+.wk-spread { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin: 0 0 .6rem; }
+.wk-moves { list-style: none; margin: .4rem 0; padding: 0; display: grid; gap: .35rem; }
+.wk-moves li { display: flex; justify-content: space-between; gap: .6rem; font-size: .9rem; }
+.wk-moves li span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-moves li span:last-child { color: var(--muted); white-space: nowrap; }
