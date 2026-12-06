@@ -1,63 +1,42 @@
-// Evening shutdown planner (pure, no React): what each decision on a leftover task changes,
-// and which tasks to offer as tomorrow's top 3. Used by Shutdown.jsx and tests/shutdown.test.mjs.
-import { planSuggestions, plusDays, snoozePatch } from './taskDates.js'
-
-export const KINDS = ['tomorrow', 'day', 'someday', 'done', 'delete']
-/** decisions that keep the task but take it off today */
-export const isMove = d => !!d && ['tomorrow', 'day', 'someday'].includes(d.kind)
+// Close the day (pure, no React): what happens to each leftover task, tomorrow's top 3 and the day's
+// running summary. Used by Shutdown.jsx and tests/shutdown.test.mjs.
+import { bucketOf, nextDue, planSuggestions, plusDays, snoozePatch } from './taskDates.js'
 
 /**
- * The change one decision makes: a task patch, 'done' / 'delete' (the caller completes or removes
- * the task), or null when the decision is not allowed (someday on a repeating task, a bad day).
- *  tomorrow: same as "move to tomorrow" (snoozePatch)
- *  day:      planned for that day; a due date that is today or overdue moves with it
- *  someday:  no plan, no due date, no time (never for repeating tasks: they need a due date)
+ * Everything "Close the day" does to today's leftovers. overrides = { [taskId]: 'someday' | 'drop' }.
+ *  default:  moves to tomorrow (snoozePatch); a repeating task that is due skips to its next occurrence
+ *  someday:  no plan, no due date, no time (repeating tasks need a due date, so they take the default)
+ *  drop:     deleted
+ * Returns { patches: [{ id, patch }], drops: [id], counts: { moved, deleted } }.
  */
-export function decisionPatch(task, decision, today) {
-  if (!task || !decision) return null
-  switch (decision.kind) {
-    case 'tomorrow': return snoozePatch(task, today)
-    case 'day': {
-      const day = decision.day
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '') || day <= today) return null
-      const p = { today: day }
-      if (task.due && task.due <= today) p.due = day
-      return p
-    }
-    case 'someday': return task.repeat ? null : { today: null, due: null, time: null }
-    case 'done': return 'done'
-    case 'delete': return 'delete'
-    default: return null
-  }
-}
-
-/** decisions that would actually do something, as [task, decision, patch] (skips undecided/refused) */
-export function planShutdown(tasks, decisions, today) {
-  const out = []
+export function closeDay(tasks = [], today, overrides = {}) {
+  const patches = [], drops = []
   for (const t of tasks) {
-    const d = decisions[t.id], p = decisionPatch(t, d, today)
-    if (p) out.push([t, d, p])
+    if (t.done || bucketOf(t, today) !== 'today') continue
+    const o = overrides[t.id]
+    if (o === 'drop') { drops.push(t.id); continue }
+    let patch
+    if (o === 'someday' && !t.repeat) patch = { today: null, due: null, time: null }
+    else if (t.repeat && t.due && t.due <= today) patch = { due: nextDue(t.repeat, t.due, today), today: null }
+    else patch = snoozePatch(t, today)
+    patches.push({ id: t.id, patch })
   }
-  return out
+  return { patches, drops, counts: { moved: patches.length, deleted: drops.length } }
 }
 
-/** counts for the toast and the "Day closed" summary */
-export function shutdownCounts(plan) {
-  const c = { moved: 0, done: 0, deleted: 0 }
-  for (const [, d] of plan) c[d.kind === 'done' ? 'done' : d.kind === 'delete' ? 'deleted' : 'moved']++
-  return c
-}
-
-/** adds (sign 1) or takes away (sign -1) one shutdown's counts from the day's running sum; never below 0 */
-export function mergeCounts(prev, add, sign = 1) {
+/** adds one close's counts to the day's running sum */
+export function mergeCounts(prev, add) {
   const out = {}
-  for (const k of ['moved', 'done', 'deleted', 'planned']) out[k] = Math.max(0, ((prev && prev[k]) || 0) + sign * ((add && add[k]) || 0))
+  for (const k of ['moved', 'deleted', 'planned']) out[k] = (prev?.[k] || 0) + (add?.[k] || 0)
   return out
 }
 
-/** '2 moved · 1 done' for the toast and the sheet */
-export const countsText = ({ moved = 0, done = 0, deleted = 0 }) =>
-  [moved && `${moved} moved`, done && `${done} done`, deleted && `${deleted} deleted`].filter(Boolean).join(' · ')
+/** the settings to save when the day is closed: a second close on the same day adds to the first one's numbers */
+export function closeSum(settings, today, counts) {
+  const base = settings?.taskShutdown === today ? settings.taskShutdownSum : null
+  return { taskShutdown: today, taskShutdownSum: mergeCounts(base, counts) }
+}
+
 /** 'You finished 3, moved 2 and planned 3 for tomorrow.' (parts that are 0 are left out) */
 export function closedLine(done, moved, planned) {
   const p = [done && `finished ${done}`, moved && `moved ${moved}`, planned && `planned ${planned} for tomorrow`].filter(Boolean)
@@ -65,14 +44,17 @@ export function closedLine(done, moved, planned) {
   return `You ${p.length > 1 ? p.slice(0, -1).join(', ') + ' and ' + p.at(-1) : p[0]}. Rest well.`
 }
 
+export const TOP = 3
+
 /**
- * Candidates for tomorrow's top 3: tasks just moved to tomorrow first (in the order given), then
- * planSuggestions for tomorrow. Open tasks only, each once.
+ * Tomorrow's top 3, given the tasks as they will be once the leftovers are sorted: picks = planSuggestions
+ * for tomorrow that are not on it yet, load = open tasks already on tomorrow, preselected = enough of the
+ * best picks to make 3 (none when tomorrow is already full). exclude = ids already decided tonight (the leftovers).
  */
-export function tomorrowPicks(tasks = [], today, movedIds = []) {
-  const by = new Map(tasks.map(t => [t.id, t])), seen = new Set(), out = []
-  const add = t => { if (t && !t.done && !seen.has(t.id)) { seen.add(t.id); out.push(t) } }
-  movedIds.forEach(id => add(by.get(id)))
-  planSuggestions(tasks, plusDays(today, 1)).forEach(add)
-  return out
+export function tomorrowPlan(tasks = [], today, exclude = []) {
+  const tmr = plusDays(today, 1), skip = new Set(exclude)
+  const on = t => !t.done && bucketOf(t, tmr) === 'today'
+  const load = tasks.filter(on).length
+  const picks = planSuggestions(tasks.filter(t => !on(t) && !skip.has(t.id)), tmr)
+  return { picks, load, preselected: picks.slice(0, Math.max(0, TOP - load)).map(t => t.id) }
 }

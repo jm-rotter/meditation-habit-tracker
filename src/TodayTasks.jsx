@@ -23,7 +23,7 @@ const ANY_MAX = 7, SHOW_PAST = 2
  * under "Any time". Each thing once. Tap a time to move it. `cal` is useCalendarEvents(today) from Home.
  */
 export default function TodayTasks({ go, startFocus, now, cal }) {
-  const { tasks, settings, sleep, updateTask, restoreTasks } = useData()
+  const data = useData(), { tasks, settings, sleep, updateTask, restoreTasks } = data
   const { toast } = useUX()
   const act = useTaskAct()
   const focusOn = useFocusOn(startFocus)
@@ -43,7 +43,7 @@ export default function TodayTasks({ go, startFocus, now, cal }) {
   const list = tasks.filter(t => !t.done && bucketOf(t, today) === 'today').sort(todayOrder(today))
   const doneToday = tasks.filter(t => completionsOf(t).some(ts => keyOf(new Date(ts)) === today))
   const closed = settings.taskShutdown === today // evening shutdown done (Shutdown.jsx)
-  const nudge = dayClose(new Date(now), tasks, settings.taskShutdown, dismissed)
+  const nudge = dayClose(new Date(now), data, settings.taskShutdown, dismissed)
   const wrapDue = !closed && h >= 18 && list.length > 0
   const showWrap = wrapDue && !nudge.show // the nudge line is the entry point until dismissed
   const dismissNudge = () => { try { localStorage.setItem(DISMISS_KEY, today) } catch { /* private mode */ } setDismissed(today) }
@@ -97,7 +97,7 @@ export default function TodayTasks({ go, startFocus, now, cal }) {
 
       {nudge.show && (
         <div className="row-item day-nudge">
-          <button type="button" className="day-nudge-main" onClick={() => setShutting(true)}><span aria-hidden="true">🌙</span> {nudge.label}</button>
+          <button type="button" className="day-nudge-main" onClick={() => setShutting(true)}><span aria-hidden="true">🌙</span> {nudge.label}{'\u00a0'}· <b>{nudge.action}</b></button>
           <button type="button" className="icon-btn sm" onClick={dismissNudge} aria-label="Hide for today"><Icon name="x" size={16} /></button>
         </div>
       )}
@@ -107,7 +107,7 @@ export default function TodayTasks({ go, startFocus, now, cal }) {
           <div className="ritual-head"><span className="ritual-emoji">🌙</span><div className="grow"><b>Wrap up the day</b>
             <div className="muted small">{doneToday.length ? `You finished ${doneToday.length}: ${names(doneToday)}.` : 'Nothing checked off today. That’s okay; tomorrow is a fresh page.'}</div></div></div>
           <div className="btn-row sd-wrap-btns">
-            <button className="primary small-btn" onClick={() => setShutting(true)}>Shut down the day</button>
+            <button className="primary small-btn" onClick={() => setShutting(true)}>Close the day</button>
             <button className="ghost small-btn" onClick={() => act('snooze', list)}><Icon name="moon" size={15} /> Move {list.length} unfinished to tomorrow</button>
           </div>
         </div>
@@ -120,7 +120,7 @@ export default function TodayTasks({ go, startFocus, now, cal }) {
             {list.length > 0 && <button className="link small" onClick={() => setShutting(true)}>Decide the {list.length} still on today</button>}</div></div>
         </div>
       )}
-      {shutting && <Shutdown list={list} today={today} onClose={() => setShutting(false)} />}
+      {shutting && <Shutdown today={today} onClose={() => setShutting(false)} />}
 
       {allDay.length > 0 && <p className="dl-allday"><Icon name="calendar" size={15} /><span className="dl-ev-title"><span className="muted">All day ·</span> {allDay.map(i => i.title).join(', ')}</span></p>}
       {line.length > 0 && (
