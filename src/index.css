@@ -1068,3 +1068,9 @@ button.dl-time:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .qa-cmd span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qa-cmd svg { flex: none; }
 .qa-preview { min-width: 0; }
+
+/* feature: q-sleep-auto */
+.sleep-line { display: flex; align-items: center; gap: .5rem; margin-top: .8rem; padding-left: .2rem; font-size: .9rem; }
+.sleep-line .sleep-moon { font-size: 1.05rem; }
+.sleep-line-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.sleep-line .link { min-height: 44px; min-width: 44px; padding: 0; font-size: .95rem; text-align: right; }

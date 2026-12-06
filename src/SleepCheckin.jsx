@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useData } from './data.jsx'
 import { useUX, haptic } from './ux.jsx'
 import { addDays, dayKey, parseKey } from './store.js'
-import { fromClock, clockOf, fmtSleep, fmtTime, needsCheckin } from './sleepLog.js'
+import { fromClock, clockOf, fmtSleep, fmtTime, needsCheckin, autoLine } from './sleepLog.js'
 import { guessNight } from './sleepGuess.js'
 import Icon from './Icon.jsx'
 
@@ -26,21 +26,49 @@ export function SleepTimes({ day, initial, onSave, onCancel, saveLabel = 'Save' 
   )
 }
 
-/** Morning check-in on Today: confirm the best guess (phone, else your usual night) in one tap, or adjust it. */
+/** Morning check-in on Today. A confident phone guess saves itself and shows one line until noon (with Fix);
+ *  anything else asks: confirm the best guess (phone, else your usual night) in one tap, or adjust it. */
 export default function SleepCheckin() {
   const { sleep, phone, settings, updateSettings, setSleepEntry } = useData()
   const { toast } = useUX()
   const [adjust, setAdjust] = useState(false)
-  const today = dayKey()
-  if (!needsCheckin(sleep, today, new Date().getHours(), settings.sleepSkip)) return null
+  const today = dayKey(), hour = new Date().getHours()
+  const ask = needsCheckin(sleep, today, hour, settings.sleepSkip)
   const prev = dayKey(addDays(parseKey(today), -1))
-  const est = guessNight({ prevDay: phone?.days?.[prev], day: phone?.days?.[today], sleep, today })
+  const est = ask ? guessNight({ prevDay: phone?.days?.[prev], day: phone?.days?.[today], sleep, today }) : null
+  const sure = est?.confident ? est : null
+
+  // save a confident guess once per night; marking the day keeps a removed night from coming back
+  useEffect(() => {
+    if (!sure) return
+    setSleepEntry(today, { bed: sure.bed, wake: sure.wake, ms: sure.ms, source: 'auto', confirmed: true })
+    updateSettings({ sleepSkip: today })
+  }, [sure?.bed, sure?.wake, today]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const line = autoLine(sleep, today, hour)
+  if (!line && (!ask || sure)) return null
 
   const save = (r, source) => {
+    const was = sleep[today] || null
     setSleepEntry(today, { bed: r.bed, wake: r.wake, ms: r.ms, source, confirmed: true })
     haptic(); setAdjust(false)
-    toast(`Logged ${fmtSleep(r.ms)} of sleep`, { icon: '🌙', action: { label: 'Undo', onClick: () => setSleepEntry(today, null) } })
+    toast(`${was ? 'Updated to' : 'Logged'} ${fmtSleep(r.ms)} of sleep`, { icon: '🌙', action: { label: 'Undo', onClick: () => setSleepEntry(today, was) } })
   }
+
+  if (line && !adjust) return (
+    <div className="sleep-line">
+      <span className="sleep-moon" aria-hidden="true">🌙</span>
+      <span className="grow sleep-line-text">Slept {fmtSleep(line.ms)} <span className="muted">· {fmtTime(line.bed)}–{fmtTime(line.wake)}</span></span>
+      <button type="button" className="link" onClick={() => setAdjust(true)} aria-label="Fix last night's sleep">Fix</button>
+    </div>
+  )
+  if (line) return (
+    <div className="card sleep-card" role="group" aria-label="Fix last night's sleep">
+      <b>Fix last night's sleep</b>
+      <SleepTimes day={today} initial={line} saveLabel="Update" onSave={r => save(r, 'manual')} onCancel={() => setAdjust(false)} />
+    </div>
+  )
+
   const skip = () => {
     const was = settings.sleepSkip
     updateSettings({ sleepSkip: today })
