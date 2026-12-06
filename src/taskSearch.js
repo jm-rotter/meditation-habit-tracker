@@ -30,13 +30,14 @@ export function searchTasks(tasks, q) {
  * Finished work grouped by day, newest first: [[dayKey, [{ t, ts, past }]]].
  * A completed task appears once at its doneAt (past: false, it's the live task). Repeating tasks keep
  * earlier completions in `completions`; those appear as past: true (read-only history). Timestamps
- * after `today` (clock changes) are shown under today. `limit` caps the number of entries.
+ * after `today` (clock changes) are shown under today. `limit` caps the number of entries; `before` (a day
+ * key) keeps only completions from before that day.
  */
-export function logbook(tasks, today = keyOf(), limit = Infinity) {
+export function logbook(tasks, today = keyOf(), limit = Infinity, before = null) {
   const all = []
   for (const t of tasks) {
     const live = t.done && t.doneAt ? t.doneAt : null
-    for (const ts of new Set(completionsOf(t))) if (ts) all.push({ t, ts, past: ts !== live })
+    for (const ts of new Set(completionsOf(t))) if (ts && !(before && keyOf(new Date(ts)) >= before)) all.push({ t, ts, past: ts !== live })
   }
   all.sort((a, b) => b.ts - a.ts)
   const groups = new Map()
@@ -48,8 +49,9 @@ export function logbook(tasks, today = keyOf(), limit = Infinity) {
   }
   return [...groups]
 }
-/** total entries logbook() would return without a limit */
-export const logbookSize = tasks => tasks.reduce((n, t) => n + new Set(completionsOf(t).filter(Boolean)).size, 0)
+/** total entries logbook() would return without a limit (same `before`) */
+export const logbookSize = (tasks, before = null) =>
+  tasks.reduce((n, t) => n + new Set(completionsOf(t).filter(ts => ts && !(before && keyOf(new Date(ts)) >= before))).size, 0)
 
 /** 'Today', 'Yesterday', else 'Friday · 4 Dec' (year added when not this year) */
 export function logDay(k, today = keyOf()) {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useData } from './data.jsx'
 import { Empty, Sheet } from './ui.jsx'
-import { bucketOf, completedBetween, dateOf, daysAgoTs, dayFor, fmtTime, keyOf, plusDays, priorityOrder, todayOrder } from './taskDates.js'
+import { bucketOf, dateOf, dayFor, fmtTime, keyOf, plusDays, priorityOrder, todayOrder } from './taskDates.js'
 import { TaskItem } from './TaskItem.jsx'
 import { useFocusOn, useRoundsByTask, useTaskAct } from './taskHooks.js'
 import { QuickAddInput } from './QuickAdd.jsx'
@@ -113,8 +113,9 @@ export default function Tasks({ startFocus }) {
       if (k > horizon) later.push(t)
       else { if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t) }
     }
-    const doneToday = done.filter(t => t.doneAt && keyOf(new Date(t.doneAt)) === today)
-    return { tags, b, groups: [...groups], later, pick, logN: logbookSize(pick), doneToday }
+    // finished today stays inline under Today (repeating ones as past rows); the logbook holds what came before
+    const doneToday = logbook(pick, today).find(([k]) => k === today)?.[1] || []
+    return { tags, b, groups: [...groups], later, pick, logN: logbookSize(pick, today), doneToday }
   }, [tasks, tag, today])
   const tagRow = (
     <div className="chips tag-filter" role="group" aria-label="Filter by tag" style={{ flex: 1, minWidth: 0, margin: 0, paddingBottom: '.2rem' }}>
@@ -122,10 +123,9 @@ export default function Tasks({ startFocus }) {
     </div>
   )
   const load = usePlanLoad(d.pick, today) // follows the tag filter, like the counts beside it
-  const log = useMemo(() => (doneN ? logbook(d.pick, today, doneN) : []), [d.pick, today, doneN])
+  const log = useMemo(() => (doneN ? logbook(d.pick, today, doneN, today) : []), [d.pick, today, doneN])
   const week = useMemo(() => weekLoad(d.pick, today, settings.focusLen), [d.pick, today, settings.focusLen])
   const moves = useMemo(() => spreadWeek(d.pick, today, { focusLen: settings.focusLen }), [d.pick, today, settings.focusLen])
-  const doneWeek = useMemo(() => completedBetween(tasks, daysAgoTs(7)), [tasks])
   const counts = { Today: d.b.today.length, Upcoming: d.b.upcoming.length, Anytime: d.b.anytime.length }
 
   const row = (t, extra = {}) => <TaskItem key={t.id} t={t} today={today} rounds={rounds[t.id] || 0} act={act} onOpen={setEdit} {...extra} />
@@ -176,7 +176,7 @@ export default function Tasks({ startFocus }) {
       {!q && <>
       {view === 'Today' && <>
         {tasks.length > 0 && <div className="tv-head">
-          <span className="muted small">{d.b.today.length ? `${d.b.today.length} to do` : 'Nothing left'}{d.doneToday.length ? ` · ${d.doneToday.length} done today` : ''} · {doneWeek} this week{load.leftRounds > 0 ? ` · ~${span(load.leftMin)} planned` : ''}</span>
+          <span className="muted small">{d.b.today.length ? `${d.b.today.length} to do` : 'Nothing left'}{d.doneToday.length ? ` · ${d.doneToday.length} done` : ''}{load.leftRounds > 0 ? ` · ~${span(load.leftMin)} planned` : ''}</span>
         </div>}
         {d.b.today.length === 0 && <>
           <Empty emoji={d.doneToday.length ? '🎉' : '🌤️'} title={d.doneToday.length ? 'Today is done' : tasks.length ? 'A clear day' : 'No tasks yet'}
@@ -184,7 +184,7 @@ export default function Tasks({ startFocus }) {
           <div className="btn-row"><button type="button" className="primary grow" onClick={() => { setAddText(''); setAdding({ today }) }}>Add task for today</button></div>
         </>}
         <div className="tlist">{d.b.today.map(t => row(t, { hideDay: today, onFocus: focusOn }))}</div>
-        {d.doneToday.length > 0 && <div className="tlist done-today">{d.doneToday.map(t => row(t, { hideDay: today }))}</div>}
+        {d.doneToday.length > 0 && <div className="tlist done-today">{d.doneToday.map(e => (e.past ? <PastRow key={`${e.t.id}-${e.ts}`} t={e.t} ts={e.ts} /> : row(e.t, { hideDay: today })))}</div>}
       </>}
 
       {view === 'Upcoming' && <>
