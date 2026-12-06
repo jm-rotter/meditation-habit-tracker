@@ -25,3 +25,6 @@ dist-ssr
 
 # Private release signing material (never commit)
 /signing/
+
+# UI smoke-test screenshots
+/.screens/

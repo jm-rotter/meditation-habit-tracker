@@ -1,0 +1,113 @@
+// UI smoke test: renders every main screen at phone size in dark and light themes with seeded
+// data, saves screenshots to .screens/, and fails if the app throws or logs an error.
+//
+//   node --experimental-websocket scripts/screens.mjs            (builds first unless --no-build)
+//
+// Needs Google Chrome or Chromium on PATH. Used by scripts/check.sh and by review agents.
+import { spawn, spawnSync } from 'node:child_process'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const OUT = '.screens', PORT = 4318, BASE = `http://localhost:${PORT}/meditation-habit-tracker/`
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+const browser = ['google-chrome', 'chromium', 'chromium-browser'].find(b => spawnSync('which', [b]).status === 0)
+if (!browser) { console.log('screens: no Chrome/Chromium found, skipping'); process.exit(0) }
+if (typeof WebSocket === 'undefined') { console.error('screens: run with node --experimental-websocket (or Node 22+)'); process.exit(1) }
+if (!process.argv.includes('--no-build')) spawnSync('npm', ['run', 'build'], { stdio: 'inherit' })
+mkdirSync(OUT, { recursive: true })
+
+const preview = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' })
+const procs = [preview]
+const done = code => { procs.forEach(p => p.kill()); process.exit(code) }
+process.on('SIGINT', () => done(130))
+
+// ---- seed data: a realistic user a few weeks in ----
+const key = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+const now = Date.now()
+const doneOn = keys => Object.fromEntries(keys.map(k => [k, true]))
+const SEED = {
+  'ch.habits': [
+    { id: 'h1', name: 'Meditate', icon: '🧘', color: '#7ee0c3', auto: 'meditate', created: key(-40), done: {} },
+    { id: 'h2', name: 'Evening stretch', icon: '🌿', color: '#ff9eb5', created: key(-40), done: doneOn([0, -1, -2, -4, -5, -7, -8].map(key)), remind: '21:00' },
+    { id: 'h3', name: 'Run', icon: '🏃', color: '#ffcf7a', created: key(-40), schedule: { type: 'days', days: [1, 3, 5] }, done: doneOn([-2, -4, -7, -9].map(key)) },
+    { id: 'h4', name: 'Call a friend', icon: '📞', color: '#8ab4ff', created: key(-40), schedule: { type: 'weekly', count: 2 }, done: doneOn([-1, -3].map(key)) },
+  ],
+  'ch.tasks': [
+    { id: 't1', title: 'Finish the project proposal', urgent: true, important: true, due: key(-1), done: false, created: now - 9e7, est: 3, subtasks: [{ id: 's1', title: 'Outline', done: true }, { id: 's2', title: 'Draft', done: false }], tags: ['work'] },
+    { id: 't2', title: 'Call the dentist', urgent: true, important: false, due: key(0), time: '15:30', done: false, created: now - 8e7 },
+    { id: 't3', title: 'Morning pages', important: true, due: key(0), repeat: { every: 'day' }, done: false, created: now - 7e7, tags: ['self'] },
+    { id: 't4', title: 'Gym', important: true, due: key(2), time: '07:00', repeat: { every: 'week', days: [1, 3, 5] }, done: false, created: now - 4e7 },
+    { id: 't5', title: 'Read “Deep Work”', important: true, done: false, created: now - 1e7 },
+    { id: 't6', title: 'Reply to Sam', urgent: true, done: true, doneAt: now - 3600e3, created: now - 9e7 },
+  ],
+  'ch.sessions': [1, 2, 3, 5, 6].map(i => ({ id: `m${i}`, date: key(-i), ts: now - i * 864e5, minutes: 10, title: 'Breath basics', kind: 'guided', completed: true })),
+  'ch.focus': [1, 2, 4].map(i => ({ id: `f${i}`, date: key(-i), ts: now - i * 864e5, minutes: 25, label: 'Finish the project proposal', taskId: 't1', completed: true })),
+  'ch.moods': { [key(-1)]: 4, [key(-2)]: 3, [key(-3)]: 4, [key(-5)]: 2 },
+  'ch.journal': [{ id: 'j1', date: key(-1), ts: now - 864e5, prompt: 'What went well today?', text: 'Got the outline done and went for a run.', mood: 4 }],
+}
+
+// ---- tiny CDP client ----
+async function run(theme) {
+  const port = theme === 'dark' ? 9334 : 9335
+  const chrome = spawn(browser, ['--headless=new', `--remote-debugging-port=${port}`, '--no-first-run', '--no-sandbox', `--user-data-dir=${join(tmpdir(), `ch-screens-${theme}-${process.pid}`)}`, 'about:blank'], { stdio: 'ignore' })
+  procs.push(chrome)
+  let tabs
+  for (let i = 0; i < 40 && !tabs; i++) { await sleep(250); tabs = await fetch(`http://127.0.0.1:${port}/json`).then(r => r.json()).catch(() => null) }
+  const ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl)
+  await new Promise(r => ws.addEventListener('open', r))
+  let id = 0; const pend = {}, problems = []
+  ws.addEventListener('message', e => {
+    const m = JSON.parse(e.data)
+    if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id] }
+    if (m.method === 'Runtime.exceptionThrown') problems.push(`exception: ${m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text}`.slice(0, 300))
+    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') problems.push(`console.error: ${JSON.stringify(m.params.args.map(a => a.value ?? a.description))}`.slice(0, 300))
+  })
+  const send = (method, params = {}) => new Promise(r => { pend[++id] = r; ws.send(JSON.stringify({ id, method, params })) })
+  const ev = async expr => (await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value
+  const shot = async name => {
+    await sleep(400)
+    const h = await ev('Math.max(document.documentElement.scrollHeight, 844)')
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: h, deviceScaleFactor: 1, mobile: true }); await sleep(250)
+    const r = await send('Page.captureScreenshot', { format: 'png' })
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
+    writeFileSync(join(OUT, `${name}-${theme}.png`), Buffer.from(r.result.data, 'base64'))
+  }
+  const tab = name => ev(`(() => { const b = [...document.querySelectorAll('.tabbar button')].find(b => b.textContent.includes(${JSON.stringify(name)})); b?.click(); return !!b })()`)
+  const seg = name => ev(`(() => { const b = [...document.querySelectorAll('.segmented button, .seg button, [role=tablist] button')].find(b => b.textContent.trim() === ${JSON.stringify(name)}); b?.click(); return !!b })()`)
+
+  await send('Runtime.enable'); await send('Page.enable')
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
+  await send('Page.navigate', { url: BASE }); await sleep(1500)
+
+  // first run
+  await ev(`localStorage.clear(); localStorage.setItem('ch.settings', JSON.stringify({ theme: '${theme}' })); location.reload()`); await sleep(1800)
+  await shot('onboarding')
+  // seeded user
+  const seed = Object.entries({ ...SEED, 'ch.settings': { onboarded: true, name: 'Sam', theme, goals: ['focus', 'calm'] } }).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(JSON.stringify(v))});`).join('')
+  await ev(`localStorage.clear(); ${seed} location.reload()`); await sleep(2000)
+  await shot('today')
+  const screens = [['Habits', null, 'habits'], ['Habits', 'Journal', 'journal'], ['Focus', 'Focus', 'focus'], ['Focus', 'Tasks', 'tasks'], ['Mind', null, 'mind'], ['Insights', 'Week', 'insights-week'], ['Insights', 'Phone', 'insights-phone']]
+  for (const [t, s, name] of screens) {
+    if (!(await tab(t))) problems.push(`missing tab ${t}`)
+    await sleep(500)
+    if (s && !(await seg(s))) problems.push(`missing view ${t} → ${s}`)
+    await sleep(500)
+    await shot(name)
+  }
+  ws.close(); chrome.kill()
+  return problems
+}
+
+let failed = false
+try {
+  for (let i = 0; i < 40; i++) { if (await fetch(BASE).then(r => r.ok).catch(() => false)) break; await sleep(250) }
+  for (const theme of ['dark', 'light']) {
+    const problems = await run(theme)
+    console.log(`screens (${theme}): ${problems.length ? problems.length + ' problem(s)' : 'ok'}`)
+    problems.forEach(p => console.log('  ' + p))
+    if (problems.length) failed = true
+  }
+  console.log(`screenshots in ${OUT}/`)
+} catch (e) { console.error('screens:', e); failed = true }
+done(failed ? 1 : 0)
