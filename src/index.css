@@ -943,3 +943,10 @@ button.ag-item { border-radius: 12px; }
 /* feature: q-goal-blocks */
 .goal-enforce { display: flex; align-items: center; gap: .75rem; padding-left: calc(10px + .75rem); }
 .goal-holds .pick-row:last-child { border-bottom: 0; }
+
+/* feature: q-onboarding-goals */
+.ob-theme, .ob-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: .45rem; width: 100%; }
+.ob-text { width: 100%; min-height: 7rem; resize: none; padding: .85rem 1rem; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; line-height: 1.4; }
+.ob-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ob-chips .chip { min-height: 40px; }
+.ob-theme .chip { min-height: 40px; }

@@ -99,6 +99,12 @@ async function run(theme) {
   // first run
   await ev(`localStorage.clear(); localStorage.setItem('ch.settings', JSON.stringify({ theme: '${theme}' })); location.reload()`); await sleep(1800)
   await shot('onboarding')
+  const obClick = t => ev(`[...document.querySelectorAll('.onboard button')].find(b => b.textContent.includes(${JSON.stringify(t)}))?.click()`) // feature: q-onboarding-goals
+  await obClick('Get started'); await sleep(300)
+  await ev(`(() => { const t = document.querySelector('.ob-text'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, 'No Instagram before 11am. Meditate every morning. Be kinder to myself'); t.dispatchEvent(new Event('input', { bubbles: true })) })()`); await sleep(200)
+  await shot('onboarding-goals')
+  await obClick('Continue'); await sleep(300)
+  await shot('onboarding-confirm')
   // seeded user
   const seed = Object.entries({ ...SEED, 'ch.settings': { onboarded: true, name: 'Sam', theme, goals: ['focus', 'calm'] } }).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(JSON.stringify(v))});`).join('')
   await ev(`localStorage.clear(); ${seed} location.reload()`); await sleep(2000)
