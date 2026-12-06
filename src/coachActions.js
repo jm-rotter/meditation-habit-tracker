@@ -4,7 +4,7 @@
 // parseActions() runs each text through the same parsers, so dates and rules never come from the model.
 // Action: { type: 'task'|'habit'|'goal', label, payload, weak? } (weak = nothing matched; plain text as a task)
 import { buildTask } from './taskParse.js'
-import { splitLines } from './brainDump.js'
+import { splitPlan as splitLines } from './dayPlanParse.js'
 import { parseGoalDetailed, describeRule } from './goalParse.js'
 import { fmtDay, keyOf, repeatLabel } from './taskDates.js'
 

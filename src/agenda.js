@@ -10,8 +10,8 @@ const dayStart = k => dateOf(k).getTime()
 const atTime = (k, hm) => { const [h, m] = hm.split(':').map(Number); const d = dateOf(k); d.setHours(h, m, 0, 0); return d.getTime() }
 export const hmOf = ms => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}` }
 
-/** estimated length of a task in minutes: (est || 1) focus rounds, at least 15 */
-export const taskMinutes = (t, focusLen = 25) => Math.max(15, (Number(t.est) || 1) * (Number(focusLen) || 25))
+/** estimated length of a task in minutes: est focus rounds (at least 15), else its own length `mins` (from a day plan), else one round */
+export const taskMinutes = (t, focusLen = 25) => (!Number(t.est) && Number(t.mins) > 0 ? Number(t.mins) : Math.max(15, (Number(t.est) || 1) * (Number(focusLen) || 25)))
 
 /**
  * does this open task get a clock slot today? Due today with a time, or planned for today with a
