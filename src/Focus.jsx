@@ -11,6 +11,8 @@ import { useTaskOps } from './taskHooks.js'
 import { bucketOf, keyOf } from './taskDates.js'
 import { focusByTask, toggleSub, upNext } from './focusPick.js'
 import { planLoad } from './planLoad.js'
+import { parkedTitle, presetIndexFor, sessionSummary } from './focusSession.js'
+import FocusRecap from './FocusRecap.jsx'
 
 const PRESETS = [[25, 5], [50, 10], [90, 15]]
 const SOUNDS = [['none', '🔇 Silence'], ['mix:deep', '🎧 Deep focus'], ['rain', '🌧️ Rain'], ['stream', '💧 Stream'], ['brown', '🌑 Brown noise'], ['mix:cabin', '🏡 Rainy cabin']]
@@ -37,7 +39,7 @@ export function loadFocusRun() {
  * of each round and a lock-screen countdown shows the time left.
  */
 export function FocusRunner({ config, resume, onClose }) {
-  const { addFocus, addBlock, settings, blocker, tasks, updateTask } = useData()
+  const { addFocus, addBlock, addTask, settings, blocker, tasks, focus, updateTask } = useData()
   const { toast } = useUX()
   const taskOps = useTaskOps()
   const task = config.taskId ? tasks.find(t => t.id === config.taskId) : null
@@ -45,6 +47,11 @@ export function FocusRunner({ config, resume, onClose }) {
   const [st, setSt] = useState(() => resume
     ? { phase: resume.phase, round: resume.round, endAt: resume.endAt, pausedLeft: resume.pausedLeft ?? null }
     : { phase: 'focus', round: 1, endAt: Date.now() + config.focus * 60000, pausedLeft: null })
+  const [parked, setParked] = useState(() => resume?.parked ?? [])
+  const [startedAt] = useState(() => resume?.startedAt ?? Date.now())
+  const [parking, setParking] = useState(false)
+  const [thought, setThought] = useState('')
+  const [recap, setRecap] = useState(null)
   const [now, setNow] = useState(Date.now())
   const handled = useRef('')
   const blocking = isNative && config.block && blocker.enabled
@@ -62,31 +69,34 @@ export function FocusRunner({ config, resume, onClose }) {
 
   // persist so the session survives the app being closed; mirror state to the native alarm + blocker
   useEffect(() => {
-    localStorage.setItem(RUN_KEY, JSON.stringify({ config: { ...config, _resume: undefined }, ...st, saved: Date.now() }))
+    if (recap) return
+    localStorage.setItem(RUN_KEY, JSON.stringify({ config: { ...config, _resume: undefined }, ...st, parked, startedAt, saved: Date.now() }))
     const running = (st.phase === 'focus' || st.phase === 'break') && !paused
     if (running) focusTimer.schedule({ endAt: st.endAt, phase: st.phase, label: config.label || 'Focus', round: st.round, breakMin: st.phase === 'focus' ? config.brk : 0 })
     else focusTimer.cancel()
     if (isNative) nativeBlocker.setFocusUntil(blocking && running && st.phase === 'focus' ? st.endAt : 0)
-  }, [st]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [st, parked]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // sound + optional keep-awake
   useEffect(() => {
-    if (st.phase === 'focus' && !paused) playSound(config.sound, settings.ambientVolume); else stopAllLayers(1.5)
-  }, [st.phase, paused, st.round]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (st.phase === 'focus' && !paused && !recap) playSound(config.sound, settings.ambientVolume); else stopAllLayers(1.5)
+  }, [st.phase, paused, st.round, recap]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { keepAwake(!!settings.focusKeepAwake); return () => keepAwake(false) }, [settings.focusKeepAwake])
   useEffect(() => () => stopAllLayers(1), [])
 
   const logFocus = (seconds, completed, end = Date.now()) => {
     const minutes = Math.floor(seconds / 60)
-    if (minutes < 1) return
-    addFocus({ minutes, taskId: config.taskId || null, label: config.label, completed })
+    if (minutes < 1) return null
+    const entry = { minutes, taskId: config.taskId || null, label: config.label, completed }
+    addFocus(entry)
     addBlock({ cat: 'Work / Study', start: end - seconds * 1000, end, note: `Focus: ${config.label}` })
+    return entry
   }
   const chime = endAt => { if (Date.now() - endAt < 5000 && document.visibilityState === 'visible') { bell(0.8); haptic(200) } }
 
   // phase changes when time runs out; also catches up on anything that ended while away
   useEffect(() => {
-    if (paused || st.phase === 'ready' || now < st.endAt) return
+    if (recap || paused || st.phase === 'ready' || now < st.endAt) return
     const key = `${st.round}:${st.phase}:${st.endAt}`
     if (handled.current === key) return // never handle (and log) the same ending twice
     handled.current = key
@@ -99,7 +109,7 @@ export function FocusRunner({ config, resume, onClose }) {
       chime(st.endAt)
       setSt(s => ({ ...s, phase: 'ready' }))
     }
-  }, [now, st, paused]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [now, st, paused, recap]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const startRound = () => setSt(s => ({ phase: 'focus', round: s.round + 1, endAt: Date.now() + config.focus * 60000, pausedLeft: null }))
   const finishEarly = () => {
@@ -113,16 +123,26 @@ export function FocusRunner({ config, resume, onClose }) {
     ? { ...s, pausedLeft: null, endAt: Date.now() + s.pausedLeft * 1000 }
     : { ...s, pausedLeft: left }))
   const end = () => {
-    if (st.phase === 'focus') logFocus(config.focus * 60 - left, false)
+    const entry = st.phase === 'focus' ? logFocus(config.focus * 60 - left, false) : null
     localStorage.removeItem(RUN_KEY)
     focusTimer.cancel()
     if (isNative) nativeBlocker.setFocusUntil(0)
-    onClose()
+    const sum = sessionSummary({ focus: entry ? [...focus, { ...entry, ts: Date.now() }] : focus, startedAt, taskId: config.taskId || '' })
+    if (sum.minutes < 1 && !parked.length) onClose(); else setRecap(sum)
   }
-  useBack(true, end)
+  useBack(true, recap ? onClose : end)
+  const park = e => {
+    e.preventDefault()
+    const title = parkedTitle(thought)
+    if (!title) return
+    const t = addTask({ title, notes: `Parked during focus: ${config.label}`, urgent: false, important: false, due: null })
+    setParked(p => [...p, t.id]); setThought(''); setParking(false); haptic(10)
+    toast(`Parked: ${title.length > 28 ? title.slice(0, 27) + '…' : title}`, { icon: '📌' })
+  }
   const mm = Math.floor(left / 60), ss = left % 60
   const ready = st.phase === 'ready'
 
+  if (recap) return <FocusRecap summary={recap} task={task} parked={parked} onClose={onClose} />
   return (
     <div className={`focus-run ${st.phase === 'focus' ? 'focus' : 'break'}`}>
       <div className="player-top">
@@ -143,6 +163,13 @@ export function FocusRunner({ config, resume, onClose }) {
       {st.phase !== 'focus' && task && (taskDone
         ? <p className="focus-note">✅ “{task.title}” is done{task.repeat ? ' for now; it’s back on its next date' : ''}</p>
         : !task.done && <button className="ghost glass-btn focus-done-task" onClick={() => { taskOps.complete(task); setTaskDone(true) }}><Icon name="check" size={16} stroke={3} /> Mark “{task.title.length > 30 ? task.title.slice(0, 29) + '…' : task.title}” done</button>)}
+      {!ready && (parking
+        ? <form className="park-form" onSubmit={park}>
+          <input autoFocus value={thought} onChange={e => setThought(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setParking(false); setThought('') } }} maxLength={200} placeholder="What came to mind?" aria-label="Thought to park" />
+          <button type="submit" className="ghost glass-btn">Park</button>
+        </form>
+        : <button type="button" className="ghost glass-btn park-btn" onClick={() => setParking(true)}><Icon name="plus" size={16} stroke={3} /> Park a thought</button>)}
+      {parked.length > 0 && <p className="focus-note park-count" aria-live="polite">{parked.length} parked</p>}
       <div className="focus-controls">
         {ready
           ? <button className="primary big" onClick={startRound}><Icon name="play" size={18} fill stroke={0} /> Start round {st.round + 1}</button>
@@ -205,8 +232,8 @@ function PickRow({ on, onPick, title, sub, q }) {
 
 export default function Focus({ startFocus }) {
   const { tasks, focus, focusByDay, settings, updateSettings, blocker } = useData()
-  const [preset, setPreset] = useState(PRESETS.findIndex(p => p[0] === settings.focusLen) >= 0 ? PRESETS.findIndex(p => p[0] === settings.focusLen) : 0)
-  const [custom, setCustom] = useState(settings.focusLen)
+  const [preset, setPreset] = useState(() => presetIndexFor(settings.focusLen, PRESETS))
+  const [custom, setCustom] = useState(settings.focusLen || 25)
   const [taskId, setTaskId] = useState('')
   const [sound, setSound] = useState('mix:deep')
   const [block, setBlock] = useState(settings.focusBlock)

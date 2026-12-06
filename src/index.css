@@ -851,3 +851,21 @@ button.ag-item { border-radius: 12px; }
 .goal-week i.met { background: var(--accent); } .goal-week i.miss { background: color-mix(in srgb, var(--q-do) 70%, transparent); }
 .goal-actions { display: flex; justify-content: flex-end; gap: .4rem; }
 .goal-actions .icon-btn.sm { width: 40px; height: 40px; }
+
+/* feature: q-focus-park-recap */
+.park-btn { min-height: 44px; padding: .55rem 1.2rem; border-radius: 999px; display: inline-flex; align-items: center; gap: .4rem; margin-bottom: .6rem; }
+.park-form { display: flex; gap: .5rem; width: 100%; max-width: 420px; margin-bottom: .6rem; }
+.park-form input { flex: 1; min-width: 0; min-height: 44px; padding: .55rem 1rem; border-radius: 999px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.12); color: #fff; font: inherit; outline: none; }
+.park-form input::placeholder { color: rgba(255,255,255,.65); }
+.park-form button { min-height: 44px; padding: .55rem 1.2rem; border-radius: 999px; }
+.park-count { margin: -.2rem 0 .6rem; }
+.focus-run.recap { justify-content: space-between; }
+.recap-body { width: 100%; max-width: 420px; text-align: center; }
+.recap-title { font-family: ui-serif, Georgia, serif; font-size: 2.2rem; font-weight: 500; margin: 0 0 .3rem; }
+.recap-line { font-size: 1.1rem; margin: 0 0 .5rem; }
+.recap-h { margin: 1.4rem 0 .5rem; font-size: .95rem; font-weight: 600; opacity: .85; text-align: left; }
+.recap-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.recap-list li { display: flex; align-items: center; gap: .45rem; text-align: left; padding: .4rem .5rem .4rem .9rem; border-radius: 16px; background: rgba(255,255,255,.1); }
+.recap-list .grow { min-width: 0; overflow-wrap: anywhere; }
+.recap-list button { min-height: 40px; padding: .4rem .8rem; border-radius: 999px; flex: none; }
+.recap-planned { flex: none; padding: 0 .8rem; font-size: .85rem; opacity: .8; }

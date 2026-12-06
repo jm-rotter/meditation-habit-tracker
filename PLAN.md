@@ -59,3 +59,4 @@ fills it in before starting agents. Each agent reads `CLAUDE.md` plus its own se
 - [ ] Android CI green (if native changed)
 - [ ] release notes drafted
 | feat/q-goals | APPROVE (nits: AI rephrase not built (optional); sleep goals now wired to merged sleepLog) | merged; full gate green on 4600/9600; data.jsx/index.css conflicts resolved keeping both sides |
+| feat/q-focus-park-recap | APPROVE (nits: old run without startedAt undercounts recap; sparse empty recap) | merged; full gate green on 4600/9600; index.css conflict resolved keeping both sides |
