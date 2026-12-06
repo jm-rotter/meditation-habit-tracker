@@ -12,4 +12,6 @@ t('20 tasks show tags and search', () => { const f = chromeFlags(mk(20)); eq([f.
 t('20 tasks with a done one show logbook', () => eq(chromeFlags([...mk(19), { id: 'd', done: true }]).showLogbook, true))
 t('any tag reveals tags and logbook', () => eq(chromeFlags([{ id: '1', tags: ['work'] }, { id: '2', done: true }]), { showLogbook: true, showTags: true, showSearch: true }))
 t('empty tags array is not a tag', () => eq(chromeFlags([{ id: '1', tags: [] }]).showTags, false))
+t('recent done shows logbook under 20 tasks', () => eq(chromeFlags([{ id: 'd', done: true, doneAt: Date.now() - 864e5 }]).showLogbook, true))
+t('old done stays hidden under 20 tasks', () => eq(chromeFlags([{ id: 'd', done: true, doneAt: Date.now() - 30 * 864e5 }]).showLogbook, false))
 if (fail) process.exit(1); console.log('taskChrome ok')
