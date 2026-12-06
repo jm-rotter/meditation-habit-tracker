@@ -4,6 +4,9 @@ import { analyze, CATS, CAT_NAMES, fmtClock, fmtDur, fmtHour, isAttention } from
 import { APK_URL, RELEASES_URL, isFromPlay, isNative, phone as nativePhone } from './native.js'
 import { dayKey, parseKey } from './store.js'
 import { Chips, Ring, Sheet } from './ui.jsx'
+import { useUX, haptic } from './ux.jsx'
+import { parseGoal, describeRule } from './goalParse.js'
+import { suggestGoals, dismissUntil } from './goalSuggest.js'
 import Icon from './Icon.jsx'
 
 function AppIcon({ app }) {
@@ -49,7 +52,8 @@ function NeedAccess({ onGrant, checking }) {
 }
 
 export default function Phone({ openBlocker }) {
-  const { phone, mergePhone, setAppCategory, settings, updateSettings, minutesByDay, moods } = useData()
+  const { phone, mergePhone, setAppCategory, settings, updateSettings, minutesByDay, moods, goals, addGoal, removeGoal } = useData()
+  const { toast } = useUX()
   const [granted, setGranted] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -78,6 +82,19 @@ export default function Phone({ openBlocker }) {
   const sessionMinutes = minutesByDay
   const A = useMemo(() => analyze({ phoneDays: phone.days, apps: phone.apps, overrides: phone.overrides, n: range, sessionMinutes, moods, screenGoalMin: settings.screenGoal }),
     [phone, range, sessionMinutes, moods, settings.screenGoal])
+
+  const today0 = dayKey()
+  const tryGoals = useMemo(() => suggestGoals(phone.days, phone.apps, goals, today0, settings.goalSuggestHidden), [phone.days, phone.apps, goals, today0, settings.goalSuggestHidden])
+  const addSuggested = s => {
+    const rule = parseGoal(s.goalText, phone.apps)
+    const g = addGoal({ text: rule.text, rule }); haptic()
+    toast('Goal added', { icon: '🎯', action: { label: 'Undo', onClick: () => removeGoal(g.id) } })
+  }
+  const hideSuggested = s => {
+    const prev = settings.goalSuggestHidden?.[s.key]
+    updateSettings(st => ({ goalSuggestHidden: { ...st.goalSuggestHidden, [s.key]: dismissUntil(today0) } }))
+    toast('Hidden for 30 days', { icon: '🙈', action: { label: 'Undo', onClick: () => updateSettings(st => { const h = { ...st.goalSuggestHidden }; if (prev) h[s.key] = prev; else delete h[s.key]; return { goalSuggestHidden: h } }) } })
+  }
 
   const hasStored = Object.keys(phone.days).length > 0
   if (!isNative && !hasStored) return <NotAvailable />
@@ -151,6 +168,19 @@ export default function Phone({ openBlocker }) {
             ))}
           </div>
         </div>
+
+        {tryGoals.length > 0 && <>
+          <h2 className="section">Try a goal</h2>
+          <div className="card list-card">
+            {tryGoals.map(s => (
+              <div key={s.key} className="row-item goal-suggest">
+                <div className="grow"><div className="app-name">{s.headline}</div><div className="muted small">{describeRule(parseGoal(s.goalText, phone.apps))}</div></div>
+                <button type="button" className="chip on" onClick={() => addSuggested(s)}>Add goal</button>
+                <button type="button" className="icon-btn" aria-label={`Hide suggestion for ${s.app}`} onClick={() => hideSuggested(s)}><Icon name="x" size={16} /></button>
+              </div>
+            ))}
+          </div>
+        </>}
 
         <h2 className="section">Top apps</h2>
         <div className="card list-card">
