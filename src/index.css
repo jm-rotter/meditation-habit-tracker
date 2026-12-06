@@ -909,3 +909,6 @@ button.ag-item { border-radius: 12px; }
 .winddown .wd-text b { line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .winddown .wd-go { min-height: 40px; padding: 0 1rem; }
 .winddown .wd-x { width: 40px; height: 40px; flex: none; display: grid; place-items: center; background: none; border: 0; color: var(--muted); }
+/* feature: q-journal-prompts */
+.jp-row { align-items: center; gap: .5rem; flex-wrap: wrap; }
+.jp-text { flex: 1 1 12rem; min-width: 0; color: var(--muted, inherit); }
