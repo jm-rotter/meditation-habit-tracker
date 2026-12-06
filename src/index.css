@@ -1043,3 +1043,11 @@ button.ag-item { border-radius: 12px; }
 :root[data-theme='light'] .hg-tick { color: #fff; background: color-mix(in srgb, var(--c) 75%, #000); }
 :root[data-theme='light'] .hg-hit { box-shadow: 0 2px 8px rgba(60,50,30,.06); }
 @media (prefers-reduced-motion: reduce) { .hg-hit, .hg-arc, .hg-fold svg { transition: none; } }
+
+/* feature: q-stuck-tasks */
+.stuck-card { margin-top: .6rem; padding: .75rem .9rem; }
+.stuck-line { font-size: .95rem; line-height: 1.35; }
+.stuck-title { overflow-wrap: anywhere; }
+.stuck-btns { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .55rem; }
+.stuck-btns .chip { min-height: 40px; }
+.stuck-btns .link { min-height: 40px; margin-left: auto; }
