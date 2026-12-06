@@ -5,6 +5,7 @@ import { dayKey, parseKey } from './store.js'
 import { Empty, Sheet } from './ui.jsx'
 import { useUX } from './ux.jsx'
 import Icon from './Icon.jsx'
+import JournalPrompt from './JournalPrompt.jsx'
 import { prompts, useCoachAnswer, useLocalAI } from './ai.js'
 import { GOOD_THINGS, entriesThisMonth, entryMonths, excerpt, filterEntries, joinGoodThings, journalStreak, onThisDay } from './journalStats.js'
 
@@ -45,7 +46,7 @@ function Reflect({ entry }) {
 export function JournalSheet({ entry, onClose }) {
   const { addJournal, updateJournal, removeJournal, moods } = useData()
   const { confirm } = useUX()
-  const [prompt, setPrompt] = useState(entry?.prompt ?? JOURNAL_PROMPTS[Math.floor(Date.now() / 864e5) % JOURNAL_PROMPTS.length])
+  const [prompt, setPrompt] = useState(entry?.prompt ?? '')
   const [text, setText] = useState(entry?.text || '')
   const [mood, setMood] = useState(entry ? entry.mood ?? null : moods[dayKey()] || null)
   const [good, setGood] = useState(false) // 'Three good things' mode (new entries only)
@@ -84,6 +85,7 @@ export function JournalSheet({ entry, onClose }) {
           : <div><button className="link" onClick={() => setPrompt(JOURNAL_PROMPTS[0])}>Use a prompt</button>
             {canGood && <button type="button" className="link" onClick={() => setGood(true)}> · {GOOD_THINGS}</button>}</div>}
         {entry && <Reflect entry={entry} />}
+        {!entry && !good && !prompt && <JournalPrompt mood={mood} text={text} setText={setText} />}
         {good ? <div className="j-good">
           {lines.map((l, i) => <label key={i}><span aria-hidden="true">{i + 1}.</span>
             <input value={l} autoFocus={i === 0} aria-label={`Good thing ${i + 1}`} placeholder={['Something that went well', 'Someone you appreciate', 'A small pleasure'][i]}
