@@ -831,3 +831,7 @@ button.ag-item { border-radius: 12px; }
 .mr-mood i { border-radius: 4px; background: var(--accent); min-width: 6px; }
 .mr-mood-key { display: flex; justify-content: space-between; margin-top: .55rem; }
 .mr-mood-key span { display: flex; flex-direction: column; align-items: center; gap: .1rem; min-width: 2rem; }
+
+/* feature: q-quick-add-smart */
+.qa-sugg { display: flex; gap: .35rem; overflow: hidden; padding: 0 .2rem; margin-top: .35rem; }
+.qa-sugg .small-chip { max-width: 11rem; min-height: 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }

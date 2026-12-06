@@ -3,6 +3,7 @@ import { useData, quadrantOf, QUADRANTS } from './data.jsx'
 import { Sheet } from './ui.jsx'
 import { haptic, useUX } from './ux.jsx'
 import { buildTask } from './taskParse.js'
+import { quickSuggest, quickTags, titleRest } from './quickSuggest.js'
 import { buildBatch, isBatch, splitLines } from './brainDump.js'
 import { fmtDay, fmtTime, keyOf, repeatLabel } from './taskDates.js'
 import Icon from './Icon.jsx'
@@ -23,7 +24,11 @@ export function QuickAddInput({ initialText = '', defaults, autoFocus, onAdded, 
   const [added, setAdded] = useState(null)
   const input = useRef(null)
   const hint = HINTS[(tasks.length + 1) % HINTS.length]
-  const t = useMemo(() => buildTask(text, { skip, defaults }), [text, skip, defaults])
+  const [picked, setPicked] = useState(null) // est/repeat carried over from a tapped suggestion
+  const parsed = useMemo(() => buildTask(text, { skip, defaults }), [text, skip, defaults])
+  const t = useMemo(() => picked && parsed.title.toLowerCase().startsWith(picked.title.toLowerCase()) ? { ...parsed, est: parsed.est ?? picked.est, repeat: parsed.repeat || picked.repeat } : parsed, [parsed, picked])
+  const tagQ = useMemo(() => quickTags(text, tasks), [text, tasks])
+  const sugg = useMemo(() => /(?:^|\s)#[^\s#]*$/.test(text) ? [] : quickSuggest(parsed.title, tasks), [text, parsed.title, tasks])
   const has = text.trim().length > 0
   useEffect(() => { if (!added) return; const id = setTimeout(() => setAdded(null), 1800); return () => clearTimeout(id) }, [added])
 
@@ -32,7 +37,7 @@ export function QuickAddInput({ initialText = '', defaults, autoFocus, onAdded, 
     if (!t.title) { input.current?.focus(); return }
     const item = addTask(t)
     haptic(14)
-    setAdded(item.title); setText(''); setSkip([])
+    setAdded(item.title); setText(''); setSkip([]); setPicked(null)
     onAdded?.(item)
     input.current?.focus()
   }
@@ -53,6 +58,11 @@ export function QuickAddInput({ initialText = '', defaults, autoFocus, onAdded, 
   }
   if (batch) return <BatchPreview batch={batch} defaults={defaults} big={big} onChange={setBatch} onAdd={addBatch} onCancel={endBatch} />
 
+  const pickSugg = s => {
+    const next = [s.title, ...s.tags.map(x => '#' + x)].join(' ') + titleRest(text, parsed.title)
+    setText(next); setSkip([]); setPicked({ title: s.title, est: s.est, repeat: s.repeat }); input.current?.focus()
+  }
+  const pickTag = g => { setText(x => x.replace(/#[^\s#]*$/, '#' + g) + ' '); input.current?.focus() }
   const off = k => { setSkip(s => [...s, k]); input.current?.focus() }
   const q = quadrantOf(t)
   const chips = []
@@ -69,7 +79,7 @@ export function QuickAddInput({ initialText = '', defaults, autoFocus, onAdded, 
     <form className={`qa ${big ? 'big' : ''}`} onSubmit={submit}>
       <div className="qa-field">
         <Icon name="plus" size={big ? 22 : 18} stroke={2.4} />
-        <input ref={input} value={text} onChange={e => setText(e.target.value)} placeholder={placeholder} aria-label="New task" onPaste={onPaste}
+        <input ref={input} value={text} onChange={e => { setText(e.target.value); if (!e.target.value) setPicked(null) }} placeholder={placeholder} aria-label="New task" onPaste={onPaste}
           autoFocus={autoFocus} enterKeyHint="done" autoComplete="off" maxLength={500} />
         {has && <button type="submit" className="qa-go" aria-label="Add task"><Icon name="check" size={18} stroke={2.8} /></button>}
       </div>
@@ -77,6 +87,12 @@ export function QuickAddInput({ initialText = '', defaults, autoFocus, onAdded, 
         <div className="qa-preview" aria-live="polite">
           {chips.map(([k, c]) => <button type="button" key={k} className={`qa-chip ${k === 'priority' ? `q-${q}` : ''}`} onClick={() => off(k)} aria-label={`Remove ${k}`} title="Tap to remove">{c}<Icon name="x" size={11} stroke={2.4} /></button>)}
           {!chips.length && <span className="muted small">No date · goes to Anytime</span>}
+        </div>
+      )}
+      {(sugg.length > 0 || tagQ.length > 0) && (
+        <div className="qa-sugg" role="group" aria-label="Suggestions">
+          {tagQ.map(g => <button type="button" key={'#' + g} className="chip small-chip" onClick={() => pickTag(g)} aria-label={`Use tag ${g}`}>#{g}</button>)}
+          {sugg.map(x => <button type="button" key={x.title} className="chip small-chip" onClick={() => pickSugg(x)} aria-label={`Use ${x.title}`}>{x.title}</button>)}
         </div>
       )}
       {!has && added && <div className="qa-added" role="status"><Icon name="check" size={14} stroke={3} /> Added “{added.length > 40 ? added.slice(0, 39) + '…' : added}”</div>}
