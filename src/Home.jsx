@@ -11,6 +11,7 @@ import { isDue, scheduleLabel, scheduleOf, weekStartOf } from './habitStats.js'
 import { useHabitToggle } from './habitToggle.js'
 import TunedCard from './Tuned.jsx'
 import TodayTasks from './TodayTasks.jsx'
+import Agenda from './Agenda.jsx'
 
 const FOCUS_TARGET = 50
 const C_MIND = '#5eead4', C_FOCUS = '#ffd166', C_HABIT = '#c4a6ff'
@@ -107,6 +108,7 @@ export default function Home({ start, go, openSettings, openProgram, openSleep, 
         {dueHabits.length > HOME_HABITS && <button className="row-item link-row muted small" onClick={() => go('habits', 'Habits')}>+{dueHabits.length - HOME_HABITS} more due today</button>}
       </div>
 
+      <Agenda />
       <TodayTasks go={go} startFocus={startFocus} />
 
       {program ? <>
