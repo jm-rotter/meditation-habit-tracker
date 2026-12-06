@@ -4,6 +4,7 @@ import { useData } from './data.jsx'
 import { addDays, dayKey, lastDays, parseKey } from './store.js'
 import { analyze } from './phone.js'
 import { AUTO_TYPES } from './habitAuto.js'
+import { canRest as canRestDay, pausedLabel } from './habitRest.js'
 import { learnModel, suggestHabits, topInterests } from './suggest.js'
 import { weekTotals, autoBlocks } from './timelog.js'
 import { Chips, Empty, Segmented, Sheet, Toggle } from './ui.jsx'
@@ -205,7 +206,7 @@ function HabitDetail({ habit: h, onClose, onEdit }) {
   const today = dayKey(), resting = isSkipped(h, today), rests = restsIn30(h, done)
   const capped = !resting && rests >= REST_CAP
   // only offer a rest when it changes something: today is due (scheduled, weekly target not yet met) or already rested
-  const canRest = !done(today) && (resting || isDue(h, today, done, { weekStart }))
+  const paused = pausedLabel(h, today), canRest = canRestDay(h, today, { done: done(today), due: isDue(h, today, done, { weekStart }) })
   const rest = () => {
     const prev = h.skip || {}, { [today]: _, ...cleared } = prev
     updateHabit(h.id, { skip: resting ? cleared : { ...prev, [today]: true } })
@@ -240,9 +241,9 @@ function HabitDetail({ habit: h, onClose, onEdit }) {
       </div>
       <div className="btn-row">
         <button type="button" className="ghost hd-edit grow" onClick={onEdit}><Icon name="edit" size={18} /> Edit habit</button>
-        {canRest && <button type="button" className="ghost hd-edit grow" onClick={rest} disabled={capped} aria-pressed={resting}>{resting ? 'Undo rest' : '🌙 Rest today'}</button>}
+        {canRest && <button type="button" className="ghost hd-edit grow" onClick={rest} disabled={capped || !!paused} aria-pressed={resting}>{paused || (resting ? 'Undo rest' : '🌙 Rest today')}</button>}
       </div>
-      {canRest && capped && <p className="muted small" style={{ marginTop: 10 }}>{REST_CAP} rest days used in the last 30 days. Rest days are for the odd off day.</p>}
+      {canRest && capped && !paused && <p className="muted small" style={{ marginTop: 10 }}>{REST_CAP} rest days used in the last 30 days. Rest days are for the odd off day.</p>}
     </Sheet>
   )
 }
