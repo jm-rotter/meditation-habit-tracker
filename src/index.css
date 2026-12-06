@@ -1080,3 +1080,10 @@ button.ag-item { border-radius: 12px; }
 
 /* feature: q-auto-backup */
 .backup-card { display: grid; gap: .5rem; padding: .8rem; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); } .backup-card .btn-row { margin-top: 0; } .backup-card .ghost, .backup-card .primary { min-height: 44px; font-size: .9rem; white-space: nowrap; }
+/* feature: q-bedtime-nudge */
+.bed-nudge { display: grid; gap: .6rem; padding: .85rem 1rem; border-radius: 16px; background: rgba(255,255,255,.08); color: #fff; }
+.bed-nudge-head { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+.bed-nudge-head > div { display: grid; min-width: 0; } .bed-nudge small, .bed-nudge-line { color: rgba(255,255,255,.75); }
+.bed-nudge-line { line-height: 2.2; } .bed-nudge .link { color: #fff; text-decoration: underline; margin-left: .3rem; min-height: 40px; }
+.bed-nudge input[type=time] { background: rgba(255,255,255,.12); color: #fff; border: 0; border-radius: 10px; padding: .45rem .6rem; font: inherit; min-height: 40px; color-scheme: dark; }
+.bed-nudge .chip { color: #fff; }
