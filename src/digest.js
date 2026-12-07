@@ -1,6 +1,8 @@
 import { isDue, isPaused, weekStartOf } from './habitStats.js'
-import { bucketOf, keyOf } from './taskDates.js'
+import { bucketOf, dateOf, keyOf } from './taskDates.js'
 import { briefTime, quietWindow } from './notifyTimes.js'
+import { parseDayPlan, planThings } from './dayPlanParse.js'
+import { placeDay, planPatches } from './dumpPlan.js'
 
 // One calm morning notification instead of many. Pure: builds the text and the next days' schedule
 // (digestNotify.js hands it to the OS). Also owns the quiet window, which per-item reminders respect.
@@ -28,13 +30,32 @@ export function goalPhrase(r) {
   }
 }
 
-/** { title, body } for one day, at most two lines: '3 tasks, first at 9:00 · 2 habits due' / 'Slept 7h 10m' */
+export const REPLY_HINT = 'Reply to plan your day'
+/** { title, body } for one day: '3 tasks, first at 9:00 · 2 habits due' / 'Slept 7h 10m'; a day with no tasks yet ends with REPLY_HINT */
 export function digestText({ tasks = 0, firstAt = null, habits = 0, goals = [], sleptMs = 0 } = {}) {
   const l1 = []
   if (tasks) l1.push(plural(tasks, 'task') + (firstAt ? `, first at ${+firstAt.slice(0, 2)}:${firstAt.slice(3)}` : ''))
   if (habits) l1.push(`${plural(habits, 'habit')} due`)
   const l2 = sleptMs > 0 ? `Slept ${fmtMin(sleptMs / 60000)}` : goals.map(goalPhrase).filter(Boolean).slice(0, 2).join(' · ')
-  return { title: 'Your day', body: [l1.join(' · '), l2].filter(Boolean).join('\n') || 'A clear day. Nothing planned yet.' }
+  const body = [l1.join(' · '), l2].filter(Boolean).join('\n')
+  return { title: 'Your day', body: tasks ? body : body ? `${body}\n${REPLY_HINT}` : `A clear day. ${REPLY_HINT}` }
+}
+
+// ---- replying to the brief ----
+const NAMED = /\d\s*[ap]\.?m\b|\b(?:noon|midday|midnight)\b/i
+const HOUR = 60 * 60000
+
+/** a reply to the brief ('gym at 7, report, call mum after lunch') as the Plan my day sheet would make it, without
+ *  the sheet: { add: [task], update: [{ id, patch }] } (dumpPlan.planPatches). Open tasks it names are reused, the
+ *  rest fit into today's free time within their part of the day. A bare hour already past ('gym at 7' at 7:40)
+ *  means this evening, unless that has passed too or it's a range. */
+export function replyTasks(text, { now = new Date(), tasks = [], focus = [], sessions = [], focusLen = 25 } = {}) {
+  const day = keyOf(now), ds = dateOf(day).getTime()
+  const later = at => { const [h, m] = at.split(':').map(Number); return h < 12 && ds + (h * 60 + m) * 60000 <= +now && ds + (h + 12) * HOUR + m * 60000 > +now }
+  const lines = planThings(text) // parseDayPlan keys its items 'p' + index into these
+  const items = parseDayPlan(text, { tasks, now }).map(i =>
+    i.at && !i.due && !i.dur && !i.till && !i.part && !NAMED.test(lines[+i.key.slice(1)]) && later(i.at) ? { ...i, at: `${pad(+i.at.slice(0, 2) + 12)}${i.at.slice(2)}` } : i)
+  return planPatches(placeDay(items, { tasks, focus, sessions, day, now, focusLen }), tasks, day)
 }
 
 /** the brief notifications to schedule: today's (if its time hasn't passed) and the following days */

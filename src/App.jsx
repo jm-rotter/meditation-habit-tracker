@@ -27,7 +27,7 @@ import { dayKey } from './store.js'
 import { tickText, widgetHabit, widgetPayload } from './widgetData.js'
 import { goalOf } from './habitAmount.js'
 import { useHabitReminders } from './habitReminders.js'
-import { syncDigest, NOTIFY_EVENT } from './digestNotify.js' // feature: q-daily-digest
+import { syncDigest, NOTIFY_EVENT, applyBriefReply, BRIEF_EVENT } from './digestNotify.js' // feature: q-daily-digest, q-brief-reply
 import { quietOf } from './digest.js'
 import { briefTime } from './notifyTimes.js'
 import { bedOf, listenBedtimeNudge, syncBedtimeNudge } from './bedtimeNudge.js' // feature: q-bedtime-nudge
@@ -225,6 +225,16 @@ function Shell() {
       onTap: () => go('focus', 'Tasks'),
     }).then(f => { if (dead) f(); else off = f })
     return () => { dead = true; off() }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // feature: q-brief-reply · the brief's reply ('gym at 7, report, call mum') becomes today's tasks; any brief action opens Today
+  const replyRef = useRef(null)
+  useEffect(() => { replyRef.current = { tasks, focus: data.focus, sessions: data.sessions, focusLen: data.settings.focusLen || 25, addTask: data.addTask, updateTask: data.updateTask, removeTask: data.removeTask, restoreTasks: data.restoreTasks, toast } })
+  useEffect(() => {
+    if (!isNative) return
+    const brief = () => { go('home'); applyBriefReply(replyRef.current) }
+    applyBriefReply(replyRef.current) // a reply that launched the app (the app opens on Today)
+    window.addEventListener(BRIEF_EVENT, brief)
+    return () => window.removeEventListener(BRIEF_EVENT, brief)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // feature: q-widget-tick · a widget row (calmhabits://habit?id=) ticks that habit if it's still open; amount habits add one step
   const toggleHabitUI = useHabitToggle(), stepHabitUI = useHabitStep()

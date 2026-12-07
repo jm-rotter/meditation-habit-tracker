@@ -1,4 +1,5 @@
 import { isNative } from './native.js'
+import { onNotifyAction } from './digestNotify.js'
 // Bedtime nudge: one gentle "wind down" notification, 30 min before a bedtime worked out from your
 // own usual wake time and sleep goal. Pure helpers + the native scheduler (loaded lazily).
 // Settings: bedNudge?: { on, bed: 'HH:MM' | null }  (null = use the suggestion); sleep goal is settings.sleepTarget
@@ -59,8 +60,7 @@ export function syncBedtimeNudge(settings, sleep) {
 /** tapping the nudge opens its link; returns an unsubscribe function */
 export async function listenBedtimeNudge(onLink) {
   if (!isNative) return () => {}
-  const sub = await (await LN()).addListener('localNotificationActionPerformed', e => {
+  return onNotifyAction(e => {
     if (e.notification?.id === BED_ID && e.notification.extra?.link) onLink(e.notification.extra.link)
   })
-  return () => sub.remove()
 }
