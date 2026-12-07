@@ -7,8 +7,8 @@ import { useUX } from './ux.jsx'
 import Icon from './Icon.jsx'
 import JournalPrompt from './JournalPrompt.jsx'
 import { prompts, useCoachAnswer, useLocalAI } from './ai.js'
-import { MIN_ENTRIES, entryHasTheme, monthPrompt, moodTone, recent, themes } from './journalThemes.js'
-import { GOOD_THINGS, entryMonths, excerpt, filterEntries, joinGoodThings, journalStatsLine, onThisDay } from './journalStats.js'
+import { MIN_ENTRIES, entryHasTheme, monthPrompt, moodTone, recent, themeChips } from './journalThemes.js'
+import { GOOD_THINGS, entryMonths, filterEntries, firstLine, joinGoodThings, journalStatsLine, onThisDay, page } from './journalStats.js'
 
 const fmtDay = k => parseKey(k).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 const fmtMonth = m => { const d = parseKey(m + '-01'); return d.toLocaleDateString(undefined, d.getFullYear() === new Date().getFullYear() ? { month: 'long' } : { month: 'short', year: 'numeric' }) }
@@ -69,7 +69,8 @@ export function JournalSheet({ entry, onClose }) {
       return onClose()
     }
     if (!text.trim()) return onClose()
-    entry ? updateJournal(entry.id, { prompt, text: text.trim() }) : addJournal({ prompt, text: text.trim(), mood })
+    if (entry) updateJournal(entry.id, { prompt, text: text.trim() })
+    else addJournal({ prompt, text: text.trim(), mood })
     onClose()
   }
   return (
@@ -102,82 +103,87 @@ export function JournalSheet({ entry, onClose }) {
   )
 }
 
-/** 'Themes this month': recurring words as chips tinted by average mood, plus an on-demand model summary */
-function Themes({ journal, todayKey, theme, setTheme }) {
+/** Month picker: one month at a time (or all), plus the on-device "Summarise my month" */
+function MonthSheet({ journal, todayKey, months, month, pick, onClose }) {
   const ai = useLocalAI()
   const { text, busy, run, stop } = useCoachAnswer()
   const last = useMemo(() => recent(journal, todayKey), [journal, todayKey])
-  const list = useMemo(() => themes(journal, todayKey, { max: 12 }).filter(t => t.count > 1).slice(0, 5), [journal, todayKey])
-  if (last.length < MIN_ENTRIES || !list.length) return null
+  const choose = m => { pick(m); onClose() }
   return (
-    <div className="j-themes">
-      <div className="row-between"><span className="muted small">Themes this month</span>
-        {ai.ready && (busy ? <button type="button" className="link" onClick={stop}>Stop</button> : <button type="button" className="link" onClick={() => run(() => monthPrompt(last))}>Summarise my month</button>)}</div>
-      <div className="chips j-filter" role="group" aria-label="Filter by theme">
-        {list.map(t => <button key={t.word} type="button" className={`chip small-chip j-theme tone-${moodTone(t.mood)} ${theme === t.word ? 'on' : ''}`} aria-pressed={theme === t.word}
-          title={t.mood ? `Average mood ${t.mood.toFixed(1)} of 5` : 'No mood logged'} onClick={() => setTheme(theme === t.word ? null : t.word)}>{t.word} {t.count}</button>)}
+    <Sheet title="Month" onClose={onClose}>
+      <div className="chips wrap j-months" role="group" aria-label="Show entries from">
+        <button type="button" className={`chip ${!month ? 'on' : ''}`} aria-pressed={!month} onClick={() => choose(null)}>All months</button>
+        {months.map(m => <button key={m} type="button" className={`chip ${month === m ? 'on' : ''}`} aria-pressed={month === m} onClick={() => choose(m)}>{fmtMonth(m)}</button>)}
       </div>
-      {(busy || text) && <p className="ai-text j-summary">{text}{busy && <span className="caret" />}</p>}
-    </div>
+      {ai.ready && last.length >= MIN_ENTRIES && <div className="ai-card j-sum">
+        <div className="row-between"><b><span className="ai-orb sm">✨</span> Last 30 days</b>
+          {busy ? <button type="button" className="link" onClick={stop}>Stop</button> : <button type="button" className="link" onClick={() => run(() => monthPrompt(last))}>Summarise my month</button>}</div>
+        {(busy || text) && <p className="ai-text j-summary">{text}{busy && <span className="caret" />}</p>}
+      </div>}
+    </Sheet>
   )
 }
+
+const PAGE = 20
+const FIRST_SCREEN = 8 // previews visible without scrolling; the look-back card never repeats one of them
+const NO_FILTER = { q: '', mood: null, month: null, theme: null }
 
 export default function Journal() {
   const { journal } = useData()
   const [sheet, setSheet] = useState(null)
-  const [q, setQ] = useState('')
-  const [mood, setMood] = useState(null)
-  const [month, setMonth] = useState(null)
-  const [theme, setTheme] = useState(null)
+  const [picking, setPicking] = useState(false)
+  const [f, setF] = useState(NO_FILTER)
+  const [limit, setLimit] = useState(PAGE)
+  const filter = patch => { setF(x => ({ ...x, ...patch })); setLimit(PAGE) }
   const todayKey = dayKey()
   const many = journal.length > 3
   const sorted = useMemo(() => [...journal].sort((a, b) => b.ts - a.ts), [journal])
   const list = useMemo(() => {
     if (!many) return sorted
-    const f = filterEntries(sorted, { mood, month, q })
-    return theme ? f.filter(j => entryHasTheme(j, theme)) : f
-  }, [sorted, many, mood, month, q, theme])
+    const r = filterEntries(sorted, f)
+    return f.theme ? r.filter(j => entryHasTheme(j, f.theme)) : r
+  }, [sorted, many, f])
   const months = useMemo(() => entryMonths(journal), [journal])
-  const otd = useMemo(() => onThisDay(journal, todayKey)[0], [journal, todayKey])
-  const statsLine = journalStatsLine(journal, todayKey)
-  const filtering = many && (q.trim() || mood || month || theme)
-  const clear = () => { setQ(''); setMood(null); setMonth(null); setTheme(null) }
-  const today = journal.filter(j => j.date === todayKey).length
+  const chips = useMemo(() => themeChips(journal, todayKey), [journal, todayKey])
+  const otd = useMemo(() => onThisDay(journal, todayKey, FIRST_SCREEN)[0], [journal, todayKey])
+  const filtering = many && !!(f.q.trim() || f.mood || f.month || f.theme)
+  const { items, more } = page(list, limit)
+  const today = journal.some(j => j.date === todayKey)
+  const mood = m => MOODS[m - 1]
   return (
     <div>
-      {statsLine && <p className="muted small j-stats">{statsLine}</p>}
-      <button className="card write-card" onClick={() => setSheet({ isNew: true })}>
-        <span className="write-icon">✍️</span>
-        <div className="grow"><b>{today ? 'Add another entry' : 'Write today’s entry'}</b><div className="muted small">{JOURNAL_PROMPTS[Math.floor(Date.now() / 864e5) % JOURNAL_PROMPTS.length]}</div></div>
+      <button type="button" className="card write-card" onClick={() => setSheet({ isNew: true })}>
+        <span className="write-icon" aria-hidden="true">✍️</span>
+        <div className="grow"><b>{today ? 'Add another entry' : 'Write today’s entry'}</b>
+          <div className="muted small">{journalStatsLine(journal, todayKey) || JOURNAL_PROMPTS[Number(todayKey.replaceAll('-', '')) % JOURNAL_PROMPTS.length]}</div></div>
         <Icon name="chevron" />
       </button>
-      {otd && !filtering && <button className="card j-otd" onClick={() => setSheet(otd.entry)}>
-        <div className="j-head"><span className="j-otd-label">{otd.label}</span><span className="muted small">{fmtDay(otd.entry.date)}{otd.entry.mood ? ` · ${MOODS[otd.entry.mood - 1][0]}` : ''}</span></div>
-        <p>{excerpt(otd.entry.text)}</p>
+      {!journal.length && <p className="muted small j-hello">A few lines a day is enough. Entries stay on this phone.</p>}
+      {otd && !filtering && <button type="button" className="card j-otd" onClick={() => setSheet(otd.entry)}>
+        <div className="j-head"><span className="j-otd-label">{otd.label}</span><span className="muted small">{fmtDay(otd.entry.date)}{otd.entry.mood ? ` · ${mood(otd.entry.mood)[0]}` : ''}</span></div>
+        <p className="j-line">{firstLine(otd.entry.text)}</p>
       </button>}
       {many && <>
-        <input className="search" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search entries" aria-label="Search entries" />
-        <div className="chips j-filter" role="group" aria-label="Filter by mood">
-          <button type="button" className={`chip small-chip ${!mood ? 'on' : ''}`} aria-pressed={!mood} onClick={() => setMood(null)}>All</button>
-          {MOODS.map(([emoji, label], i) => <button key={label} type="button" className={`chip small-chip ${mood === i + 1 ? 'on' : ''}`} aria-pressed={mood === i + 1} aria-label={label} title={label} onClick={() => setMood(mood === i + 1 ? null : i + 1)}>{emoji}</button>)}
+        <input className="search" type="search" value={f.q} onChange={e => filter({ q: e.target.value })} placeholder="Search entries" aria-label="Search entries" />
+        <div className="chips j-filter" role="group" aria-label="Filter entries">
+          <button type="button" className={`chip small-chip j-month ${f.month ? 'on' : ''}`} aria-haspopup="dialog" onClick={() => setPicking(true)}>{f.month ? fmtMonth(f.month) : 'Month'} <span aria-hidden="true">▾</span></button>
+          {MOODS.map(([emoji, label], i) => <button key={label} type="button" className={`chip small-chip ${f.mood === i + 1 ? 'on' : ''}`} aria-pressed={f.mood === i + 1} aria-label={label} title={label} onClick={() => filter({ mood: f.mood === i + 1 ? null : i + 1 })}>{emoji}</button>)}
+          {chips.map(t => <button key={t.word} type="button" className={`chip small-chip j-theme tone-${moodTone(t.mood)} ${f.theme === t.word ? 'on' : ''}`} aria-pressed={f.theme === t.word}
+            title={t.mood ? `Average mood ${t.mood.toFixed(1)} of 5` : 'No mood logged'} onClick={() => filter({ theme: f.theme === t.word ? null : t.word })}>{t.word}</button>)}
         </div>
-        <div className="chips j-filter" role="group" aria-label="Filter by month">
-          {months.map(m => <button key={m} type="button" className={`chip small-chip ${month === m ? 'on' : ''}`} aria-pressed={month === m} onClick={() => setMonth(month === m ? null : m)}>{fmtMonth(m)}</button>)}
-        </div>
-        <Themes journal={journal} todayKey={todayKey} theme={theme} setTheme={setTheme} />
       </>}
-      {list.length === 0 && (filtering
-        ? <div className="j-empty"><Empty emoji="🔍" title="No matches" text="No entries fit these filters." /><button type="button" className="ghost" onClick={clear}>Clear filters</button></div>
-        : <Empty emoji="📓" title="Your journal is empty" text="A few lines a day builds self-awareness. Entries stay on this device." />)}
-      <div className="journal-list">
-        {list.map(j => (
-          <button key={j.id} className="card journal-item" onClick={() => setSheet(j)}>
-            <div className="j-head"><b>{fmtDay(j.date)}</b>{j.mood && <span role="img" aria-label={MOODS[j.mood - 1][1]}>{MOODS[j.mood - 1][0]}</span>}</div>
-            {j.prompt && <div className="muted small">{j.prompt}</div>}
-            <p>{j.text.length > 180 ? j.text.slice(0, 180) + '…' : j.text}</p>
+      {filtering && !list.length && <Empty emoji="🔍" title="Nothing matches" text="Try another word or fewer filters."
+        action={<button type="button" className="ghost j-clear" onClick={() => filter(NO_FILTER)}>Clear filters</button>} />}
+      {!!items.length && <div className="journal-list">
+        {items.map(j => (
+          <button type="button" key={j.id} className="card journal-item" onClick={() => setSheet(j)}>
+            <div className="j-head"><b>{fmtDay(j.date)}</b>{j.mood && <span role="img" aria-label={mood(j.mood)[1]}>{mood(j.mood)[0]}</span>}</div>
+            <p className="j-line">{firstLine(j.text)}</p>
           </button>
         ))}
-      </div>
+      </div>}
+      {more > 0 && <button type="button" className="ghost j-more" onClick={() => setLimit(l => l + PAGE)}>Show {more} more</button>}
+      {picking && <MonthSheet journal={journal} todayKey={todayKey} months={months} month={f.month} pick={m => filter({ month: m })} onClose={() => setPicking(false)} />}
       {sheet && <JournalSheet entry={sheet.isNew ? null : journal.find(j => j.id === sheet.id) || sheet} onClose={() => setSheet(null)} />}
     </div>
   )

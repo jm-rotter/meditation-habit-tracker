@@ -1,4 +1,4 @@
-import { themes, themeMood, entryHasTheme, moodTone, monthPrompt, MIN_ENTRIES } from '../src/journalThemes.js'
+import { themes, themeMood, entryHasTheme, moodTone, monthPrompt, themeChips, MIN_ENTRIES } from '../src/journalThemes.js'
 
 let fail = 0
 const eq = (name, got, want) => { const g = JSON.stringify(got), w = JSON.stringify(want); if (g !== w) { fail++; console.log(`FAIL ${name}\n  got  ${g}\n  want ${w}`) } }
@@ -46,6 +46,12 @@ eq('tone none', moodTone(null), 'none')
 eq('boss matches work', entryHasTheme(e('2026-12-05', 'My boss called'), 'work'), true)
 eq('plural matches', entryHasTheme(e('2026-12-05', 'Two meetings'), 'meeting'), true)
 eq('no match', entryHasTheme(e('2026-12-05', 'Sunny'), 'work'), false)
+
+// themeChips: the filter row's theme chips
+eq('chips: recurring words only, top first', themeChips(sample, T).map(x => x.word), ['exercise', 'tired', 'work'])
+eq('chips: none below MIN_ENTRIES recent entries', themeChips(sample.slice(0, MIN_ENTRIES - 1), T), [])
+eq('chips: at most 5', themeChips(Array.from({ length: 8 }, () => e('2026-12-05', 'apple banana cherry grape lemon mango peach')), T).length, 5)
+eq('chips: empty journal', themeChips([], T), [])
 
 // prompt
 const p = monthPrompt(sample)
