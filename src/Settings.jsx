@@ -10,7 +10,7 @@ import BackupCard from './BackupCard.jsx'
 import { allowNotify, notifyAllowed, NOTIFY_EVENT } from './digestNotify.js'
 import { clock } from './digest.js'
 import { briefTime, quietWindow } from './notifyTimes.js'
-import { LANGS, LANG_NAMES, tr } from './i18n.js'
+import { LANGS, LANG_NAMES, tr, tx } from './i18n.js'
 
 export default function Settings({ onClose, installPrompt, onInstall, openBlocker }) {
   const { settings, updateSettings, resetAll, blocker, sleep, phone } = useData()
@@ -29,7 +29,7 @@ export default function Settings({ onClose, installPrompt, onInstall, openBlocke
         <label className="field">{tr("Daily goal:")} <b>{tr("{settings_goal} min", { settings_goal: settings.goal })}</b>
           <input type="range" min="1" max="60" value={settings.goal} onChange={e => updateSettings({ goal: +e.target.value, goalChangedAt: Date.now() })} /></label>
         <h3 className="label">{tr("Appearance")}</h3>
-        <Chips options={['auto', 'dark', 'light']} value={settings.theme} onChange={v => updateSettings({ theme: v })} render={v => v[0].toUpperCase() + v.slice(1)} />
+        <Chips options={['auto', 'dark', 'light']} value={settings.theme} onChange={v => updateSettings({ theme: v })} render={v => tr({ auto: tx('Auto'), dark: tx('Dark'), light: tx('Light') }[v])} />
         {LANGS.length > 0 && <><h3 className="label">{tr("Language")}</h3>
         <Chips options={['auto', 'en', ...LANGS.filter(c => c !== 'en')]} value={settings.lang || 'auto'} onChange={v => updateSettings({ lang: v })} render={v => (v === 'auto' ? tr('Same as phone') : LANG_NAMES[v] || v)} /></>}
         <h3 className="label">{tr("Coach")}</h3>

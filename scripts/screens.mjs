@@ -5,7 +5,7 @@
 //
 // Needs Google Chrome or Chromium on PATH. Used by scripts/check.sh and by review agents.
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -223,6 +223,17 @@ async function run(theme) {
   const pseudo = await ev(`document.body.innerText.includes('«Habits»') || document.body.innerText.includes('«Today»') || document.querySelectorAll('.tabbar button')[1]?.textContent.includes('«')`)
   if (!pseudo) problems.push('i18n: pseudo language did not reach the tab bar')
   await shot('today-pseudo')
+  await ev(`localStorage.setItem('ch.settings', ${JSON.stringify(JSON.stringify({ onboarded: true, name: 'Sam', theme }))}); location.reload()`); await sleep(1500)
+  // feature: i18n: a real language (Japanese): the tab bar and the Settings language picker
+  const ja = JSON.parse(readFileSync('src/locales/ja.json', 'utf8'))
+  await ev(`localStorage.setItem('ch.settings', ${JSON.stringify(JSON.stringify({ onboarded: true, name: 'Sam', theme, lang: 'ja' }))}); location.reload()`); await sleep(1800)
+  const jaTabs = await ev(`[...document.querySelectorAll('.tabbar button')].map(b => b.textContent).join('|')`)
+  if (!jaTabs.includes(ja.Today) || !jaTabs.includes(ja.Habits)) problems.push(`i18n: Japanese tab bar is "${jaTabs}"`)
+  await ev(`document.querySelector('[aria-label="${ja.Settings}"]')?.click()`); await sleep(600)
+  const langChips = await ev(`[...document.querySelectorAll('.chip, .chips button')].map(b => b.textContent).filter(t => /日本語|English|Español|Français|Deutsch|Português|中文|한국어/.test(t)).join('|')`)
+  if (!langChips.includes('日本語') || !langChips.includes('English') || !langChips.includes('Deutsch')) problems.push(`i18n: language picker shows "${langChips}"`)
+  await ev(`[...document.querySelectorAll('.sheet *')].find(e => e.textContent.trim() === '日本語' && e.children.length === 0)?.scrollIntoView({ block: 'center' })`); await sleep(300)
+  await shot('settings-ja')
   await ev(`localStorage.setItem('ch.settings', ${JSON.stringify(JSON.stringify({ onboarded: true, name: 'Sam', theme }))}); location.reload()`); await sleep(1500)
   ws.close(); chrome.kill()
   return problems
