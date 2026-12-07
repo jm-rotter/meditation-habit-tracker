@@ -28,3 +28,4 @@ dist-ssr
 
 # UI smoke-test screenshots
 /.screens/
+store/shots/

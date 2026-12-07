@@ -94,7 +94,7 @@ export default function HabitGrid({ onOpen, onAdd }) {
     <div className="hg">
       <div className="section-row hg-bar">
         <Segmented options={['Today', 'Week']} value={week ? 'Week' : 'Today'} onChange={v => { setEditing(false); updateSettings({ habitView: v === 'Week' ? 'week' : 'today' }) }} />
-        {!week && <span className="grow muted small hg-count">{done.length} of {done.length + parts.reduce((n, g) => n + g.habits.length, 0)} done</span>}
+        {!week && <span className="grow muted small hg-count">{done.length}/{done.length + parts.reduce((n, g) => n + g.habits.length, 0)} done</span>}
         {!week && <button type="button" className="link" onClick={() => setEditing(e => !e)}>{editing ? 'Done' : 'Reorder'}</button>}</div>
       {week ? <HabitWeek onOpen={onOpen} /> : editing
         ? <div className="hg-edit card">{habits.map((h, i) => (

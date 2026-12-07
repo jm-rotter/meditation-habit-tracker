@@ -53,6 +53,7 @@ export default function Settings({ onClose, installPrompt, onInstall, openBlocke
         <p className="muted small">Long-press your home screen → Widgets → Daylily to add today’s rings, streak and a one-tap breathing shortcut.</p></>}
         <h3 className="label">Your data</h3>
         <BackupCard />
+        <p className="muted small">Everything stays on this device. <a href="https://jm-rotter.github.io/meditation-habit-tracker/privacy.html" target="_blank" rel="noreferrer">Privacy policy</a></p>
         <button className="danger" onClick={async () => { if (await confirm({ title: 'Erase everything?', body: 'All sessions, habits, tasks, journal entries and insights on this device will be deleted. Export a backup first if you might want them.', danger: true, ok: 'Erase' })) { resetAll(); onClose() } }}><Icon name="trash" size={18} /> Erase all data</button>
         {msg && <p className="toast">{msg}</p>}
       </div>

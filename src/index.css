@@ -803,10 +803,10 @@ button.pill { border: 0; font: inherit; font-size: .9rem; }
 @media (prefers-reduced-motion: reduce) { .hg-hit, .hg-arc, .hg-fold svg { transition: none; } }
 
 /* feature: q-habits-week */
-.hg-bar { align-items: center; margin: .3rem 0 .2rem; } .hg-bar .segmented { flex: 0 0 11rem; margin: 0; }
+.hg-bar { align-items: center; margin: .3rem 0 .2rem; } .hg-bar .segmented { flex: 0 0 10rem; margin: 0; }
 /* 7 day columns of 34px; each cell's hit area reaches 40px through ::after (3px into each neighbour), and the last column's spare 5px bleeds into the page margin so the dots line up with the content edge */
 .hw { --cell: 34px; }
-.hg-count { padding-left: .6rem; white-space: nowrap; }
+.hg-count { padding-left: .5rem; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hw-head { display: flex; align-items: flex-end; } .hw-head .hg-head { flex: 1; margin: .55rem 0 .1rem; }
 .hw-days { display: flex; margin-right: -5px; } .hw-days span { width: var(--cell); text-align: center; font-size: .7rem; font-weight: 650; color: var(--muted); padding-bottom: .1rem; } .hw-days .on { color: var(--text); }
 .hw-row { display: flex; align-items: center; min-height: 40px; --c: var(--accent); }
