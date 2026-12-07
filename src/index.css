@@ -1134,3 +1134,6 @@ button.yg-c:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 .cy-card p { margin: .5rem 0 0; }
 .cs-heat { padding: .1rem .9rem .8rem; }
 .cs-new { font-weight: 500; font-size: .8rem; color: var(--muted); }
+
+/* feature: q-learned-durations */
+.nobr { white-space: nowrap; }
