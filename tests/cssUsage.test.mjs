@@ -33,8 +33,9 @@ const used = name => new RegExp(`(^|[^\\w-])${name.replace(/[-]/g, '\\-')}($|[^\
 let pass = 0, fail = 0
 const t = (name, ok, detail = '') => { if (ok) pass++; else { fail++; console.log(`FAIL ${name}${detail ? `\n   ${detail}` : ''}`) } }
 
-t('parser finds classes in nested rules', [...cssClasses('@media (x) { .a, .b:hover > .c-d { color: red } } /* .gone */ .e::after { content: ".f" }')].join(), 'a,b,c-d,e')
-t('parser skips numbers', cssClasses('.x { transition: opacity .2s }').size, 1)
+const eq = (name, actual, expected) => t(name, actual === expected, `got ${actual}, want ${expected}`)
+eq('parser finds classes in nested rules', [...cssClasses('@media (x) { .a, .b:hover > .c-d { color: red } } /* .gone */ .e::after { content: ".f" }')].join(), 'a,b,c-d,e')
+eq('parser skips numbers', [...cssClasses('.x { transition: opacity .2s }')].join(), 'x')
 
 const classes = cssClasses(readFileSync(join(root, 'src/index.css'), 'utf8'))
 const unused = [...classes].filter(c => !RUNTIME.some(r => r.test(c)) && !used(c)).sort()
