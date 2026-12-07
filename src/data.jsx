@@ -34,10 +34,8 @@ const STORES = {
   moodTags: ['ch.moodtags', {}],
   habits: ['ch.habits', []],
   tasks: ['ch.tasks', []],
-  time: ['ch.time', []],
   phone: ['ch.phone', { days: {}, apps: {}, overrides: {}, syncedAt: 0, steps: [], stepDays: {} }], // steps: step counter readings [{ ts, total }], stepDays: saved day totals (steps.js)
   focus: ['ch.focus', []],
-  plans: ['ch.plans', []],
   journal: ['ch.journal', []],
   programs: ['ch.programs', {}],
   badges: ['ch.badges', {}],
@@ -63,8 +61,8 @@ export function DataProvider({ children }) {
     const [v, set] = useStored(key, def)
     st[name] = v; st['set' + name[0].toUpperCase() + name.slice(1)] = set
   }
-  const { settings, sessions, moods, moodTags, habits, tasks, time, phone, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals, autoLog } = st
-  const { setSettings, setSessions, setMoods, setMoodTags, setHabits, setTasks, setTime, setPhone, setFocus, setPlans, setJournal, setPrograms, setBadges, setBlocker, setMix, setSuggest, setAdapt, setSleep, setGoals, setAutoLog } = st
+  const { settings, sessions, moods, moodTags, habits, tasks, phone, focus, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals, autoLog } = st
+  const { setSettings, setSessions, setMoods, setMoodTags, setHabits, setTasks, setPhone, setFocus, setJournal, setPrograms, setBadges, setBlocker, setMix, setSuggest, setAdapt, setSleep, setGoals, setAutoLog } = st
 
   const value = useMemo(() => {
     const minutesByDay = {}
@@ -77,7 +75,7 @@ export function DataProvider({ children }) {
     return {
       settings: { ...DEFAULT_SETTINGS, ...settings, voiceName: resolveVoice(settings.voiceName) },
       blocker: { ...DEFAULT_BLOCKER, ...blocker },
-      sessions, moods, moodTags, habits, tasks, minutesByDay, focusByDay, phone, time, focus, plans, journal, programs, badges, mix, suggest, adapt,
+      sessions, moods, moodTags, habits, tasks, minutesByDay, focusByDay, phone, focus, journal, programs, badges, mix, suggest, adapt,
       sleep, autoLog, stepDays,
       goals: Array.isArray(goals) ? goals : [],
       habitDone: (h, date) => {
@@ -98,11 +96,11 @@ export function DataProvider({ children }) {
       todayFocus: focusByDay[today] || 0,
       streak: streakOf(k => (minutesByDay[k] || 0) > 0),
     }
-  }, [settings, sessions, moods, moodTags, habits, tasks, phone, time, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals, autoLog])
+  }, [settings, sessions, moods, moodTags, habits, tasks, phone, focus, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals, autoLog])
 
   const actions = useMemo(() => {
-    const habitsOps = listOps(setHabits), timeOps = listOps(setTime), taskOps = listOps(setTasks)
-    const plansOps = listOps(setPlans), journalOps = listOps(setJournal)
+    const habitsOps = listOps(setHabits), taskOps = listOps(setTasks)
+    const journalOps = listOps(setJournal)
     return {
       updateSettings: patch => setSettings(s => ({ ...s, ...(typeof patch === 'function' ? patch(s) : patch) })), // feature: q-evening-shutdown (function form)
       updateBlocker: patch => setBlocker(s => ({ ...DEFAULT_BLOCKER, ...s, ...patch })),
@@ -145,9 +143,6 @@ export function DataProvider({ children }) {
         for (const k of Object.keys(at)) if (k < cutoff) delete at[k]
         return { ...h, done, at }
       })),
-      addBlock: b => timeOps.add(b), updateBlock: timeOps.update, removeBlock: timeOps.remove,
-      startActivity: cat => setTime(l => [...l.map(b => (b.end == null ? { ...b, end: Date.now() } : b)), { id: uid(), cat, start: Date.now(), end: null }]),
-      stopActivity: () => setTime(l => l.map(b => (b.end == null ? { ...b, end: Date.now() } : b))),
       /*
        * Task shape (all but id/title/done/created optional; older tasks with only urgent/important/due keep working):
        * { id, title, notes?, urgent, important,
@@ -191,7 +186,6 @@ export function DataProvider({ children }) {
       updateFocus: (key, patch) => setFocus(l => l.map(f => (matchEntry(f, key) ? { ...f, ...patch } : f))),
       removeFocus: key => setFocus(l => l.filter(f => !matchEntry(f, key))),
       restoreFocus: f => setFocus(l => [...l, f]),
-      addPlan: plansOps.add, updatePlan: plansOps.update, removePlan: plansOps.remove,
       addJournal: j => journalOps.add({ date: dayKey(), ts: Date.now(), ...j }), updateJournal: journalOps.update, removeJournal: journalOps.remove,
       completeProgramDay: (pid, idx) => setPrograms(p => ({ ...p, [pid]: { started: p[pid]?.started || Date.now(), done: { ...(p[pid]?.done || {}), [idx]: dayKey() } } })),
       resetProgram: pid => setPrograms(p => { const n = { ...p }; delete n[pid]; return n }),
@@ -219,10 +213,10 @@ export function DataProvider({ children }) {
         if (!d || typeof d !== 'object') throw new Error('Invalid file')
         for (const k of Object.keys(STORES)) if (d[k] !== undefined) st['set' + k[0].toUpperCase() + k.slice(1)](d[k])
       },
-      resetAll: () => { for (const [k, [, def]] of Object.entries(STORES)) st['set' + k[0].toUpperCase() + k.slice(1)](def) },
+      resetAll: () => { for (const [k, [, def]] of Object.entries(STORES)) st['set' + k[0].toUpperCase() + k.slice(1)](def); for (const k of ['ch.time', 'ch.plans']) localStorage.removeItem(k) }, // removed stores' data goes too
     }
     // st values change whenever any store changes; setters are stable
-  }, [settings, sessions, moods, moodTags, habits, tasks, phone, time, focus, plans, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals, autoLog]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [settings, sessions, moods, moodTags, habits, tasks, phone, focus, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals, autoLog]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const ctx = useMemo(() => ({ ...value, ...actions }), [value, actions])
   return <Ctx.Provider value={ctx}>{children}</Ctx.Provider>

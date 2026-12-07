@@ -4,7 +4,6 @@
 // shown: the key the Habits Idea card offers now (ideaCardPicks()[0]); it is never repeated here.
 import { dayKey } from './store.js'
 import { suggestHabits } from './suggest.js'
-import { autoBlocks, weekTotals } from './timelog.js'
 import { liveHidden } from './habitIdea.js'
 
 const group = (i, rough) => (rough ? (i.size === 'tiny' ? 0 : i.size === 'stretch' ? 2 : 1) : 0)
@@ -29,5 +28,5 @@ export function pickOneThing({ ideas, rate, skip = 0, shown = null }) {
  *  d: useData() state; A: phone analyze() for the last 7 days. */
 export const ideaCardPicks = (d, A, today = dayKey()) => suggestHabits({
   habits: d.habits, habitDone: d.habitDone, A, sessions: d.sessions, moods: d.moods, moodTags: d.moodTags, tasks: d.tasks, focus: d.focus, journal: d.journal,
-  timeWeek: weekTotals([...d.time, ...autoBlocks(d.sessions)]), settings: d.settings, learn: { ...d.suggest, hidden: liveHidden(d.suggest?.hidden) }, seed: today,
+  settings: d.settings, learn: { ...d.suggest, hidden: liveHidden(d.suggest?.hidden) }, seed: today,
 }).slice(0, 3)
