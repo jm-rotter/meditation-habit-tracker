@@ -16,7 +16,7 @@ SCREENS_PORT=<p> SCREENS_CDP=<c> node --experimental-websocket scripts/screens.m
 - Use `--fast` for everything else: it takes about 3s, while the full screenshot run is slow, so run it when you need to look, and once at the end.
 
 ## What you get
-`.screens/<name>-<theme>.png` at 390px for `onboarding`, `today`, `habits`, `journal`, `focus`, `tasks`, `mind`, `insights-week`, `insights-phone`, in `dark` and `light`. The data is seeded (`SEED` in `scripts/screens.mjs`): 4 habits (daily, days-schedule, weekly-count), tasks with subtasks, tags and recurrence, mood, focus logs.
+`.screens/<name>-<theme>.png` at 390px for `onboarding`, `today`, `habits`, `journal`, `focus`, `tasks`, `mind`, `insights-review-week`, `insights-review-month`, `insights-phone`, in `dark` and `light`. The data is seeded (`SEED` in `scripts/screens.mjs`): 4 habits (daily, days-schedule, weekly-count), tasks with subtasks, tags and recurrence, mood, focus logs.
 - Open the files with the Read tool; look at both themes for every screen you touched.
 - Check `ls -l --time-style=+%T .screens/`: images older than your last build are stale.
 

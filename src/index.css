@@ -307,7 +307,6 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 /* weekly + awards */
 .week-hero { position: relative; overflow: hidden; border-radius: 24px; padding: 1.3rem 1.2rem; color: #fff; background: radial-gradient(500px 300px at 100% 0%, rgba(255,255,255,.22), transparent 60%), linear-gradient(135deg, hsl(170 55% 38%), hsl(250 55% 38%)); margin-bottom: .8rem; box-shadow: var(--shadow); }
 .week-hero h2 { font-size: 1.5rem; margin: .4rem 0 1rem; }
-.week-days { display: flex; gap: .4rem; } .week-days i { flex: 1; height: 38px; border-radius: 12px; background: rgba(255,255,255,.15); display: grid; place-items: end center; padding-bottom: 4px; font-style: normal; } .week-days i.on { background: #fff; color: #17204d; } .week-days small { font-size: .7rem; font-weight: 700; }
 .weekly .stats { grid-template-columns: repeat(2, 1fr); } .stat-tile .delta { font-size: .72rem; }
 .share-btn { width: 100%; margin-top: 1.2rem; }
 .badge-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6rem; margin-top: .8rem; }
@@ -389,7 +388,7 @@ button.pill { border: 0; font: inherit; font-size: .9rem; }
 .next-card .focus-go { flex: none; }
 .tag.q-plan { background: color-mix(in srgb, var(--q-plan) 20%, transparent); color: var(--q-plan); }
 .home .feature { margin-top: 0; }
-.awards { margin-top: .4rem; } .awards-bar { margin-top: .1rem; }
+.awards-bar { margin-top: .1rem; }
 
 .onboard { position: relative; justify-content: flex-start; padding-top: calc(3rem + env(safe-area-inset-top)); }
 .onboard .orb-lg.small { width: 84px; margin-bottom: .4rem; }
@@ -680,10 +679,6 @@ button.pill { border: 0; font: inherit; font-size: .9rem; }
 .mr-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mr-share { height: 5px; border-radius: 3px; background: var(--line, rgba(128,128,128,.25)); margin: .35rem 0 .2rem; overflow: hidden; }
 .mr-share i { display: block; height: 100%; border-radius: 3px; background: var(--c, var(--accent)); }
-.mr-mood { display: flex; gap: 3px; height: 14px; }
-.mr-mood i { border-radius: 4px; background: var(--accent); min-width: 6px; }
-.mr-mood-key { display: flex; justify-content: space-between; margin-top: .55rem; }
-.mr-mood-key span { display: flex; flex-direction: column; align-items: center; gap: .1rem; min-width: 2rem; }
 /* feature: q-goals */
 .goal-trk { width: 100%; background: none; border: 0; text-align: left; color: var(--text); }
 .goal-card .row-item + .row-item, .goal-list .goal-item + .goal-item { border-top: 1px solid var(--border); }
@@ -1146,3 +1141,22 @@ button.yg-c:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 .j-months { padding: .2rem 0 0; } .j-months .chip { min-height: 40px; }
 .j-sum { margin-bottom: 0; }
 .j-clear { margin-top: .6rem; min-height: 44px; color: var(--text); }
+
+/* feature: q-insights-review */
+.rv-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.rv-range .segmented { width: 9.5rem; margin: 0; padding: 3px; background: rgba(255,255,255,.16); }
+.rv-range .segmented button { min-height: 40px; padding: .3rem .2rem; font-size: .8rem; color: rgba(255,255,255,.88); }
+.rv-range .segmented button.on { background: #fff; color: #17204d; box-shadow: none; }
+.rv-title { margin: .8rem 0 0; font-size: .9rem; opacity: .9; }
+.rv-hero h2 { margin: .15rem 0 0; }
+.rv-dots { display: flex; gap: 4px; margin-top: 6px; }
+.rv-dots span { width: 10px; height: 10px; flex: none; display: grid; place-items: center; }
+.rv-dots i { width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; }
+.rv-dots i.done { background: var(--c); }
+.rv-dots i.missed { border: 1.5px solid var(--muted); }
+.rv-dots i.off { width: 4px; height: 4px; background: var(--muted); opacity: .7; }
+.rv-dots i.future { border: 1.5px dashed var(--muted); opacity: .7; }
+.rv-stats .stat-tile:only-child { grid-column: 1 / -1; }
+.rv-vs { margin: .45rem 0 0; }
+.rv-awards { display: flex; align-items: center; gap: .8rem; width: 100%; min-height: 56px; margin-top: .9rem; padding: .6rem 1rem; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.rv-awards .link { flex: none; }

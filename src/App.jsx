@@ -42,7 +42,7 @@ import { useAutoBackup } from './BackupCard.jsx'
 import { blockerConfig } from './goalBlocks.js'
 import './index.css'
 
-// [id, label, icon]. Sub-views (deep links, go(tab, view)): habits: Habits|Journal · focus: Focus|Tasks · insights: Week|Month|Trends|Phone
+// [id, label, icon]. Sub-views (deep links, go(tab, view)): habits: Habits|Journal · focus: Focus|Tasks · insights: Week|Month (Review)|Trends|Phone
 // feature: q-focus-detect: last app-level usage sync, and gap keys logged this session (guards overlapping runs)
 let phoneSyncAt = 0
 const detectedKeys = new Set()

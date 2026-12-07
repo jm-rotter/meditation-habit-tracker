@@ -2,9 +2,7 @@ import { useState } from 'react'
 import { useData } from './data.jsx'
 import Phone from './Phone.jsx'
 import { Empty, Segmented } from './ui.jsx'
-import Weekly from './Weekly.jsx'
-import MonthReview from './MonthReview.jsx'
-import Awards from './Awards.jsx'
+import Review from './Weekly.jsx'
 import MoodPatterns from './MoodPatterns.jsx'
 import SleepTrends from './SleepTrends.jsx'
 import Consistency, { useConsistencyRows } from './Consistency.jsx'
@@ -18,15 +16,15 @@ function Trends({ go }) {
   return <><Consistency /><SleepTrends /><MoodPatterns onGo={go} /></>
 }
 
-const SUBS = { Week: 'Your week across everything.', Month: 'Your month, and how it compares.', Trends: 'How steady you are, and what shapes your days.', Phone: 'Where your phone time really goes.' }
+const SUBS = { Review: 'Your week or month, and how it compares.', Trends: 'How steady you are, and what shapes your days.', Phone: 'Where your phone time really goes.' }
+/** initial: 'Week' | 'Month' open Review on that range; 'Review' | 'Trends' | 'Phone' open that view */
 export default function Insights({ initial = 'Week', openBlocker, go }) {
-  const [view, setView] = useState(SUBS[initial] ? initial : 'Week')
+  const [view, setView] = useState(SUBS[initial] ? initial : 'Review')
   return (
     <section>
       <header className="page-head"><h1 className="serif">Insights</h1><p className="muted">{SUBS[view]}</p></header>
       <Segmented options={Object.keys(SUBS)} value={view} onChange={setView} />
-      {view === 'Week' && <Weekly />}
-      {view === 'Month' && <><MonthReview onGo={go} /><Awards /></>}
+      {view === 'Review' && <Review initial={initial === 'Month' ? 'Month' : 'Week'} go={go} />}
       {view === 'Trends' && <Trends go={go} />}
       {view === 'Phone' && <Phone openBlocker={openBlocker} />}
     </section>

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { bestDay, habitWeek, topHabit } from '../src/weeklyStats.js'
+import { bestDay, habitWeek } from '../src/weeklyStats.js'
 
 // 2026-12-06 is a Sunday; the window is Mon 30 Nov .. Sun 6 Dec.
 const today = '2026-12-06'
@@ -69,15 +69,12 @@ t('rest days (h.skip) are off and not due', () => {
   const p = habitWeek([h], done, keys, opts).perHabit[0]
   assert.equal(p.days[2].state, 'off'); assert.equal(p.due, 5); assert.equal(p.done, 5)
 })
-t('rate pools due days across habits; topHabit picks the most consistent', () => {
+t('rate pools due days across habits', () => {
   const r = habitWeek([
     mk('daily', { type: 'daily' }, ['2026-11-30', '2026-12-01', '2026-12-02']), // 3/6
     mk('mwf', { type: 'days', days: [1, 3, 5] }, ['2026-11-30', '2026-12-02', '2026-12-04']), // 3/3
   ], done, keys, opts)
   assert.equal(r.rate, 6 / 9)
-  assert.equal(topHabit(r.perHabit).id, 'mwf')
-  assert.equal(topHabit([]), null)
-  assert.equal(topHabit([{ id: 'x', done: 0, due: 0 }]), null)
 })
 t('weekly count: dots show only as many misses as the shortfall', () => {
   const p = habitWeek([mk('w', { type: 'weekly', count: 3 }, [])], done, keys, opts).perHabit[0]
@@ -87,26 +84,10 @@ t('weekly count: dots show only as many misses as the shortfall', () => {
   const q = habitWeek([mk('w', { type: 'weekly', count: 3 }, ['2026-12-01'])], done, keys, opts).perHabit[0]
   assert.equal(q.days.filter(x => x.state === 'missed').length, 2)
 })
-t('topHabit: nobody at 0 kept gets the tag', () => {
-  const r = habitWeek([mk('a', { type: 'daily' }, []), mk('b', { type: 'daily' }, [])], done, keys, opts)
-  assert.equal(topHabit(r.perHabit), null)
-})
-t('topHabit: prefers habits due 3+ days over a 2/2 low-target habit', () => {
-  const r = habitWeek([
-    mk('daily', { type: 'daily' }, keys.slice(0, 5)), // 5/6
-    mk('twice', { type: 'weekly', count: 2 }, ['2026-12-01', '2026-12-03']), // 2/2
-  ], done, keys, opts)
-  assert.equal(topHabit(r.perHabit).id, 'daily')
-  assert.equal(topHabit([r.perHabit[1]]).id, 'twice')
-})
 t('auto-tracked habits: done predicate is used, not h.done', () => {
   const h = { id: 'auto', name: 'Meditate', created: '2026-10-01', done: {} }
   const r = habitWeek([h], (_, k) => k <= '2026-12-05', keys, opts)
   assert.equal(r.rate, 1)
-})
-t('topHabit is null when the best habit has a 0 rate', () => {
-  assert.equal(topHabit([{ id: 'a', due: 5, done: 0 }, { id: 'b', due: 3, done: 0 }]), null)
-  assert.equal(topHabit([{ id: 'a', due: 5, done: 2 }]).id, 'a')
 })
 t('paused days are off, not missed, and stay out of the rate', () => {
   const h = { ...mk('p', { type: 'daily' }, ['2026-11-30']), pausedFrom: '2026-12-01', pausedUntil: '2026-12-06' }

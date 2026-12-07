@@ -30,19 +30,6 @@ export function habitWeek(habits, done, keys, { today = dayKey() } = {}) {
   return { rate: dueAll ? doneAll / dueAll : null, perHabit }
 }
 
-/** the habit with the best rate (ties: more due days), or null when nothing was kept.
- *  Habits due on 3+ days are preferred, so a 2/2 twice-a-week habit doesn't outrank a 5/6 daily one. */
-export function topHabit(perHabit) {
-  const kept = perHabit.filter(p => p.due && p.done > 0)
-  const solid = kept.filter(p => p.due >= 3)
-  let best = null
-  for (const p of solid.length ? solid : kept) {
-    const r = p.done / p.due, b = best && best.done / best.due
-    if (!best || r > b || (r === b && p.due > best.due)) best = p
-  }
-  return best
-}
-
 /** the day with the most meditation + focus minutes (ties: the earlier day), or null when nothing was logged */
 export function bestDay(keys, minutesByDay = {}, focusByDay = {}) {
   let best = null, top = 0

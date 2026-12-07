@@ -133,7 +133,7 @@ async function run(theme) {
   await ev(`localStorage.clear(); ${seed} location.reload()`); await sleep(2000)
   await shot('today')
   if (await ev(`(() => { const b = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Fit into my day')); b?.click(); return !!b })()`)) { await sleep(500); await shot('today-fit'); await ev(`document.querySelector('.sheet-close, [aria-label="Close"]')?.click()`); await sleep(300) }
-  const screens = [['Habits', null, 'habits'], ['Habits', 'Journal', 'journal'], ['Focus', 'Focus', 'focus'], ['Focus', 'Tasks', 'tasks'], ['Mind', null, 'mind'], ['Insights', 'Week', 'insights-week'], ['Insights', 'Month', 'insights-month'], ['Insights', 'Trends', 'insights-trends'], ['Insights', 'Phone', 'insights-phone']]
+  const screens = [['Habits', null, 'habits'], ['Habits', 'Journal', 'journal'], ['Focus', 'Focus', 'focus'], ['Focus', 'Tasks', 'tasks'], ['Mind', null, 'mind'], ['Insights', 'Week', 'insights-review-week'], ['Insights', 'Month', 'insights-review-month'], ['Insights', 'Trends', 'insights-trends'], ['Insights', 'Phone', 'insights-phone']]
   for (const [t, s, name] of screens) {
     if (!(await tab(t))) problems.push(`missing tab ${t}`)
     await sleep(500)
@@ -164,9 +164,10 @@ async function run(theme) {
   await ev(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`); await sleep(400)
   if (await ev(`!!document.querySelector('.sheet-root')`) || (await tasksNow()) !== before) problems.push('move: Escape did not close cleanly')
   await openMove('Call the dentist'); await sleep(400)
+  const timeBefore = await ev(`JSON.parse(localStorage.getItem('ch.tasks')).find(t => t.id === 't2').time`) // missed timed tasks may already be re-slotted
   await ev(`[...document.querySelectorAll('.mv-opt')].find(b => b.textContent.includes('Next week'))?.click()`); await sleep(400)
   const moved = await ev(`(() => { const t = JSON.parse(localStorage.getItem('ch.tasks')).find(t => t.id === 't2'); return { due: t.due, time: t.time, toast: [...document.querySelectorAll('.toast-pill')].map(x => x.textContent).join('|') } })()`)
-  if (!moved.toast.includes('Moved to') || moved.time !== '15:30' || moved.due <= key(1)) problems.push(`move: not moved ${JSON.stringify(moved)}`)
+  if (!moved.toast.includes('Moved to') || moved.time !== timeBefore || moved.due <= key(1)) problems.push(`move: not moved ${JSON.stringify(moved)}`)
   await ev(`[...document.querySelectorAll('.toast-action')].find(b => b.textContent === 'Undo')?.click()`); await sleep(400)
   if ((await tasksNow()) !== before) problems.push('move: Undo did not restore the task')
   // repeating tasks never offer Someday
