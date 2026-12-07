@@ -1,4 +1,4 @@
-import { digestText, goalPhrase, digestPlan, inQuiet, holdTime, holdAt, quietOf, DIGEST_ID } from '../src/digest.js'
+import { digestText, goalPhrase, digestPlan, inQuiet, holdTime, holdAt, quietOf, replyTasks, DIGEST_ID } from '../src/digest.js'
 
 let pass = 0, fail = 0
 function eq(name, got, want) {
@@ -22,10 +22,11 @@ eq('goal: habit goals are counted as habits', goalPhrase({ kind: 'habit', name: 
 eq('text: the example', digestText({ tasks: 3, firstAt: '09:00', habits: 2, sleptMs: 430 * 60000 }).body, '3 tasks, first at 9:00 · 2 habits due\nSlept 7h 10m')
 eq('text: goal fills line two without sleep', digestText({ tasks: 3, habits: 2, goals: [win] }).body, '3 tasks · 2 habits due\nno Instagram until 11am')
 eq('text: singular', digestText({ tasks: 1, habits: 1 }).body, '1 task · 1 habit due')
-eq('text: zero parts dropped', digestText({ tasks: 0, habits: 2 }).body, '2 habits due')
+eq('text: zero parts dropped, nothing planned invites a reply', digestText({ tasks: 0, habits: 2 }).body, '2 habits due\nReply to plan your day')
 eq('text: sleep line beats goals', digestText({ tasks: 2, sleptMs: 7 * 36e5, goals: [win] }).body, '2 tasks\nSlept 7h')
-eq('text: empty day is calm', digestText({}).body, 'A clear day. Nothing planned yet.')
-eq('text: at most two goals', digestText({ goals: [win, { kind: 'wake', before: '07:00' }, { kind: 'phoneDown', before: '22:00' }] }).body, 'no Instagram until 11am · up by 7am')
+eq('text: empty day is calm and invites a reply', digestText({}).body, 'A clear day. Reply to plan your day')
+eq('text: a planned day is not asked to reply', digestText({ tasks: 2, habits: 1, sleptMs: 7 * 36e5 }).body, '2 tasks · 1 habit due\nSlept 7h')
+eq('text: at most two goals', digestText({ goals: [win, { kind: 'wake', before: '07:00' }, { kind: 'phoneDown', before: '22:00' }] }).body, 'no Instagram until 11am · up by 7am\nReply to plan your day')
 
 // ---- quiet window (inferred) ----
 const ctxNow = new Date(2026, 11, 6, 12, 0)
@@ -79,7 +80,7 @@ eq('paused goal left out', digestPlan({ ...base, goals: [{ id: 'g', rule: win, p
 eq('goal rest day left out', digestPlan({ ...base, goals: [{ id: 'g', rule: { ...win, days: [1] } }] })[0].body, '1 task, first at 9:30 · 1 habit due')
 eq('goal on its day', digestPlan({ ...base, goals: [{ id: 'g', rule: { ...win, days: [1] } }] })[1].body.endsWith('until 11am'), true)
 eq("today's brief reports last night's sleep", digestPlan({ ...base, goals: [], sleep: { '2026-12-06': { ms: 430 * 60000 } } })[0].body.split('\n')[1], 'Slept 7h 10m')
-eq('empty stores', digestPlan({ now, settings: { digest: true }, habits: [], tasks: [], goals: undefined, sleep: undefined, habitDone: () => false })[0].body, 'A clear day. Nothing planned yet.')
+eq('empty stores', digestPlan({ now, settings: { digest: true }, habits: [], tasks: [], goals: undefined, sleep: undefined, habitDone: () => false })[0].body, 'A clear day. Reply to plan your day')
 
 // ---- follows the wake time ----
 const wakeAt = h => ({ '2026-12-05': night(5, h, 23), '2026-12-04': night(4, h, 23), '2026-12-03': night(3, h, 23) })
@@ -87,6 +88,32 @@ const early = digestPlan({ ...base, now: new Date(2026, 11, 6, 5, 0), sleep: wak
 const shifted = digestPlan({ ...base, now: new Date(2026, 11, 6, 5, 0), sleep: wakeAt(7) })
 eq('plan: brief 10 min after the usual wake', [early[0].at.getHours(), early[0].at.getMinutes()], [6, 10])
 eq('plan: wake an hour later moves the brief an hour', shifted[0].at.getTime() - early[0].at.getTime(), 36e5)
+
+// ---- replying to the brief ----
+const morning = new Date(2026, 11, 7, 6, 30) // Monday 6:30
+const added = r => r.filter(x => x.task).map(x => x.task)
+const three = replyTasks('gym at 7, report, call mum', { now: morning, tasks: [] })
+eq('reply: 3 items become 3 new tasks', added(three).map(t => t.title), ['Gym', 'Report', 'Call mum'])
+eq('reply: all for today', added(three).map(t => t.due), ['2026-12-07', '2026-12-07', '2026-12-07'])
+eq('reply: a new task is a plain task', added(three)[1], { title: 'Report', due: '2026-12-07', time: null, mins: null, tags: [], urgent: false, important: false, repeat: null })
+eq('reply: an item with a time keeps it', added(three)[0].time, '07:00')
+eq('reply: am/pm time', added(replyTasks('meeting 3pm', { now: morning }))[0].time, '15:00')
+eq('reply: a bare hour already past is this evening', added(replyTasks('gym at 7', { now: new Date(2026, 11, 7, 7, 40) }))[0], { title: 'Gym', due: '2026-12-07', time: '19:00', mins: null, tags: [], urgent: false, important: false, repeat: null })
+eq('reply: an explicit am stays', added(replyTasks('gym at 7am', { now: new Date(2026, 11, 7, 7, 40) }))[0].time, '07:00')
+eq('reply: a named day wins over today', added(replyTasks('dentist tomorrow at 9', { now: morning }))[0].due, '2026-12-08')
+eq('reply: a length becomes minutes', added(replyTasks('2h on the report', { now: morning }))[0].mins, 120)
+eq('reply: tags come through', added(replyTasks('buy milk #home', { now: morning }))[0].tags, ['home'])
+const open = [{ id: 'a', title: 'Call mum', due: '2026-12-07' }, { id: 'b', title: 'report', due: '2026-12-10' }, { id: 'c', title: 'Gym', done: true }, { id: 'd', title: 'Taxes' }]
+const dup = replyTasks('gym at 7, report, call mum', { now: morning, tasks: open })
+eq('reply: an open task with the same title is reused, not duplicated', dup.filter(x => x.id).map(x => x.id), ['b', 'a'])
+eq('reply: a done task is not reused', added(dup).map(t => t.title), ['Gym'])
+eq('reply: reused task already on today is left as it is', dup.find(x => x.id === 'a').patch, {})
+eq('reply: reused task from another day is planned for today', dup.find(x => x.id === 'b').patch, { today: '2026-12-07' })
+eq('reply: reused undated task with a time gets today and the time', replyTasks('taxes at 4pm', { now: morning, tasks: open }), [{ id: 'd', patch: { time: '16:00', due: '2026-12-07' } }])
+eq('reply: same title ignores case and spaces', replyTasks('CALL  MUM', { now: morning, tasks: open }).map(x => x.id), ['a'])
+eq('reply: empty text', replyTasks('', { now: morning, tasks: open }), [])
+eq('reply: whitespace only', replyTasks('  \n , ', { now: morning, tasks: open }), [])
+eq('reply: missing text', replyTasks(undefined, { now: morning }), [])
 
 console.log(fail ? `${fail} failed, ${pass} passed` : `${pass} passed`)
 if (fail) process.exit(1)

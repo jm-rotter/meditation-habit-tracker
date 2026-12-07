@@ -1,6 +1,8 @@
 import { isDue, isPaused, weekStartOf } from './habitStats.js'
 import { bucketOf, keyOf } from './taskDates.js'
 import { briefTime, quietWindow } from './notifyTimes.js'
+import { splitPlan, parseItem } from './dayPlanParse.js'
+import { schedulePatch } from './agenda.js'
 
 // One calm morning notification instead of many. Pure: builds the text and the next days' schedule
 // (digestNotify.js hands it to the OS). Also owns the quiet window, which per-item reminders respect.
@@ -28,13 +30,39 @@ export function goalPhrase(r) {
   }
 }
 
-/** { title, body } for one day, at most two lines: '3 tasks, first at 9:00 · 2 habits due' / 'Slept 7h 10m' */
+export const REPLY_HINT = 'Reply to plan your day'
+/** { title, body } for one day: '3 tasks, first at 9:00 · 2 habits due' / 'Slept 7h 10m'; a day with no tasks yet ends with REPLY_HINT */
 export function digestText({ tasks = 0, firstAt = null, habits = 0, goals = [], sleptMs = 0 } = {}) {
   const l1 = []
   if (tasks) l1.push(plural(tasks, 'task') + (firstAt ? `, first at ${+firstAt.slice(0, 2)}:${firstAt.slice(3)}` : ''))
   if (habits) l1.push(`${plural(habits, 'habit')} due`)
   const l2 = sleptMs > 0 ? `Slept ${fmtMin(sleptMs / 60000)}` : goals.map(goalPhrase).filter(Boolean).slice(0, 2).join(' · ')
-  return { title: 'Your day', body: [l1.join(' · '), l2].filter(Boolean).join('\n') || 'A clear day. Nothing planned yet.' }
+  const body = [l1.join(' · '), l2].filter(Boolean).join('\n')
+  return { title: 'Your day', body: tasks ? body : body ? `${body}\n${REPLY_HINT}` : `A clear day. ${REPLY_HINT}` }
+}
+
+// ---- replying to the brief ----
+const norm = s => String(s).trim().toLowerCase().replace(/\s+/g, ' ')
+const NAMED = /\d\s*[ap]\.?m\b|\b(?:noon|midday|midnight)\b/i
+
+/** a reply to the brief ('gym at 7, report, call mum') as today's tasks: [{ task }] to add, or [{ id, patch }] for an
+ *  open task with the same title. A bare hour that has already passed ('gym at 7' at 7:40) means this evening. */
+export function replyTasks(text, { now = new Date(), tasks = [] } = {}) {
+  const day = keyOf(now), hmNow = `${pad(now.getHours())}:${pad(now.getMinutes())}`
+  const open = new Map(tasks.filter(t => !t.done).map(t => [norm(t.title), t]))
+  const out = [], used = new Set()
+  for (const line of splitPlan(text)) {
+    const it = parseItem(line, now)
+    if (!it.title) continue
+    let time = it.at
+    if (time && !it.due && time <= hmNow && time < '12:00' && !NAMED.test(line)) time = `${pad(+time.slice(0, 2) + 12)}${time.slice(2)}`
+    const t = open.get(norm(it.title))
+    if (t && !used.has(t.id)) {
+      used.add(t.id)
+      out.push({ id: t.id, patch: time ? schedulePatch(t, time, day) : bucketOf(t, day) === 'today' ? {} : { today: day } })
+    } else if (!t) out.push({ task: { title: it.title, due: it.due || day, time, mins: it.dur || null, tags: it.tags, urgent: it.urgent, important: it.important, repeat: it.repeat } })
+  }
+  return out
 }
 
 /** the brief notifications to schedule: today's (if its time hasn't passed) and the following days */

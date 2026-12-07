@@ -7,6 +7,7 @@ import { isDue, isSkipped, weekStartOf } from './habitStats.js'
 import { countOn, goalOf } from './habitAmount.js'
 import { useHabitStep, useHabitToggle } from './habitToggle.js'
 import { closedToday, notTodayPatch, reminderPlan, REST_CAP } from './habitReminderPlan.js'
+import { onNotifyAction } from './digestNotify.js'
 
 // Per-habit reminders (native only): one-off notifications for the next 3 days, only while the habit is
 // still open (see habitReminderPlan.js), answered from the notification with Done or Not today.
@@ -61,7 +62,7 @@ export function useHabitReminders({ quiet, onTap }) {
   useEffect(() => {
     if (!isNative) return
     let off = () => {}, dead = false
-    LN().then(ln => ln.addListener('localNotificationActionPerformed', e => {
+    onNotifyAction(e => {
       const { habitId, day = dayKey() } = e.notification?.extra || {}
       const { habits, habitDone, updateHabit, toast, toggle, step, onTap } = ref.current, h = habits.find(x => x.id === habitId)
       if (!h) return
@@ -78,7 +79,7 @@ export function useHabitReminders({ quiet, onTap }) {
         updateHabit(h.id, patch)
         toast(`Rest day for ${h.name}. Your streak is safe.`, { icon: '🌙', action: { label: 'Undo', onClick: () => updateHabit(h.id, { skip: prev }) } })
       }
-    })).then(sub => { if (dead) sub.remove(); else off = () => sub.remove() })
+    }).then(f => { if (dead) f(); else off = f })
     return () => { dead = true; off() }
   }, [])
 }

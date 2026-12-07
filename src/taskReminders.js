@@ -1,5 +1,6 @@
 import { isNative } from './native.js'
 import { holdAt } from './digest.js'
+import { onNotifyAction } from './digestNotify.js'
 
 // Task reminders (native only): one notification at a task's due date + time, with Done and
 // "Snooze 1h" actions. Ids live in 90000–99999, derived from the task id.
@@ -46,14 +47,13 @@ export function syncTaskReminders(tasks, quiet = null) {
 /** notification action handling; returns an unsubscribe function */
 export async function listenTaskReminders({ onDone, onSnooze, onTap }) {
   if (!isNative) return () => {}
-  const sub = await (await LN()).addListener('localNotificationActionPerformed', e => {
+  return onNotifyAction(e => {
     const id = e.notification?.extra?.taskId
     if (!id) return
     if (e.actionId === 'done') onDone(id)
     else if (e.actionId === 'snooze') onSnooze(id)
     else if (e.actionId === 'tap') onTap?.(id)
   })
-  return () => sub.remove()
 }
 
 /** the task fields that move a reminder 1 hour from now */
