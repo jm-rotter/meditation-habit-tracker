@@ -3,16 +3,16 @@
     <shortcut android:shortcutId="add" android:enabled="true" android:icon="@mipmap/ic_launcher"
         android:shortcutShortLabel="@string/sc_add_short" android:shortcutLongLabel="@string/sc_add_long">
         <intent android:action="android.intent.action.VIEW" android:data="calmhabits://add"
-            android:targetPackage="com.jmrotter.calmhabits" android:targetClass="com.jmrotter.calmhabits.MainActivity" />
+            android:targetPackage="com.jmrotter.daylily" android:targetClass="com.jmrotter.calmhabits.MainActivity" />
     </shortcut>
     <shortcut android:shortcutId="focus" android:enabled="true" android:icon="@mipmap/ic_launcher"
         android:shortcutShortLabel="@string/sc_focus_short" android:shortcutLongLabel="@string/sc_focus_long">
         <intent android:action="android.intent.action.VIEW" android:data="calmhabits://focus"
-            android:targetPackage="com.jmrotter.calmhabits" android:targetClass="com.jmrotter.calmhabits.MainActivity" />
+            android:targetPackage="com.jmrotter.daylily" android:targetClass="com.jmrotter.calmhabits.MainActivity" />
     </shortcut>
     <shortcut android:shortcutId="coach" android:enabled="true" android:icon="@mipmap/ic_launcher"
         android:shortcutShortLabel="@string/sc_coach_short" android:shortcutLongLabel="@string/sc_coach_long">
         <intent android:action="android.intent.action.VIEW" android:data="calmhabits://coach"
-            android:targetPackage="com.jmrotter.calmhabits" android:targetClass="com.jmrotter.calmhabits.MainActivity" />
+            android:targetPackage="com.jmrotter.daylily" android:targetClass="com.jmrotter.calmhabits.MainActivity" />
     </shortcut>
 </shortcuts>

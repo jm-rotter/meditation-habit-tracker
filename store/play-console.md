@@ -2,7 +2,7 @@
 
 Drafts to paste or tick in Play Console. Answers describe the app as of the manifest on `agents/integration` **plus `feat/q-play-policy`** (which removes QUERY_ALL_PACKAGES and USE_EXACT_ALARM and adds `<queries>`). Check the final merged `AndroidManifest.xml` before submitting. Wording of console questions changes; match intent, not text. Not legal advice.
 
-Package: `com.jmrotter.calmhabits` (the app is named Daylily; the id stays as is). Free app, no in-app purchases, no ads.
+Package: `com.jmrotter.daylily` (the Java package and `calmhabits://` links keep their old names on purpose). Free app, no in-app purchases, no ads.
 Privacy policy URL: https://jm-rotter.github.io/meditation-habit-tracker/privacy.html
 
 ## 1. Data safety

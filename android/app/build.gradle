@@ -4,11 +4,11 @@ android {
     namespace "com.jmrotter.calmhabits"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.jmrotter.calmhabits"
+        applicationId "com.jmrotter.daylily"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 281
-        versionName "2.8.1"
+        versionCode 282
+        versionName "2.8.2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

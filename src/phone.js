@@ -13,7 +13,7 @@ export const isAttention = c => ATTENTION.has(c)
 const NATIVE = { 0: 'Games', 1: 'Music', 2: 'Video', 4: 'Social', 5: 'Reading', 7: 'Productivity' }
 
 const RULES = [
-  ['Wellbeing', /headspace|calm|fitbit|strava|myfitnesspal|apps\.fitness|shealth|samsung\.android\.shealth|insighttimer|balance|com\.jmrotter\.calmhabits/],
+  ['Wellbeing', /headspace|calm|fitbit|strava|myfitnesspal|apps\.fitness|shealth|samsung\.android\.shealth|insighttimer|balance|com\.jmrotter\.daylily/],
   ['Social', /instagram|facebook\.(katana|lite)|twitter|com\.x\.|snapchat|pinterest|reddit|tumblr|linkedin|bluesky|mastodon|musically|ugc\.trill|tiktok|bereal|weibo|threads/],
   ['Messaging', /whatsapp|telegram|jp\.naver\.line|discord|org\.thoughtcrime|facebook\.orca|apps\.messaging|android\.mms|kakao|tencent\.mm|viber|skype|signal/],
   ['Video', /google\.android\.youtube$|netflix|hulu|disney|avod|primevideo|twitch|nicovideo|abema|tver|vlc|dazn|crunchyroll|plex/],

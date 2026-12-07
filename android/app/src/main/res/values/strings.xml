@@ -2,8 +2,8 @@
 <resources>
     <string name="app_name">Daylily</string>
     <string name="title_activity_main">Daylily</string>
-    <string name="package_name">com.jmrotter.calmhabits</string>
-    <string name="custom_url_scheme">com.jmrotter.calmhabits</string>
+    <string name="package_name">com.jmrotter.daylily</string>
+    <string name="custom_url_scheme">com.jmrotter.daylily</string>
     <string name="widget_desc">Today at a glance, with one-tap Breathe, Focus and Sleep</string>
     <string name="sc_add_short">New task</string>
     <string name="sc_add_long">Add a task</string>
