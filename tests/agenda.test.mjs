@@ -7,28 +7,7 @@ let pass = 0, fail = 0
 function eq(name, got, want) {
   const g = JSON.stringify(got), w = JSON.stringify(want)
   if (g === w) pass++
-  else { fail++; 
-// ---- learned lengths (setTaskHistory): est/mins first, then learned, then one round ----
-{
-  const T = id => new Date(2026, 11, 1, 9).getTime() + id.length
-  const learnFrom = ['a', 'b', 'c'].map(id => ({ id, title: `Draft ${id}`, tags: ['writing'], done: true, doneAt: T(id) }))
-  const lf = [{ taskId: 'a', minutes: 50 }, { taskId: 'b', minutes: 60 }, { taskId: 'c', minutes: 70 }].map((x, i) => ({ ...x, id: `f${i}`, ts: T(x.taskId) }))
-  const essay = { id: 'essay', title: 'Essay', tags: ['writing'], due: TODAY, time: '09:00', done: false }
-  setTaskHistory({ focus: lf, tasks: [...learnFrom, essay] })
-  eq('learned when no est/mins', taskMinutes(essay, 25), 60)
-  eq('est beats learned', taskMinutes({ ...essay, est: 1 }, 25), 25)
-  eq('mins beats learned', taskMinutes({ ...essay, mins: 40 }, 25), 40)
-  eq('unknown task: one round', taskMinutes({ id: 'zzz' }, 25), 25)
-  eq('agenda uses learned length', agendaFor({ tasks: [essay], today: TODAY, now: at('08:00') }).map(i => (i.end - i.start) / 60000), [60])
-  setTaskHistory()
-  eq('reset: one round again', taskMinutes(essay, 25), 25)
-  // an empty focus log changes nothing
-  const plain = agendaFor({ tasks, today: TODAY, now: at('08:00') })
-  setTaskHistory({ focus: [], tasks })
-  eq('empty focus log: same agenda', agendaFor({ tasks, today: TODAY, now: at('08:00') }), plain)
-  setTaskHistory()
-}
-console.log(`FAIL ${name}\n   got  ${g}\n   want ${w}`) }
+  else { fail++; console.log(`FAIL ${name}\n   got  ${g}\n   want ${w}`) }
 }
 const brief = items => items.map(i => `${i.kind}:${i.id}`)
 
@@ -163,6 +142,27 @@ eq('clashWith ignores all-day', clashWith(agendaFor({ events: [HOL], today: TODA
 eq('nextUp: event in progress', [nextUp(evOnly, at('10:15'))?.item.id, nextUp(evOnly, at('10:15'))?.state], ['e-1', 'now'])
 eq('nextUp: upcoming event', nextUp(evOnly, at('09:40'))?.item.id, 'e-1')
 eq('nextUp ignores all-day', nextUp(agendaFor({ events: [HOL], today: TODAY, now: at('09:40') }), at('09:40')), null)
+
+// ---- learned lengths (setTaskHistory): est/mins first, then learned, then one round ----
+{
+  const T = id => new Date(2026, 11, 1, 9).getTime() + id.length
+  const learnFrom = ['a', 'b', 'c'].map(id => ({ id, title: `Draft ${id}`, tags: ['writing'], done: true, doneAt: T(id) }))
+  const lf = [{ taskId: 'a', minutes: 50 }, { taskId: 'b', minutes: 60 }, { taskId: 'c', minutes: 70 }].map((x, i) => ({ ...x, id: `f${i}`, ts: T(x.taskId) }))
+  const essay = { id: 'essay', title: 'Essay', tags: ['writing'], due: TODAY, time: '09:00', done: false }
+  setTaskHistory({ focus: lf, tasks: [...learnFrom, essay] })
+  eq('learned when no est/mins', taskMinutes(essay, 25), 60)
+  eq('est beats learned', taskMinutes({ ...essay, est: 1 }, 25), 25)
+  eq('mins beats learned', taskMinutes({ ...essay, mins: 40 }, 25), 40)
+  eq('unknown task: one round', taskMinutes({ id: 'zzz' }, 25), 25)
+  eq('agenda uses learned length', agendaFor({ tasks: [essay], today: TODAY, now: at('08:00') }).map(i => (i.end - i.start) / 60000), [60])
+  setTaskHistory()
+  eq('reset: one round again', taskMinutes(essay, 25), 25)
+  // an empty focus log changes nothing
+  const plain = agendaFor({ tasks, today: TODAY, now: at('08:00') })
+  setTaskHistory({ focus: [], tasks })
+  eq('empty focus log: same agenda', agendaFor({ tasks, today: TODAY, now: at('08:00') }), plain)
+  setTaskHistory()
+}
 
 console.log(`${fail ? 'FAILED ' + fail + ', ' : ''}${pass} passed`)
 if (fail) process.exit(1)

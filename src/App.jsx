@@ -85,7 +85,7 @@ function Shell() {
   const { toast } = useUX()
   const { record } = useAutoLog() // feature: q-today-calm · automatic changes report here, not as their own toasts
   const { settings, addSession, completeProgramDay, blocker, phone, habits, habitDone, tasks } = data
-  // feature: q-learned-durations: task lengths learned from focus, set during render so every planner below (and the auto-plan effects) sees them
+  // feature: q-learned-durations: task lengths learned from focus, set during render so every planner below (and the auto-plan effects) sees them; the result is unused on purpose (side effect before children render), do not "clean up"
   useMemo(() => setTaskHistory({ focus: data.focus, tasks }), [data.focus, tasks])
   const [tab, setTab] = useState('home')
   const [sub, setSub] = useState({})          // initial sub-view per tab (deep links)
