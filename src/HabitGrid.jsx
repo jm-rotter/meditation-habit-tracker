@@ -3,7 +3,8 @@ import { useData } from './data.jsx'
 import { dayKey } from './store.js'
 import { useUX } from './ux.jsx'
 import Icon from './Icon.jsx'
-import { Empty } from './ui.jsx'
+import { Empty, Segmented } from './ui.jsx'
+import HabitWeek from './HabitWeek.jsx'
 import { weekStartOf } from './habitStats.js'
 import { countOn, goalOf } from './habitAmount.js'
 import { useHabitStep, useHabitToggle } from './habitToggle.js'
@@ -57,13 +58,13 @@ function Fold({ label, n, children }) {
   </>
 }
 
-/** today's habits as a compact board: due tiles by part of day, then folded "Done today" and "Not today" */
+/** Today: a compact board of due tiles by part of day, then folded "Done today" and "Not today". Week: every habit's last 7 days. */
 export default function HabitGrid({ onOpen, onAdd }) {
-  const { habits, habitDone, settings, updateHabit, moveHabit } = useData()
+  const { habits, habitDone, settings, updateHabit, updateSettings, moveHabit } = useData()
   const { toast } = useUX()
   const toggle = useHabitToggle(), step = useHabitStep()
   const [editing, setEditing] = useState(false)
-  const today = dayKey()
+  const today = dayKey(), week = settings.habitView === 'week'
   const { parts, done, later } = groupHabits(habits, today, { done: habitDone, weekStart: weekStartOf(settings) })
 
   const tap = h => {
@@ -91,9 +92,11 @@ export default function HabitGrid({ onOpen, onAdd }) {
 
   return (
     <div className="hg">
-      <div className="section-row"><h2 className="section">Today <span className="muted small">{done.length} of {done.length + parts.reduce((n, g) => n + g.habits.length, 0)} done</span></h2>
-        <button type="button" className="link" onClick={() => setEditing(e => !e)}>{editing ? 'Done' : 'Reorder'}</button></div>
-      {editing
+      <div className="section-row hg-bar">
+        <Segmented options={['Today', 'Week']} value={week ? 'Week' : 'Today'} onChange={v => { setEditing(false); updateSettings({ habitView: v === 'Week' ? 'week' : 'today' }) }} />
+        {!week && <span className="grow muted small hg-count">{done.length} of {done.length + parts.reduce((n, g) => n + g.habits.length, 0)} done</span>}
+        {!week && <button type="button" className="link" onClick={() => setEditing(e => !e)}>{editing ? 'Done' : 'Reorder'}</button>}</div>
+      {week ? <HabitWeek onOpen={onOpen} /> : editing
         ? <div className="hg-edit card">{habits.map((h, i) => (
           <div key={h.id} className="hg-row">
             <span className="hg-emoji" aria-hidden="true">{h.icon}</span><span className="grow hg-row-name">{h.name}</span>
