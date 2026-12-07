@@ -18,6 +18,7 @@ import { useCalendarEvents } from './calendar.js'
 import { plannedForYou } from './plannedForYou.js'
 import { AutoLine, useAutoLog } from './AutoChanges.jsx'
 import { prevOf } from './autoLog.js'
+import { tr } from './i18n.js'
 
 /** one clock for Today: once a minute and when the app comes back */
 function useMinute() {
@@ -71,7 +72,7 @@ export default function Home({ go, openSettings, startFocus, openCoach }) {
   const tick = (x, amount) => {
     const prev = { done: x.done, at: x.at, counts: x.counts, skip: x.skip }
     if (amount) step(x); else toggleHabit(x)
-    if (!amount || countOn(x, today) + 1 >= goalOf(x).n) toast(`${x.name} done`, { icon: x.icon, action: { label: 'Undo', onClick: () => updateHabit(x.id, prev) } })
+    if (!amount || countOn(x, today) + 1 >= goalOf(x).n) toast(tr("{x_name} done", { x_name: x.name }), { icon: x.icon, action: { label: 'Undo', onClick: () => updateHabit(x.id, prev) } })
   }
   const screen = phone.days[today]?.totalMs
   const mood = moods[today]
@@ -85,18 +86,18 @@ export default function Home({ go, openSettings, startFocus, openCoach }) {
           <h1 className="serif">{greeting()}{settings.name ? `, ${settings.name}` : ''}</h1>
         </div>
         <div className="head-actions">
-          <button className="ai-orb head-orb" onClick={openCoach} aria-label="Ask your coach" title="Ask your coach">✨</button>
-          <button className="icon-btn" onClick={openSettings} aria-label="Settings"><Icon name="gear" /></button>
+          <button className="ai-orb head-orb" onClick={openCoach} aria-label={tr("Ask your coach")} title={tr("Ask your coach")}>✨</button>
+          <button className="icon-btn" onClick={openSettings} aria-label={tr("Settings")}><Icon name="gear" /></button>
         </div>
       </header>
 
       {isAndroidWeb && !isFromPlay && !settings.apkBannerHidden && (
         <div className="card apk-banner">
           <span className="apk-emoji">🤖</span>
-          <div className="grow"><b>Get the full Android app</b><div className="muted small">Phone insights, the mindful app blocker and a home-screen widget. Export your data first (Settings) to bring it along.</div></div>
+          <div className="grow"><b>{tr("Get the full Android app")}</b><div className="muted small">{tr("Phone insights, the mindful app blocker and a home-screen widget. Export your data first (Settings) to bring it along.")}</div></div>
           <div className="apk-actions">
-            <a className="primary small-btn" href={APK_URL} download>Download</a>
-            <button className="ghost small-btn" onClick={() => updateSettings({ apkBannerHidden: true })}>Later</button>
+            <a className="primary small-btn" href={APK_URL} download>{tr("Download")}</a>
+            <button className="ghost small-btn" onClick={() => updateSettings({ apkBannerHidden: true })}>{tr("Later")}</button>
           </div>
         </div>
       )}
@@ -105,37 +106,37 @@ export default function Home({ go, openSettings, startFocus, openCoach }) {
       <AutoLine day={today} />
 
       <div className="section-row">
-        <h2 className="section">{mood ? `Today you feel ${MOODS[mood - 1][1].toLowerCase()}` : 'How are you feeling?'}</h2>
-        <button type="button" className="link" onClick={() => setWriting(true)}>Write about it</button>
+        <h2 className="section">{mood ? tr("Today you feel {v1}", { v1: MOODS[mood - 1][1].toLowerCase() }) : tr("How are you feeling?")}</h2>
+        <button type="button" className="link" onClick={() => setWriting(true)}>{tr("Write about it")}</button>
       </div>
-      <div className="card mood-row" role="group" aria-label="Mood">
+      <div className="card mood-row" role="group" aria-label={tr("Mood")}>
         {MOODS.map(([e, l], i) => (
           <button type="button" key={l} className={mood === i + 1 ? 'on' : ''} onClick={() => { setMood(i + 1); haptic() }} aria-label={l} aria-pressed={mood === i + 1} title={l}>{e}</button>
         ))}
       </div>
-      {mood && <div className="chips wrap mood-tags"><span className="muted small">What’s affecting it?</span>{MOOD_TAGS.map(t => <button key={t} className={`chip small-chip ${(moodTags[today] || []).includes(t) ? 'on' : ''}`} onClick={() => toggleMoodTag(t)}>{t}</button>)}</div>}
+      {mood && <div className="chips wrap mood-tags"><span className="muted small">{tr("What’s affecting it?")}</span>{MOOD_TAGS.map(t => <button key={t} className={`chip small-chip ${(moodTags[today] || []).includes(t) ? 'on' : ''}`} onClick={() => toggleMoodTag(t)}>{t}</button>)}</div>}
 
       <SleepCheckin />
 
       <div className="section-row">
-        <h2 className="section">Habits</h2>
-        {habits.length > 0 && <button type="button" className="link" onClick={() => go('habits', 'Habits')}>{[card.more > 0 && `+${card.more} more`, card.show.length > 0 && card.done > 0 && `${card.done} done`].filter(Boolean).join(' · ') || 'All habits'}</button>}
+        <h2 className="section">{tr("Habits")}</h2>
+        {habits.length > 0 && <button type="button" className="link" onClick={() => go('habits', 'Habits')}>{[card.more > 0 && `+${card.more} more`, card.show.length > 0 && card.done > 0 && `${card.done} done`].filter(Boolean).join(' · ') || tr("All habits")}</button>}
       </div>
       <div className="card list-card">
         {habits.length === 0 && <button className="row-item link-row" onClick={() => go('habits', 'Habits')}>
           <span className="row-icon"><Icon name="plus" size={18} stroke={2.4} /></span>
-          <span className="grow"><b>Add your first habit</b><span className="muted small block">Small, daily, and it can even track itself</span></span><Icon name="chevron" /></button>}
-        {habits.length > 0 && !dueHabits.length && <div className="row-item"><span className="grow muted">Nothing due today. Enjoy the breather 🌿</span></div>}
-        {dueHabits.length > 0 && !card.show.length && <button className="row-item link-row" onClick={() => go('habits', 'Habits')}><span className="grow">All {card.done} done today 🌿</span><Icon name="chevron" /></button>}
+          <span className="grow"><b>{tr("Add your first habit")}</b><span className="muted small block">{tr("Small, daily, and it can even track itself")}</span></span><Icon name="chevron" /></button>}
+        {habits.length > 0 && !dueHabits.length && <div className="row-item"><span className="grow muted">{tr("Nothing due today. Enjoy the breather 🌿")}</span></div>}
+        {dueHabits.length > 0 && !card.show.length && <button className="row-item link-row" onClick={() => go('habits', 'Habits')}><span className="grow">{tr("All {card_done} done today 🌿", { card_done: card.done })}</span><Icon name="chevron" /></button>}
         {card.show.map(x => {
           const g = goalOf(x), c = g && countOn(x, today)
           return (
             <div key={x.id} className="row-item home-habit">
               {g
-                ? <button className="check amt" style={{ '--c': x.color, '--p': Math.min(1, c / g.n) }} onClick={() => tick(x, true)} aria-label={`Add one to ${x.name}, ${c} of ${g.n} ${g.unit}`}><Icon name="plus" size={14} stroke={3} /></button>
-                : <button className="check" style={{ '--c': x.color }} onClick={() => tick(x)} aria-label={`Mark done: ${x.name}`} />}
+                ? <button className="check amt" style={{ '--c': x.color, '--p': Math.min(1, c / g.n) }} onClick={() => tick(x, true)} aria-label={tr("Add one to {x_name}, {c} of {g_n} {g_unit}", { x_name: x.name, c, g_n: g.n, g_unit: g.unit })}><Icon name="plus" size={14} stroke={3} /></button>
+                : <button className="check" style={{ '--c': x.color }} onClick={() => tick(x)} aria-label={tr("Mark done: {x_name}", { x_name: x.name })} />}
               <span className="grow">{x.icon} {x.name}{scheduleOf(x).type !== 'daily' && <span className="muted small"> · {scheduleLabel(x)}</span>}{g && <span className="muted small block amt-sub">{c}/{g.n} {g.unit}</span>}</span>
-              {x.auto && <span className="tag auto">auto</span>}
+              {x.auto && <span className="tag auto">{tr("auto")}</span>}
             </div>
           )
         })}

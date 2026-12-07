@@ -16,6 +16,7 @@ import { focusHint } from './focusHint.js'
 import { peakLabel, peakWindow } from './focusPeak.js'
 import { parkedTitle, presetIndexFor, sessionSummary } from './focusSession.js'
 import FocusRecap from './FocusRecap.jsx'
+import { tr } from './i18n.js'
 
 const PRESETS = [[25, 5], [50, 10], [90, 15]]
 const SOUNDS = [['none', '🔇 Silence'], ['mix:deep', '🎧 Deep focus'], ['rain', '🌧️ Rain'], ['brown', '🌑 Brown noise']]
@@ -105,7 +106,7 @@ export function FocusRunner({ config, resume, onClose }) {
     if (st.phase === 'focus') {
       logFocus(config.focus * 60, true, st.endAt)
       chime(st.endAt)
-      toast(`Focus round ${st.round} complete`, { icon: '🎯' })
+      toast(tr("Focus round {st_round} complete", { st_round: st.round }), { icon: '🎯' })
       setSt(s => (config.brk > 0 ? { ...s, phase: 'break', endAt: s.endAt + config.brk * 60000 } : { ...s, phase: 'ready' }))
     } else {
       chime(st.endAt)
@@ -117,7 +118,7 @@ export function FocusRunner({ config, resume, onClose }) {
   const finishEarly = () => {
     if (st.phase === 'focus') {
       logFocus(config.focus * 60 - left, false)
-      toast(`Focus round ${st.round} complete`, { icon: '🎯' })
+      toast(tr("Focus round {st_round} complete", { st_round: st.round }), { icon: '🎯' })
       setSt(s => (config.brk > 0 ? { ...s, phase: 'break', endAt: Date.now() + config.brk * 60000, pausedLeft: null } : { ...s, phase: 'ready', pausedLeft: null }))
     } else startRound()
   }
@@ -139,7 +140,7 @@ export function FocusRunner({ config, resume, onClose }) {
     if (!title) return
     const t = addTask({ title, notes: `Parked during focus: ${config.label}`, urgent: false, important: false, due: null })
     setParked(p => [...p, t.id]); setThought(''); setParking(false); haptic(10)
-    toast(`Parked: ${title.length > 28 ? title.slice(0, 27) + '…' : title}`, { icon: '📌' })
+    toast(tr("Parked: {v1}", { v1: title.length > 28 ? title.slice(0, 27) + '…' : title }), { icon: '📌' })
   }
   const mm = Math.floor(left / 60), ss = left % 60
   const ready = st.phase === 'ready'
@@ -148,38 +149,38 @@ export function FocusRunner({ config, resume, onClose }) {
   return (
     <div className={`focus-run ${st.phase === 'focus' ? 'focus' : 'break'}`}>
       <div className="player-top">
-        <button className="icon-btn glass" onClick={end} aria-label="End focus"><Icon name="x" /></button>
-        <div className="player-title">{st.phase === 'focus' ? `Focus · round ${st.round}` : ready ? 'Ready when you are' : 'Break'}</div>
+        <button className="icon-btn glass" onClick={end} aria-label={tr("End focus")}><Icon name="x" /></button>
+        <div className="player-title">{st.phase === 'focus' ? tr("Focus · round {st_round}", { st_round: st.round }) : ready ? tr("Ready when you are") : tr("Break")}</div>
         <span style={{ width: 42 }} />
       </div>
       <div className="stage">
         <Ring value={ready ? 1 : 1 - left / total} size={280} stroke={14}>
           <div className="focus-time">{ready ? '✓' : `${mm}:${String(ss).padStart(2, '0')}`}</div>
-          <div className="focus-label">{st.phase === 'focus' ? config.label : ready ? `${st.round} round${st.round > 1 ? 's' : ''} done` : 'Stretch, breathe, look away from screens'}</div>
+          <div className="focus-label">{st.phase === 'focus' ? config.label : ready ? tr("{st_round} round{v1} done", { st_round: st.round, v1: st.round > 1 ? 's' : '' }) : tr("Stretch, breathe, look away from screens")}</div>
         </Ring>
       </div>
       {task?.subtasks?.length > 0 && <Steps task={task} onToggle={id => updateTask(task.id, { subtasks: toggleSub(task.subtasks, id) })} />}
-      {st.phase === 'focus' && blocking && <p className="focus-note">🛡️ Distracting apps are blocked until this round ends</p>}
-      {st.phase === 'focus' && isNative && !paused && <p className="focus-note">📵 You can lock your phone and put it away. It will ring when the round ends.</p>}
-      {paused && <p className="focus-note">Paused</p>}
+      {st.phase === 'focus' && blocking && <p className="focus-note">{tr("🛡️ Distracting apps are blocked until this round ends")}</p>}
+      {st.phase === 'focus' && isNative && !paused && <p className="focus-note">{tr("📵 You can lock your phone and put it away. It will ring when the round ends.")}</p>}
+      {paused && <p className="focus-note">{tr("Paused")}</p>}
       {st.phase !== 'focus' && task && (taskDone
-        ? <p className="focus-note">✅ “{task.title}” is done{task.repeat ? ' for now; it’s back on its next date' : ''}</p>
-        : !task.done && <button className="ghost glass-btn focus-done-task" onClick={() => { taskOps.complete(task); setTaskDone(true) }}><Icon name="check" size={16} stroke={3} /> Mark “{task.title.length > 30 ? task.title.slice(0, 29) + '…' : task.title}” done</button>)}
+        ? <p className="focus-note">{tr("✅ “{task_title}” is done", { task_title: task.title })}{task.repeat ? tr(" for now; it’s back on its next date") : ''}</p>
+        : !task.done && <button className="ghost glass-btn focus-done-task" onClick={() => { taskOps.complete(task); setTaskDone(true) }}><Icon name="check" size={16} stroke={3} /> {tr("Mark “")}{task.title.length > 30 ? task.title.slice(0, 29) + '…' : task.title}{tr("” done")}</button>)}
       {!ready && (parking
         ? <form className="park-form" onSubmit={park}>
-          <input autoFocus value={thought} onChange={e => setThought(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setParking(false); setThought('') } }} maxLength={200} placeholder="What came to mind?" aria-label="Thought to park" />
-          <button type="submit" className="ghost glass-btn">Park</button>
+          <input autoFocus value={thought} onChange={e => setThought(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setParking(false); setThought('') } }} maxLength={200} placeholder={tr("What came to mind?")} aria-label={tr("Thought to park")} />
+          <button type="submit" className="ghost glass-btn">{tr("Park")}</button>
         </form>
-        : <button type="button" className="ghost glass-btn park-btn" onClick={() => setParking(true)}><Icon name="plus" size={16} stroke={3} /> Park a thought</button>)}
-      {parked.length > 0 && <p className="focus-note park-count" aria-live="polite">{parked.length} parked</p>}
+        : <button type="button" className="ghost glass-btn park-btn" onClick={() => setParking(true)}><Icon name="plus" size={16} stroke={3} /> {tr("Park a thought")}</button>)}
+      {parked.length > 0 && <p className="focus-note park-count" aria-live="polite">{tr("{parked_length} parked", { parked_length: parked.length })}</p>}
       <div className="focus-controls">
         {ready
-          ? <button className="primary big" onClick={startRound}><Icon name="play" size={18} fill stroke={0} /> Start round {st.round + 1}</button>
+          ? <button className="primary big" onClick={startRound}><Icon name="play" size={18} fill stroke={0} /> {tr("Start round {v1}", { v1: st.round + 1 })}</button>
           : <>
-            <button className="ghost glass-btn" onClick={finishEarly}>{st.phase === 'focus' ? 'Finish round' : 'Skip break'}</button>
-            <button className="play-btn" onClick={togglePause} aria-label={paused ? 'Resume' : 'Pause'}><Icon name={paused ? 'play' : 'pause'} size={30} fill stroke={0} /></button>
+            <button className="ghost glass-btn" onClick={finishEarly}>{st.phase === 'focus' ? tr("Finish round") : tr("Skip break")}</button>
+            <button className="play-btn" onClick={togglePause} aria-label={paused ? tr("Resume") : tr("Pause")}><Icon name={paused ? 'play' : 'pause'} size={30} fill stroke={0} /></button>
           </>}
-        <button className="ghost glass-btn" onClick={end}>Done</button>
+        <button className="ghost glass-btn" onClick={end}>{tr("Done")}</button>
       </div>
     </div>
   )
@@ -192,11 +193,11 @@ function Steps({ task, onToggle }) {
   const subs = task.subtasks, done = subs.filter(s => s.done).length
   return (
     <div className="focus-note" style={{ width: '100%', maxWidth: 420, textAlign: 'center' }}>
-      <div style={{ marginBottom: '.35rem' }} aria-live="polite">Steps · {done}/{subs.length}</div>
-      <div className="chips wrap" role="group" aria-label={`Steps for ${task.title}`} style={{ justifyContent: 'center', padding: 0 }}>
+      <div style={{ marginBottom: '.35rem' }} aria-live="polite">{tr("Steps · {done}/{subs_length}", { done, subs_length: subs.length })}</div>
+      <div className="chips wrap" role="group" aria-label={tr("Steps for {task_title}", { task_title: task.title })} style={{ justifyContent: 'center', padding: 0 }}>
         {subs.map(s => (
           <button key={s.id} type="button" className="chip small-chip glass-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', minHeight: 40 }}
-            onClick={() => { haptic(10); onToggle(s.id) }} aria-pressed={!!s.done} aria-label={`${s.done ? 'Untick' : 'Tick'} step: ${s.title}`}>
+            onClick={() => { haptic(10); onToggle(s.id) }} aria-pressed={!!s.done} aria-label={tr("{v1} step: {s_title}", { v1: s.done ? 'Untick' : 'Tick', s_title: s.title })}>
             {s.done && <Icon name="check" size={12} stroke={3} />}{s.done ? <s>{clip(s.title, 28)}</s> : clip(s.title, 28)}
           </button>
         ))}
@@ -211,8 +212,8 @@ function PlanProgress({ load }) {
   const { doneRounds: x, rounds: y } = load
   return (
     <div className="plan-progress">
-      <div className="row-between muted small"><span id="plan-progress-l">Today: {x} of {y} planned round{y === 1 ? '' : 's'}</span>
-        {load.leftRounds > 0 && <span>~{fmtSpan(load.leftMin * 60000)} to go</span>}</div>
+      <div className="row-between muted small"><span id="plan-progress-l">{tr("Today: {x} of {y} planned round", { x, y })}{y === 1 ? '' : 's'}</span>
+        {load.leftRounds > 0 && <span>{tr("~{v1} to go", { v1: fmtSpan(load.leftMin * 60000) })}</span>}</div>
       <div className="plan-bar" role="progressbar" aria-labelledby="plan-progress-l" aria-valuemin={0} aria-valuemax={y} aria-valuenow={x}>
         <i style={{ width: `${Math.min(100, (x / y) * 100)}%` }} />
       </div>
@@ -261,25 +262,25 @@ export default function Focus({ startFocus, onTasks }) {
   return (
     <div className="card focus-setup">
       <Segmented options={[0, 1, 2, 3]} value={preset} onChange={setPreset} render={i => (i === 3 ? 'Custom' : `${PRESETS[i][0]}/${PRESETS[i][1]}`)} />
-      {preset === 3 && <label className="field">Focus length: <b>{custom} min</b><input type="range" min="5" max="120" step="5" value={custom} onChange={e => setCustom(+e.target.value)} /></label>}
-      <div className="focus-preview"><b>{fLen}</b><span>min focus</span><i>·</i><b>{bLen}</b><span>min break</span></div>
+      {preset === 3 && <label className="field">{tr("Focus length:")} <b>{tr("{custom} min", { custom })}</b><input type="range" min="5" max="120" step="5" value={custom} onChange={e => setCustom(+e.target.value)} /></label>}
+      <div className="focus-preview"><b>{fLen}</b><span>{tr("min focus")}</span><i>·</i><b>{bLen}</b><span>{tr("min break")}</span></div>
       {peak && <button type="button" className="muted small peak-line" aria-expanded={peakWhy} onClick={() => setPeakWhy(v => !v)}>
-        {peakWhy ? 'Based on your last 4 weeks of focus, lowered by hours you spent on your phone' : `You focus best ${peakLabel(peak)}`}</button>}
-      <h3 className="label" id="focus-pick">What are you working on?</h3>
+        {peakWhy ? tr("Based on your last 4 weeks of focus, lowered by hours you spent on your phone") : tr("You focus best {v1}", { v1: peakLabel(peak) })}</button>}
+      <h3 className="label" id="focus-pick">{tr("What are you working on?")}</h3>
       <div className="plan-list" role="group" aria-labelledby="focus-pick">
-        {cont && <PickRow on={picked?.id === cont.id} onPick={() => setTaskId(cont.id)} q={quadrantOf(cont)} title={`Continue: ${cont.title}`} sub={subOf('Last focus', stepsOf(cont))} />}
+        {cont && <PickRow on={picked?.id === cont.id} onPick={() => setTaskId(cont.id)} q={quadrantOf(cont)} title={tr("Continue: {cont_title}", { cont_title: cont.title })} sub={subOf('Last focus', stepsOf(cont))} />}
         {picks.map(t => <PickRow key={t.id} on={picked?.id === t.id} onPick={() => setTaskId(t.id)} q={quadrantOf(t)} title={t.title} sub={subOf(whenOf(t), stepsOf(t))} />)}
-        <PickRow on={!picked} onPick={() => setTaskId('')} q="drop" title="Deep work · no task" />
-        {open.length > shown.size && <PickRow on={!!other} popup onPick={() => setListOpen(true)} q={other ? quadrantOf(other) : 'drop'} title={other ? other.title : 'Other task'} sub={other ? 'Other task · tap to change' : ''} />}
+        <PickRow on={!picked} onPick={() => setTaskId('')} q="drop" title={tr("Deep work · no task")} />
+        {open.length > shown.size && <PickRow on={!!other} popup onPick={() => setListOpen(true)} q={other ? quadrantOf(other) : 'drop'} title={other ? other.title : tr("Other task")} sub={other ? 'Other task · tap to change' : ''} />}
       </div>
       <PlanProgress load={load} />
-      {hint?.kind === 'add' && <p className="muted small">No tasks yet. <button type="button" className="link-btn" onClick={onTasks}>Add one</button></p>}
-      {listOpen && <Sheet title="Pick a task" onClose={() => setListOpen(false)}>
+      {hint?.kind === 'add' && <p className="muted small">{tr("No tasks yet.")} <button type="button" className="link-btn" onClick={onTasks}>{tr("Add one")}</button></p>}
+      {listOpen && <Sheet title={tr("Pick a task")} onClose={() => setListOpen(false)}>
         <div className="plan-list">{byDue.map(t => <PickRow key={t.id} on={picked?.id === t.id} onPick={() => { setTaskId(t.id); setListOpen(false) }} q={quadrantOf(t)} title={t.title} sub={subOf(t.due && t.due < tk ? 'Overdue' : t.due ? `Due ${t.due}` : '', stepsOf(t))} />)}</div>
       </Sheet>}
-      <div className="focus-sound" role="group" aria-label="Sound"><Chips options={SOUNDS.map(s => s[0])} value={sound} onChange={setSound} render={id => SOUNDS.find(s => s[0] === id)[1]} /></div>
-      <button className="primary big" style={{ minWidth: 0 }} onClick={async () => { updateSettings({ focusLen: fLen }); if (isNative) await focusTimer.ensurePermission(); startFocus({ focus: fLen, brk: bLen, taskId: picked ? picked.id : '', label, sound }) }}><span style={{ display: 'inline-flex', flex: 'none' }}><Icon name="play" size={18} fill stroke={0} /></span> <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{picked ? `Start: ${picked.title}` : 'Start focus'}</span></button>
-      <button type="button" className="link-btn focus-log-line" aria-haspopup="dialog" onClick={() => setLogOpen(true)}>Last 7 days · {week ? fmtSpan(week * 60000) : 'no focus yet'}</button>
+      <div className="focus-sound" role="group" aria-label={tr("Sound")}><Chips options={SOUNDS.map(s => s[0])} value={sound} onChange={setSound} render={id => SOUNDS.find(s => s[0] === id)[1]} /></div>
+      <button className="primary big" style={{ minWidth: 0 }} onClick={async () => { updateSettings({ focusLen: fLen }); if (isNative) await focusTimer.ensurePermission(); startFocus({ focus: fLen, brk: bLen, taskId: picked ? picked.id : '', label, sound }) }}><span style={{ display: 'inline-flex', flex: 'none' }}><Icon name="play" size={18} fill stroke={0} /></span> <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{picked ? tr("Start: {picked_title}", { picked_title: picked.title }) : tr("Start focus")}</span></button>
+      <button type="button" className="link-btn focus-log-line" aria-haspopup="dialog" onClick={() => setLogOpen(true)}>{tr("Last 7 days ·")} {week ? fmtSpan(week * 60000) : tr("no focus yet")}</button>
       {logOpen && <FocusLogSheet onClose={() => setLogOpen(false)} />}
     </div>
   )

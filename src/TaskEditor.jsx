@@ -7,6 +7,7 @@ import { useRoundsByTask, useTaskOps } from './taskHooks.js'
 import Icon from './Icon.jsx'
 import { learned } from './taskEstimate.js'
 import { fmtMins } from './agenda.js'
+import { tr } from './i18n.js'
 
 const REPEATS = [[null, 'Never'], ['day', 'Daily'], ['weekday', 'Weekdays'], ['week', 'Weekly'], ['month', 'Monthly'], ['year', 'Yearly']]
 const UNITS = { day: ['day', 'days'], week: ['week', 'weeks'], month: ['month', 'months'] } // repeats that can step by n
@@ -65,98 +66,98 @@ export default function TaskEditor({ task, preset, onClose }) {
   const plannedToday = d.today && d.today <= today
 
   return (
-    <Sheet title={isNew ? 'New task' : 'Task'} onClose={close}>
+    <Sheet title={isNew ? tr("New task") : tr("Task")} onClose={close}>
       <div className="form editor">
-        <input className="ed-title" autoFocus={isNew} value={d.title} onChange={e => set({ title: e.target.value })} placeholder="What needs doing?" maxLength={200} aria-label="Title"
+        <input className="ed-title" autoFocus={isNew} value={d.title} onChange={e => set({ title: e.target.value })} placeholder={tr("What needs doing?")} maxLength={200} aria-label={tr("Title")}
           onKeyDown={e => { if (e.key === 'Enter' && isNew && save()) onClose() }} />
-        <textarea className="ed-notes" value={d.notes || ''} onChange={e => set({ notes: e.target.value })} placeholder="Notes" rows={Math.min(8, Math.max(2, (d.notes || '').split('\n').length))} aria-label="Notes" />
+        <textarea className="ed-notes" value={d.notes || ''} onChange={e => set({ notes: e.target.value })} placeholder={tr("Notes")} rows={Math.min(8, Math.max(2, (d.notes || '').split('\n').length))} aria-label={tr("Notes")} />
 
         <div className="ed-sec">
-          <div className="ed-label"><Icon name="calendar" size={16} /> When</div>
+          <div className="ed-label"><Icon name="calendar" size={16} /> {tr("When")}</div>
           <div className="chips wrap">
             {quick.map(([l, k]) => <button type="button" key={l} className={`chip small-chip ${d.due === k ? 'on' : ''}`} onClick={() => setDue(k)}>{l}</button>)}
           </div>
           <div className="ed-when">
-            <label className="ed-field"><span>Date</span><input type="date" value={d.due || ''} onChange={e => setDue(e.target.value || null)} /></label>
-            <label className={`ed-field ${d.due ? '' : 'off'}`}><span>Time</span><input type="time" value={d.time || ''} disabled={!d.due} onChange={e => set({ time: e.target.value || null })} /></label>
-            {d.time && <button type="button" className="icon-btn sm" onClick={() => set({ time: null })} aria-label="Clear time"><Icon name="x" size={16} /></button>}
+            <label className="ed-field"><span>{tr("Date")}</span><input type="date" value={d.due || ''} onChange={e => setDue(e.target.value || null)} /></label>
+            <label className={`ed-field ${d.due ? '' : 'off'}`}><span>{tr("Time")}</span><input type="time" value={d.time || ''} disabled={!d.due} onChange={e => set({ time: e.target.value || null })} /></label>
+            {d.time && <button type="button" className="icon-btn sm" onClick={() => set({ time: null })} aria-label={tr("Clear time")}><Icon name="x" size={16} /></button>}
           </div>
-          {d.due && <div className="muted small">{d.due < today ? 'Overdue · ' : ''}{fmtDay(d.due, today, { long: true })}{d.time ? '' : ' · no time'}</div>}
-          <div className="row-between"><div><strong>Plan for today</strong><div className="muted small">Shows in Today’s list</div></div><Toggle on={!!plannedToday} onChange={v => set({ today: v ? today : null })} label="Plan for today" /></div>
+          {d.due && <div className="muted small">{d.due < today ? tr("Overdue · ") : ''}{fmtDay(d.due, today, { long: true })}{d.time ? '' : tr(" · no time")}</div>}
+          <div className="row-between"><div><strong>{tr("Plan for today")}</strong><div className="muted small">{tr("Shows in Today’s list")}</div></div><Toggle on={!!plannedToday} onChange={v => set({ today: v ? today : null })} label={tr("Plan for today")} /></div>
         </div>
 
         <div className="ed-sec">
-          <div className="ed-label"><Icon name="repeat" size={16} /> Repeat{d.repeat && <span className="muted"> · {repeatLabel(d.repeat)}</span>}</div>
+          <div className="ed-label"><Icon name="repeat" size={16} /> {tr("Repeat")}{d.repeat && <span className="muted"> · {repeatLabel(d.repeat)}</span>}</div>
           <div className="chips wrap">
             {REPEATS.map(([k, l]) => <button type="button" key={l} className={`chip small-chip ${(d.repeat?.every || null) === k ? 'on' : ''}`} onClick={() => setRepeat(k)}>{l}</button>)}
           </div>
           {UNITS[d.repeat?.every] && (
-            <div className="ed-every" role="group" aria-label="Repeat interval">
-              <span>Every</span>
+            <div className="ed-every" role="group" aria-label={tr("Repeat interval")}>
+              <span>{tr("Every")}</span>
               <div className="stepper">
-                <button type="button" onClick={() => setN(Math.max(1, nOf - 1))} aria-label="Fewer" disabled={nOf <= 1}>−</button>
+                <button type="button" onClick={() => setN(Math.max(1, nOf - 1))} aria-label={tr("Fewer")} disabled={nOf <= 1}>−</button>
                 <b aria-live="polite">{nOf}</b>
-                <button type="button" onClick={() => setN(Math.min(MAX_N, nOf + 1))} aria-label="More" disabled={nOf >= MAX_N}>+</button>
+                <button type="button" onClick={() => setN(Math.min(MAX_N, nOf + 1))} aria-label={tr("More")} disabled={nOf >= MAX_N}>+</button>
               </div>
-              <span>{UNITS[d.repeat.every][nOf > 1 ? 1 : 0]}{d.repeat.every === 'week' ? ' on' : ''}</span>
+              <span>{UNITS[d.repeat.every][nOf > 1 ? 1 : 0]}{d.repeat.every === 'week' ? tr(" on") : ''}</span>
             </div>
           )}
           {d.repeat?.every === 'week' && (
-            <div className="ed-days" role="group" aria-label="Repeat on">
+            <div className="ed-days" role="group" aria-label={tr("Repeat on")}>
               {WD.map(wd => <button type="button" key={wd} className={d.repeat.days?.includes(wd) ? 'on' : ''} aria-pressed={!!d.repeat.days?.includes(wd)} onClick={() => toggleDay(wd)}
                 aria-label={new Date(2026, 10, 1 + wd).toLocaleDateString(undefined, { weekday: 'long' })}>{wdName(wd)}</button>)}
             </div>
           )}
-          {d.repeat && <div className="muted small">When you complete it, it comes back on the next date{d.due ? ` (${fmtDay(nextDue(d.repeat, d.due, today), today, { long: true })})` : ''}.</div>}
+          {d.repeat && <div className="muted small">{tr("When you complete it, it comes back on the next date")}{d.due ? ` (${fmtDay(nextDue(d.repeat, d.due, today), today, { long: true })})` : ''}.</div>}
         </div>
 
         <div className="ed-sec">
-          <div className="ed-label"><Icon name="grid" size={16} /> Priority</div>
-          <div className="row-between"><div><strong>Urgent</strong><div className="muted small">Needs attention soon</div></div><Toggle on={d.urgent} onChange={v => set({ urgent: v })} label="Urgent" /></div>
-          <div className="row-between"><div><strong>Important</strong><div className="muted small">Moves you toward your goals</div></div><Toggle on={d.important} onChange={v => set({ important: v })} label="Important" /></div>
-          <div className={`q-preview q-${q}`}>Goes to: <b>{QUADRANTS[q].title}</b> <span>{QUADRANTS[q].hint}</span></div>
+          <div className="ed-label"><Icon name="grid" size={16} /> {tr("Priority")}</div>
+          <div className="row-between"><div><strong>{tr("Urgent")}</strong><div className="muted small">{tr("Needs attention soon")}</div></div><Toggle on={d.urgent} onChange={v => set({ urgent: v })} label={tr("Urgent")} /></div>
+          <div className="row-between"><div><strong>{tr("Important")}</strong><div className="muted small">{tr("Moves you toward your goals")}</div></div><Toggle on={d.important} onChange={v => set({ important: v })} label={tr("Important")} /></div>
+          <div className={`q-preview q-${q}`}>{tr("Goes to:")} <b>{QUADRANTS[q].title}</b> <span>{QUADRANTS[q].hint}</span></div>
         </div>
 
         <div className="ed-sec">
-          <div className="ed-label"><Icon name="list" size={16} /> Steps{d.subtasks.length > 0 && <span className="muted"> · {d.subtasks.filter(s => s.done).length}/{d.subtasks.length}</span>}</div>
+          <div className="ed-label"><Icon name="list" size={16} /> {tr("Steps")}{d.subtasks.length > 0 && <span className="muted"> · {d.subtasks.filter(s => s.done).length}/{d.subtasks.length}</span>}</div>
           {d.subtasks.map(s => (
             <div key={s.id} className={`ed-sub ${s.done ? 'done' : ''}`}>
               <button type="button" className={`tcheck sm ${s.done ? 'on' : ''}`} onClick={() => set({ subtasks: d.subtasks.map(x => (x.id === s.id ? { ...x, done: !x.done } : x)) })} aria-label={`${s.done ? 'Untick' : 'Tick'} ${s.title}`} aria-pressed={s.done}><Icon name="check" size={11} stroke={3.2} /></button>
-              <input value={s.title} onChange={e => set({ subtasks: d.subtasks.map(x => (x.id === s.id ? { ...x, title: e.target.value } : x)) })} aria-label="Step" />
-              <button type="button" className="icon-btn sm" onClick={() => set({ subtasks: d.subtasks.filter(x => x.id !== s.id) })} aria-label={`Delete step ${s.title}`}><Icon name="x" size={15} /></button>
+              <input value={s.title} onChange={e => set({ subtasks: d.subtasks.map(x => (x.id === s.id ? { ...x, title: e.target.value } : x)) })} aria-label={tr("Step")} />
+              <button type="button" className="icon-btn sm" onClick={() => set({ subtasks: d.subtasks.filter(x => x.id !== s.id) })} aria-label={tr("Delete step {s_title}", { s_title: s.title })}><Icon name="x" size={15} /></button>
             </div>
           ))}
           <div className="ed-sub add">
             <Icon name="plus" size={16} />
-            <input ref={subRef} value={sub} onChange={e => setSub(e.target.value)} placeholder="Add a step" aria-label="Add a step" enterKeyHint="done"
+            <input ref={subRef} value={sub} onChange={e => setSub(e.target.value)} placeholder={tr("Add a step")} aria-label={tr("Add a step")} enterKeyHint="done"
               onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addSub() } }} onBlur={addSub} />
           </div>
         </div>
 
         <div className="ed-sec">
-          <div className="ed-label"><Icon name="target" size={16} /> Focus estimate</div>
+          <div className="ed-label"><Icon name="target" size={16} /> {tr("Focus estimate")}</div>
           <div className="row-between">
-            <div className="muted small">{auto ? <><span className="ld-nobr">About {fmtMins(auto.mins)}{auto.left ? ' left' : ''}</span> · <span className="ld-nobr">learned from {auto.n} {auto.from === 'own' ? 'past times' : 'similar'}</span></> : rounds ? `${rounds} round${rounds > 1 ? 's' : ''} done so far` : 'How many focus rounds will it take?'}</div>
+            <div className="muted small">{auto ? <><span className="ld-nobr">{tr("About {v1}", { v1: fmtMins(auto.mins) })}{auto.left ? tr(" left") : ''}</span> · <span className="ld-nobr">{tr("learned from {auto_n}", { auto_n: auto.n })} {auto.from === 'own' ? tr("past times") : tr("similar")}</span></> : rounds ? tr("{rounds} round{v1} done so far", { rounds, v1: rounds > 1 ? 's' : '' }) : tr("How many focus rounds will it take?")}</div>
             <div className="stepper">
-              <button type="button" onClick={() => set({ est: Math.max(0, (d.est || 0) - 1) })} aria-label="Fewer rounds" disabled={!d.est}>−</button>
+              <button type="button" onClick={() => set({ est: Math.max(0, (d.est || 0) - 1) })} aria-label={tr("Fewer rounds")} disabled={!d.est}>−</button>
               <b aria-live="polite">{d.est || '–'}</b>
-              <button type="button" onClick={() => set({ est: Math.min(20, (d.est || 0) + 1) })} aria-label="More rounds">+</button>
+              <button type="button" onClick={() => set({ est: Math.min(20, (d.est || 0) + 1) })} aria-label={tr("More rounds")}>+</button>
             </div>
           </div>
         </div>
 
         <div className="ed-sec">
-          <div className="ed-label">#&nbsp;Tags</div>
+          <div className="ed-label">{tr("# Tags")}</div>
           <div className="chips wrap">
             {allTags.map(x => <button type="button" key={x} className={`chip small-chip ${d.tags.includes(x) ? 'on' : ''}`} aria-pressed={d.tags.includes(x)} onClick={() => set({ tags: d.tags.includes(x) ? d.tags.filter(y => y !== x) : [...d.tags, x] })}>#{x}</button>)}
-            <input className="tag-input" value={tag} onChange={e => setTag(e.target.value)} placeholder="+ tag" aria-label="New tag" maxLength={24}
+            <input className="tag-input" value={tag} onChange={e => setTag(e.target.value)} placeholder={tr("+ tag")} aria-label={tr("New tag")} maxLength={24}
               onKeyDown={e => { if (e.key === 'Enter' || e.key === ',' || e.key === ' ') { e.preventDefault(); addTag() } }} onBlur={addTag} />
           </div>
         </div>
 
         <div className="btn-row">
-          {!isNew && <button type="button" className="danger" onClick={() => { ops.remove(task); onClose() }}><Icon name="trash" size={18} /> Delete</button>}
-          <button type="button" className="primary grow" onClick={() => { if (save()) onClose() }} disabled={!d.title.trim()}>{isNew ? 'Add task' : 'Done'}</button>
+          {!isNew && <button type="button" className="danger" onClick={() => { ops.remove(task); onClose() }}><Icon name="trash" size={18} /> {tr("Delete")}</button>}
+          <button type="button" className="primary grow" onClick={() => { if (save()) onClose() }} disabled={!d.title.trim()}>{isNew ? tr("Add task") : tr("Done")}</button>
         </div>
       </div>
     </Sheet>

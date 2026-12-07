@@ -8,6 +8,7 @@ import { Chips, Sheet, grad } from './ui.jsx'
 import { haptic } from './ux.jsx'
 import { BROWSE, browse, defaultMinutes, forYou, itemKey, toggleFav } from './mindPicks.js'
 import Icon from './Icon.jsx'
+import { tr } from './i18n.js'
 
 const KIND_LABEL = { breath: 'Breathing', silent: 'Timer' }
 const range = d => `${d[0]}${d.length > 1 ? `–${d[d.length - 1]}` : ''} min`
@@ -24,31 +25,30 @@ export function SessionSheet({ item, onClose, onBegin, initialMinutes }) {
     <Sheet title={item.title} onClose={onClose}>
       <div className={`sheet-hero ${key ? 'has-fav' : ''}`} style={{ background: grad(item.hue) }}>
         <p>{item.blurb}</p>
-        {key && <button type="button" className={`fav-btn ${fav ? 'on' : ''}`} aria-pressed={fav} aria-label={fav ? 'Remove from favourites' : 'Add to favourites'}
+        {key && <button type="button" className={`fav-btn ${fav ? 'on' : ''}`} aria-pressed={fav} aria-label={fav ? tr("Remove from favourites") : tr("Add to favourites")}
           onClick={() => { haptic(); updateSettings({ favMeds: toggleFav(favs, key) }) }}>
           <Icon name="heart" size={20} fill={fav} stroke={2} />
         </button>}
       </div>
-      <h3 className="label">Duration</h3>
+      <h3 className="label">{tr("Duration")}</h3>
       <Chips options={item.durations} value={minutes} onChange={setMinutes} render={m => `${m} min`} />
-      <h3 className="label">Background sound</h3>
+      <h3 className="label">{tr("Background sound")}</h3>
       <div className="chips wrap">
         {Object.entries(AMBIENTS).map(([k, a]) => (
           <button key={k} className={`chip ${ambient === k ? 'on' : ''}`} onClick={() => setAmbient(k)}>{a.icon} {a.label}</button>
         ))}
       </div>
       {item.kind === 'guided' && <>
-        <h3 className="label">Voice</h3>
+        <h3 className="label">{tr("Voice")}</h3>
         <div className="chips wrap">
-          <button className={`chip ${!voice ? 'on' : ''}`} onClick={() => setVoice(false)}>Captions only</button>
+          <button className={`chip ${!voice ? 'on' : ''}`} onClick={() => setVoice(false)}>{tr("Captions only")}</button>
           {Object.entries(VOICES).map(([k, v]) => (
             <button key={k} className={`chip ${voice && voiceName === k ? 'on' : ''}`} onClick={() => { setVoice(true); setVoiceName(k) }}>🎙️ {v.label} <small className="muted">{v.desc.split(' · ')[1]}</small></button>
           ))}
         </div>
       </>}
       <button className="primary big" onClick={() => { audioCtx(); onBegin({ item, minutes, ambient, voice, voiceName }) }}>
-        <Icon name="play" size={18} fill stroke={0} /> Begin
-      </button>
+        <Icon name="play" size={18} fill stroke={0} /> {tr("Begin")}</button>
     </Sheet>
   )
 }
@@ -67,7 +67,7 @@ function ForYou({ pick, hour, start, openProgram }) {
       onClick={() => (prog ? openProgram(pick.program) : start({ ...pick, lastMinutes: pick.minutes }))} aria-label={`${tag}: ${title}`}>
       <span className="med-tag">{tag}</span>
       <span className="med-title">{title}</span>
-      <span className="med-blurb">{prog ? `Next: ${s?.title} · ${day.minutes} min` : pick.blurb}</span>
+      <span className="med-blurb">{prog ? tr("Next: {v1} · {day_minutes} min", { v1: s?.title, day_minutes: day.minutes }) : pick.blurb}</span>
       <span className="med-play"><Icon name="play" size={16} fill stroke={0} /></span>
     </button>
   )
@@ -94,16 +94,16 @@ export default function Meditate({ start, openProgram, openSleep }) {
   const progs = PROGRAMS.filter(p => p.id !== pick?.program?.id)
   return (
     <section>
-      <header className="page-head"><h1 className="serif">Mind</h1><p className="muted">Guided sessions, programs, sleep and breathing.</p></header>
-      {pick && <><h2 className="section first">For you</h2><ForYou pick={pick} hour={hour} start={start} openProgram={openProgram} /></>}
-      <h2 className={`section ${pick ? '' : 'first'}`}>Programs</h2>
+      <header className="page-head"><h1 className="serif">{tr("Mind")}</h1><p className="muted">{tr("Guided sessions, programs, sleep and breathing.")}</p></header>
+      {pick && <><h2 className="section first">{tr("For you")}</h2><ForYou pick={pick} hour={hour} start={start} openProgram={openProgram} /></>}
+      <h2 className={`section ${pick ? '' : 'first'}`}>{tr("Programs")}</h2>
       <div className="hscroll mind-programs">{progs.map(p => <ProgramCard key={p.id} p={p} onOpen={openProgram} />)}</div>
-      <h2 className="section">Browse</h2>
+      <h2 className="section">{tr("Browse")}</h2>
       <Chips options={BROWSE} value={cat} onChange={setCat} />
       <div className="card list-card mind-list">
         {cat === 'Sleep' && <button type="button" className="row-item mind-row" onClick={openSleep}>
-          <b className="grow mind-row-title">Sleep sounds</b>
-          <span className="muted small mind-min">Mix and fade</span>
+          <b className="grow mind-row-title">{tr("Sleep sounds")}</b>
+          <span className="muted small mind-min">{tr("Mix and fade")}</span>
           <span className="mind-play mind-moon" aria-hidden="true">🌙</span>
         </button>}
         {rows.map(it => <Row key={it.key} item={it} onClick={() => start(it)} />)}

@@ -6,13 +6,14 @@ import Review from './Weekly.jsx'
 import MoodPatterns from './MoodPatterns.jsx'
 import SleepTrends from './SleepTrends.jsx'
 import Consistency, { useConsistencyRows } from './Consistency.jsx'
+import { tr } from './i18n.js'
 
 /** Trends: steadiness (with meditation totals), sleep and mood patterns; one next step when there's nothing yet */
 function Trends({ go }) {
   const { rows } = useConsistencyRows()
   const { sessions } = useData()
-  if (!rows.length && !sessions.length) return <div className="card"><Empty emoji="📈" title="Nothing to show yet" text="Trends fill in as you tick habits, check in and sleep. Start with one small habit."
-    action={go && <button type="button" className="primary" onClick={() => go('habits')}>Add a habit</button>} /></div>
+  if (!rows.length && !sessions.length) return <div className="card"><Empty emoji="📈" title={tr("Nothing to show yet")} text={tr("Trends fill in as you tick habits, check in and sleep. Start with one small habit.")}
+    action={go && <button type="button" className="primary" onClick={() => go('habits')}>{tr("Add a habit")}</button>} /></div>
   return <><Consistency /><SleepTrends /><MoodPatterns onGo={go} /></>
 }
 
@@ -22,7 +23,7 @@ export default function Insights({ initial = 'Week', openBlocker, go }) {
   const [view, setView] = useState(SUBS[initial] ? initial : 'Review')
   return (
     <section>
-      <header className="page-head"><h1 className="serif">Insights</h1><p className="muted">{SUBS[view]}</p></header>
+      <header className="page-head"><h1 className="serif">{tr("Insights")}</h1><p className="muted">{SUBS[view]}</p></header>
       <Segmented options={Object.keys(SUBS)} value={view} onChange={setView} />
       {view === 'Review' && <Review initial={initial === 'Month' ? 'Month' : 'Week'} go={go} />}
       {view === 'Trends' && <Trends go={go} />}

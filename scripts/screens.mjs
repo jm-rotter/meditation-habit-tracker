@@ -218,6 +218,12 @@ async function run(theme) {
   const hChips = await ev(`[...document.querySelectorAll('.qa-chip')].map(c => c.textContent).join('|')`)
   if (!/Mon/.test(hChips) || !/7:00/.test(hChips)) problems.push(`habit sheet: chips ${hChips}`)
   await shot('habit-new')
+  // feature: i18n: the test-only « » language reaches the screens (Settings.lang switch, no English left in wrapped text)
+  await ev(`localStorage.setItem('ch.settings', ${JSON.stringify(JSON.stringify({ onboarded: true, name: 'Sam', theme, lang: '_pseudo' }))}); location.reload()`); await sleep(1800)
+  const pseudo = await ev(`document.body.innerText.includes('«Habits»') || document.body.innerText.includes('«Today»') || document.querySelectorAll('.tabbar button')[1]?.textContent.includes('«')`)
+  if (!pseudo) problems.push('i18n: pseudo language did not reach the tab bar')
+  await shot('today-pseudo')
+  await ev(`localStorage.setItem('ch.settings', ${JSON.stringify(JSON.stringify({ onboarded: true, name: 'Sam', theme }))}); location.reload()`); await sleep(1500)
   ws.close(); chrome.kill()
   return problems
 }

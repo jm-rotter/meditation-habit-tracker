@@ -13,6 +13,7 @@ import { isNative, shareText } from './native.js'
 import { Empty, Segmented } from './ui.jsx'
 import Awards from './Awards.jsx'
 import Icon from './Icon.jsx'
+import { tr } from './i18n.js'
 
 // Insights → Review: one layout for a calendar week or month (headline, up to 4 tiles, habits, one highlight, share).
 const RANGES = ['Week', 'Month']
@@ -28,8 +29,8 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 function Delta({ cur, prev, label, fmt = v => Math.round(v) }) {
   if (cur == null || prev == null || (!cur && !prev)) return null
   const diff = cur - prev
-  if (Math.abs(diff) < 0.01) return <span className="delta">same<span className="sr-only"> as {label}</span></span>
-  return <span className={`delta ${diff > 0 ? 'good' : 'warn'}`}>{diff > 0 ? '▲' : '▼'} {fmt(Math.abs(diff))}<span className="sr-only"> vs {label}</span></span>
+  if (Math.abs(diff) < 0.01) return <span className="delta">{tr("same")}<span className="sr-only"> {tr("as {label}", { label })}</span></span>
+  return <span className={`delta ${diff > 0 ? 'good' : 'warn'}`}>{diff > 0 ? '▲' : '▼'} {fmt(Math.abs(diff))}<span className="sr-only"> {tr("vs {label}", { label })}</span></span>
 }
 
 /** tile id -> [icon, value, label, current, change, format of the change] */
@@ -54,7 +55,7 @@ function HabitRow({ p, week }) {
           {p.days.map(x => <span key={x.key} title={`${fmtDay(x.key, { weekday: 'short' })}: ${DOT[x.state]}`}><i className={x.state} /></span>)}
         </div> : <div className="mr-share" aria-hidden="true"><i style={{ width: `${p.due ? Math.min(1, p.done / p.due) * 100 : 0}%` }} /></div>}
       </div>
-      <b className="small" style={{ flex: 'none' }} aria-label={`${p.done} of ${p.due} days kept`}>{p.done}/{p.due}</b>
+      <b className="small" style={{ flex: 'none' }} aria-label={tr("{p_done} of {p_due} days kept", { p_done: p.done, p_due: p.due })}>{p.done}/{p.due}</b>
     </div>
   )
 }
@@ -66,9 +67,9 @@ function CoachTake({ summary }) {
   if (!ai.ready) return null
   return (
     <div className="card ai-card">
-      <div className="row-between"><b><span className="ai-orb sm">✨</span> Coach's take</b>
-        {busy ? <button type="button" className="link" onClick={stop}>Stop</button> : <button type="button" className="link" onClick={() => run(d => prompts.weekly(d, summary))}>{text ? 'Again' : 'Write my review'}</button>}</div>
-      {text ? <p className="ai-text">{text}{busy && <span className="caret" />}</p> : <p className="muted small">Three lines on your week, with one experiment to try next.</p>}
+      <div className="row-between"><b><span className="ai-orb sm">✨</span> {tr("Coach's take")}</b>
+        {busy ? <button type="button" className="link" onClick={stop}>{tr("Stop")}</button> : <button type="button" className="link" onClick={() => run(d => prompts.weekly(d, summary))}>{text ? tr("Again") : tr("Write my review")}</button>}</div>
+      {text ? <p className="ai-text">{text}{busy && <span className="caret" />}</p> : <p className="muted small">{tr("Three lines on your week, with one experiment to try next.")}</p>}
     </div>
   )
 }
@@ -94,16 +95,16 @@ function OneThing({ rate }) {
     const prevGoal = d.settings.screenGoal
     if (s.setGoal) updateSettings({ screenGoal: s.setGoal })
     setAdded(a => new Set(a).add(s.key)); setSkip(0)
-    toast(`Added “${s.name}” to your habits`, { icon: s.icon, action: { label: 'Undo', onClick: () => { removeHabit(h.id); if (s.setGoal) updateSettings({ screenGoal: prevGoal }); setAdded(a => { const n = new Set(a); n.delete(s.key); return n }) } } })
+    toast(tr("Added “{s_name}” to your habits", { s_name: s.name }), { icon: s.icon, action: { label: 'Undo', onClick: () => { removeHabit(h.id); if (s.setGoal) updateSettings({ screenGoal: prevGoal }); setAdded(a => { const n = new Set(a); n.delete(s.key); return n }) } } })
   }
   return (
     <div className="card one-thing">
-      <h2 className="section">One thing for next week</h2>
+      <h2 className="section">{tr("One thing for next week")}</h2>
       <div className="row-item"><span className="big-emoji" aria-hidden="true">{one.idea.icon}</span><div className="grow"><b>{one.idea.name}</b><div className="muted small">{one.reason}</div></div></div>
       <div className="one-thing-actions">
-        <button type="button" className="primary" onClick={() => add(one.idea)}>Add habit</button>
-        {one.more && <button type="button" className="ghost" onClick={() => setSkip(n => n + 1)}>Another</button>}
-        <button type="button" className="link" onClick={() => setLater(true)}>Not now</button>
+        <button type="button" className="primary" onClick={() => add(one.idea)}>{tr("Add habit")}</button>
+        {one.more && <button type="button" className="ghost" onClick={() => setSkip(n => n + 1)}>{tr("Another")}</button>}
+        <button type="button" className="link" onClick={() => setLater(true)}>{tr("Not now")}</button>
       </div>
     </div>
   )
@@ -152,7 +153,7 @@ export default function Review({ initial = 'Week', go }) {
   const near = k => titleOf(range, periodKeys(r, off + k, opts).keys)
   const dayText = k => {
     const parts = [d.minutesByDay[k] > 0 && `${Math.round(d.minutesByDay[k])} min of meditation`, d.focusByDay[k] > 0 && `${fmtDur(d.focusByDay[k] * 60000)} of focus`].filter(Boolean)
-    return <p>Your best day was <b>{fmtDay(k, week ? { weekday: 'long' } : { weekday: 'long', month: 'short', day: 'numeric' })}</b> with {parts.join(' and ')}.</p>
+    return <p>{tr("Your best day was")} <b>{fmtDay(k, week ? { weekday: 'long' } : { weekday: 'long', month: 'short', day: 'numeric' })}</b> {tr("with")} {parts.join(' and ')}.</p>
   }
 
   return (
@@ -161,39 +162,39 @@ export default function Review({ initial = 'Week', go }) {
         <div className="rv-top">
           <div className="rv-range"><Segmented options={RANGES} value={range} onChange={pick} /></div>
           <div className="mr-nav">
-            <button type="button" aria-label={`Previous ${unit}, ${near(-1)}`} disabled={off <= first} onClick={() => setOff(o => o - 1)}>‹</button>
-            <button type="button" aria-label={`Next ${unit}, ${near(1)}`} disabled={off >= 0} onClick={() => setOff(o => o + 1)}>›</button>
+            <button type="button" aria-label={tr("Previous {unit}, {v1}", { unit, v1: near(-1) })} disabled={off <= first} onClick={() => setOff(o => o - 1)}>‹</button>
+            <button type="button" aria-label={tr("Next {unit}, {v1}", { unit, v1: near(1) })} disabled={off >= 0} onClick={() => setOff(o => o + 1)}>›</button>
           </div>
         </div>
-        <p className="rv-title" aria-live="polite"><b>{title}</b>{s.current && ' · so far'}</p>
+        <p className="rv-title" aria-live="polite"><b>{title}</b>{s.current && tr(" · so far")}</p>
         <h2 className="serif">{headline}</h2>
       </div>
 
       {s.empty ? (
         <div className="card">
           <Empty emoji="🌙" title={`Nothing logged ${s.current ? `this ${unit} yet` : `in ${title}`}`}
-            text={s.current ? `Check in, tick a habit or take a few minutes to breathe, and your ${unit} fills in here.` : `Try another ${unit} with the arrows above.`}
-            action={s.current && go && <button type="button" className="primary" onClick={() => go('home')}>Check in on Today</button>} />
+            text={s.current ? tr("Check in, tick a habit or take a few minutes to breathe, and your {unit} fills in here.", { unit }) : tr("Try another {unit} with the arrows above.", { unit })}
+            action={s.current && go && <button type="button" className="primary" onClick={() => go('home')}>{tr("Check in on Today")}</button>} />
         </div>
       ) : <>
         <div className={`stats rv-stats${tiles.length === 3 ? ' three' : ''}`}>{tiles.map(id => {
           const [icon, value, label, cur, diff, fmt] = TILES[id](s, change)
           return <div key={id} className="card stat-tile">{icon}<b>{value}</b><span>{label}</span><Delta cur={cur} prev={diff == null ? null : cur - diff} label={prevLabel} fmt={fmt} /></div>
         })}</div>
-        {compared && <p className="muted small rv-vs">Compared with {prevLabel}</p>}
+        {compared && <p className="muted small rv-vs">{tr("Compared with {prevLabel}", { prevLabel })}</p>}
 
-        {habits.length > 0 && <><h2 className="section">Habits</h2>
+        {habits.length > 0 && <><h2 className="section">{tr("Habits")}</h2>
           <div className="card list-card">{habits.map(p => <HabitRow key={p.id} p={p} week={week} />)}</div></>}
 
         {hi && <div className="insights"><div className="card insight good">
-          {hi.kind === 'run' ? <><span className="insight-emoji" aria-hidden="true">{hi.habit.icon}</span><p>Your longest run was <b>{hi.habit.bestRun} days</b> of {hi.habit.name}.</p></>
+          {hi.kind === 'run' ? <><span className="insight-emoji" aria-hidden="true">{hi.habit.icon}</span><p>{tr("Your longest run was")} <b>{tr("{hi_habit_bestRun} days", { hi_habit_bestRun: hi.habit.bestRun })}</b> {tr("of {hi_habit_name}.", { hi_habit_name: hi.habit.name })}</p></>
             : <><span className="insight-emoji" aria-hidden="true">⭐</span>{dayText(hi.key)}</>}
         </div></div>}
 
         {week && <CoachTake summary={summary} />}
         {week && off >= -1 && <OneThing rate={s.habitRate} />}
 
-        <button type="button" className="ghost share-btn" onClick={() => shareText(summary)}><Icon name="upload" size={18} /> Share my {unit}{!isNative && ' (copies text)'}</button>
+        <button type="button" className="ghost share-btn" onClick={() => shareText(summary)}><Icon name="upload" size={18} /> {tr("Share my {unit}", { unit })}{!isNative && tr(" (copies text)")}</button>
       </>}
       {!week && <Awards />}
     </div>

@@ -4,6 +4,7 @@ import { dayKey } from './store.js'
 import { fmtSteps } from './steps.js'
 import { stepSensor, steps as nativeSteps } from './native.js'
 import Icon from './Icon.jsx'
+import { tr } from './i18n.js'
 
 let asked = false // the system dialog comes up by itself once per launch, after that only from Allow
 
@@ -31,14 +32,14 @@ export default function StepsField({ value, onChange }) {
   const today = stepDays[dayKey()]
   return (
     <div className="auto-cfg">
-      {!granted && stepSensor && <div className="auto-need"><span className="grow">Needs activity permission</span>
-        <button type="button" className="ghost small-btn" onClick={() => nativeSteps.requestPermission(true).then(got)}>Allow</button></div>}
-      <div className="auto-step"><span className="muted small">Steps a day</span><div className="stepper">
-        <button type="button" className="icon-btn" disabled={value <= 1000} onClick={() => onChange(Math.max(1000, value - 1000))} aria-label="Fewer steps">−</button>
+      {!granted && stepSensor && <div className="auto-need"><span className="grow">{tr("Needs activity permission")}</span>
+        <button type="button" className="ghost small-btn" onClick={() => nativeSteps.requestPermission(true).then(got)}>{tr("Allow")}</button></div>}
+      <div className="auto-step"><span className="muted small">{tr("Steps a day")}</span><div className="stepper">
+        <button type="button" className="icon-btn" disabled={value <= 1000} onClick={() => onChange(Math.max(1000, value - 1000))} aria-label={tr("Fewer steps")}>−</button>
         <b aria-live="polite">{fmtSteps(value)}</b>
-        <button type="button" className="icon-btn" disabled={value >= 20000} onClick={() => onChange(Math.min(20000, value + 1000))} aria-label="More steps"><Icon name="plus" size={18} stroke={2.4} /></button>
+        <button type="button" className="icon-btn" disabled={value >= 20000} onClick={() => onChange(Math.min(20000, value + 1000))} aria-label={tr("More steps")}><Icon name="plus" size={18} stroke={2.4} /></button>
       </div></div>
-      {granted && today != null && <p className="muted small">{fmtSteps(today)} steps so far today.</p>}
+      {granted && today != null && <p className="muted small">{tr("{v1} steps so far today.", { v1: fmtSteps(today) })}</p>}
     </div>
   )
 }

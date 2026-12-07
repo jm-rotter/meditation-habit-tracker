@@ -18,6 +18,7 @@ than basic paid apps. Not monetised. Everything stays on the device.**
 - Habits: `habitStats.js` (schedules and streaks), `habitReminders.js`, `habitToggle.js`, `suggest.js` (on-device recommender).
 - AI coach: `ai.js` (data digest, prompts, hooks), `Coach.jsx`, `AIIdeas.jsx`; native `LocalAIPlugin.java` (LiteRT-LM, Qwen2.5-1.5B).
 - Adaptive tuning: `adapt.js` + `Tuned.jsx`. Native bridge: `native.js` → `PhoneUsagePlugin.java`, `LocalAIPlugin.java`. Widget: `widgetData.js` (pure payload) → `CalmWidgetProvider.java`. `CalendarPlugin.java` (read-only events via `calendar.js`, never stored).
+- Translations: `i18n.js` (`tr('English text')` shows the translation; `tx('…')` marks a string in a constant, shown with `tr(value)`). Language files are `src/locales/<code>.json` made **ahead of time** by `scripts/translate.mjs` (Gemini; needs `GEMINI_API_KEY`; only UI text is sent, never user data; the app itself never translates or goes online for it). New user-facing text must use `tr()`: run `node scripts/i18n-wrap.mjs` on new JSX, then `node scripts/i18n-extract.mjs`, then `node scripts/translate.mjs <codes>`. `_pseudo.json` (« ») is test-only. Not translated yet: natural-language parsing (taskParse etc.), meditation scripts and voice audio, the AI coach's replies, dates and times use the phone's own locale.
 - UI kit: `ui.jsx` (Sheet, Chips, Segmented, Toggle, Empty), `ux.jsx` (toast with `action` for Undo, confirm, haptic, useBack), `Icon.jsx`. All CSS is in `index.css` (CSS variables, dark + light).
 
 ## Hard constraints

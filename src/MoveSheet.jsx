@@ -3,6 +3,7 @@ import { Sheet } from './ui.jsx'
 import Icon from './Icon.jsx'
 import { dateOf, dayFor, fmtDay, keyOf } from './taskDates.js'
 import { applyPick, canSomeday, moveOptions } from './moveDay.js'
+import { tr } from './i18n.js'
 
 const ICON = { tomorrow: 'sun', weekend: 'lotus', nextweek: 'calendar' }
 const wd = d => d.toLocaleDateString(undefined, { weekday: 'short' })
@@ -30,7 +31,7 @@ export default function MoveSheet({ task, onPick, onClose }) {
     try { input.current?.showPicker() } catch { input.current?.focus() }
   }
   return (
-    <Sheet title="Move to…" onClose={onClose}>
+    <Sheet title={tr("Move to…")} onClose={onClose}>
       <p className="mv-sub muted"><span className="mv-t">{task.title}</span>{cur && <span className="mv-cur">· {fmtDay(cur, today, { long: true })}</span>}</p>
       <div className="mv-list">
         {moveOptions(today).map((o, i) => {
@@ -43,13 +44,13 @@ export default function MoveSheet({ task, onPick, onClose }) {
           )
         })}
         <label className="mv-opt mv-pick" onClick={openPicker}>
-          <Icon name="edit" size={20} /><b>Pick a date</b>
-          <input ref={input} type="date" min={today} aria-label="Pick a date" onChange={pick} />
+          <Icon name="edit" size={20} /><b>{tr("Pick a date")}</b>
+          <input ref={input} type="date" min={today} aria-label={tr("Pick a date")} onChange={pick} />
         </label>
-        {bad && <p className="mv-hint small" role="status">Pick today or a later day.</p>}
+        {bad && <p className="mv-hint small" role="status">{tr("Pick today or a later day.")}</p>}
         {canSomeday(task) && (
-          <button type="button" className="mv-opt" onClick={() => onPick(null)} aria-label="Someday · no date">
-            <Icon name="inbox" size={20} /><b>Someday</b><span className="mv-day">No date</span>
+          <button type="button" className="mv-opt" onClick={() => onPick(null)} aria-label={tr("Someday · no date")}>
+            <Icon name="inbox" size={20} /><b>{tr("Someday")}</b><span className="mv-day">{tr("No date")}</span>
           </button>
         )}
       </div>

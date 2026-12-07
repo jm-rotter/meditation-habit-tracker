@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useData } from './data.jsx'
 import Icon from './Icon.jsx'
 import Goals, { useGoals, statusLine, goalTitle, Checkin } from './Goals.jsx'
+import { tr } from './i18n.js'
 
 const ORDER = { broken: 0, risk: 1, ok: 2, na: 3, off: 4 }
 const SHOWN = 3
@@ -18,14 +19,14 @@ export default function GoalCard() {
   return (
     <>
       <div className="section-row">
-        <h2 className="section">Goals</h2>
-        <button className="link" onClick={() => setOpen(true)}>All goals</button>
+        <h2 className="section">{tr("Goals")}</h2>
+        <button className="link" onClick={() => setOpen(true)}>{tr("All goals")}</button>
       </div>
       <div className="card list-card goal-card">
         {!active.length && (
           <button className="row-item link-row" onClick={() => setOpen(true)}>
             <span className="row-icon"><Icon name="target" size={18} stroke={2.2} /></span>
-            <span className="grow"><b>All goals are paused</b><span className="muted small block">Resume one, or add a new goal</span></span>
+            <span className="grow"><b>{tr("All goals are paused")}</b><span className="muted small block">{tr("Resume one, or add a new goal")}</span></span>
             <Icon name="chevron" />
           </button>
         )}
@@ -38,7 +39,7 @@ export default function GoalCard() {
             <Checkin g={g} s={s} today={today} />
           </div>
         ))}
-        {active.length > SHOWN && <button className="row-item link-row muted small" onClick={() => setOpen(true)}>+{active.length - SHOWN} more goals</button>}
+        {active.length > SHOWN && <button className="row-item link-row muted small" onClick={() => setOpen(true)}>{tr("+{v1} more goals", { v1: active.length - SHOWN })}</button>}
       </div>
       {open && <Goals onClose={() => setOpen(false)} />}
     </>

@@ -4,6 +4,7 @@ import { keepAwake } from './native.js'
 import { useBack } from './ux.jsx'
 import { grad } from './ui.jsx'
 import Icon from './Icon.jsx'
+import { tr } from './i18n.js'
 
 const WPS = 0.5 // fallback seconds per word when no recorded clip is available
 
@@ -111,9 +112,9 @@ export default function Player({ item, minutes, ambient: ambient0, voice: voice0
   return (
     <div className="player" style={{ background: grad(item.hue) }}>
       <div className="player-top">
-        <button className="icon-btn glass" onClick={end} aria-label="End session"><Icon name="x" /></button>
+        <button className="icon-btn glass" onClick={end} aria-label={tr("End session")}><Icon name="x" /></button>
         <div className="player-title">{item.title}</div>
-        <button className="icon-btn glass" onClick={() => setShowMix(m => !m)} aria-label="Sound options"><Icon name="vol" /></button>
+        <button className="icon-btn glass" onClick={() => setShowMix(m => !m)} aria-label={tr("Sound options")}><Icon name="vol" /></button>
       </div>
 
       {showMix && (
@@ -125,7 +126,7 @@ export default function Player({ item, minutes, ambient: ambient0, voice: voice0
           </div>
           {item.kind === 'guided' && manifest && (
             <div className="mix-row mix-voice">
-              <button className={`chip ${!voice ? 'on' : ''}`} onClick={() => setVoice(false)}>Captions only</button>
+              <button className={`chip ${!voice ? 'on' : ''}`} onClick={() => setVoice(false)}>{tr("Captions only")}</button>
               {Object.entries(VOICES).map(([k, v]) => <button key={k} className={`chip ${voice && voiceName === k ? 'on' : ''}`} onClick={() => { setVoice(true); setVoiceName(k) }}>🎙️ {v.label}</button>)}
             </div>
           )}
@@ -145,7 +146,7 @@ export default function Player({ item, minutes, ambient: ambient0, voice: voice0
       <div className="player-bottom">
         <div className="progress"><i style={{ width: `${Math.min(100, (elapsed / total) * 100)}%` }} /></div>
         <div className="time">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</div>
-        <button className="play-btn" onClick={() => setPlaying(p => !p)} aria-label={playing ? 'Pause' : 'Resume'}>
+        <button className="play-btn" onClick={() => setPlaying(p => !p)} aria-label={playing ? tr("Pause") : tr("Resume")}>
           <Icon name={playing ? 'pause' : 'play'} size={30} fill stroke={0} />
         </button>
       </div>

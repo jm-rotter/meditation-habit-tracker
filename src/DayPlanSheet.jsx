@@ -13,6 +13,7 @@ import { fmtDay, fmtTime, keyOf, plusDays } from './taskDates.js'
 import { useLocalAI } from './ai.js'
 import { localAI } from './native.js'
 import Icon from './Icon.jsx'
+import { tr } from './i18n.js'
 
 const EXAMPLE = 'e.g. gym at 7, report till lunch, call mum after work and maybe read before bed'
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
@@ -78,50 +79,50 @@ export default function DayPlanSheet({ initialText = '', onClose, onApplied }) {
     const added = [...add].reverse().map(t => addTask(t)) // addTask prepends: the first ends on top
     update.forEach(u => updateTask(u.id, u.patch))
     haptic(14)
-    toast(`Planned ${plural(count, 'thing')}`, { icon: '🗓️', action: { label: 'Undo', onClick: () => { added.forEach(t => removeTask(t.id)); restoreTasks(snaps) } } })
+    toast(tr("Planned {v1}", { v1: plural(count, 'thing') }), { icon: '🗓️', action: { label: 'Undo', onClick: () => { added.forEach(t => removeTask(t.id)); restoreTasks(snaps) } } })
     onApplied?.()
     onClose()
   }
 
   const hasPlan = count > 0
   return (
-    <Sheet title={day === today ? 'Plan my day' : 'Plan tomorrow'} onClose={onClose} tall>
+    <Sheet title={day === today ? tr("Plan my day") : tr("Plan tomorrow")} onClose={onClose} tall>
       <Segmented options={[today, tomorrow]} value={day} onChange={d => { setDay(d); setEdits({}); setSel(null); touched.current = false }} render={d => (d === today ? 'Today' : 'Tomorrow')} />
       <textarea className="dp-text" value={text} onChange={e => changeText(e.target.value)} rows={Math.min(6, Math.max(3, Math.ceil(text.length / 36)))} autoFocus={!initialText}
-        placeholder={EXAMPLE} aria-label="How should your day go?" maxLength={2000} />
+        placeholder={EXAMPLE} aria-label={tr("How should your day go?")} maxLength={2000} />
       {open.length > 0 && <button type="button" className={`chip small-chip dp-all ${all ? 'on' : ''}`} aria-pressed={all} onClick={() => { setAll(a => !a); haptic(8) }}>
-        <Icon name={all ? 'check' : 'list'} size={14} />{all ? `Scheduling ${plural(open.length, 'open task')}` : `Schedule all ${plural(open.length, 'open task')}`}
+        <Icon name={all ? 'check' : 'list'} size={14} />{all ? tr("Scheduling {v1}", { v1: plural(open.length, 'open task') }) : tr("Schedule all {v1}", { v1: plural(open.length, 'open task') })}
       </button>}
 
-      {!hasPlan && <p className="muted small dp-empty">{open.length ? 'Type a few things, or schedule your open tasks.' : 'Write it like you’d say it: times, lengths and “after lunch” all work.'}</p>}
+      {!hasPlan && <p className="muted small dp-empty">{open.length ? tr("Type a few things, or schedule your open tasks.") : tr("Write it like you’d say it: times, lengths and “after lunch” all work.")}</p>}
 
-      {isRefined && hasPlan && <p className="small muted dp-refined"><Icon name="sparkle" size={12} />Refined</p>}
-      {rows.length > 0 && hasPlan && <ol className="dp-tl" aria-label="Your plan">
+      {isRefined && hasPlan && <p className="small muted dp-refined"><Icon name="sparkle" size={12} />{tr("Refined")}</p>}
+      {rows.length > 0 && hasPlan && <ol className="dp-tl" aria-label={tr("Your plan")}>
         {rows.map(r => r.mine ? (
           <li key={r.key} className={`dp-row ${sel === r.key ? 'sel' : ''}`}>
             <button type="button" className="dp-block" aria-expanded={sel === r.key} onClick={() => setSel(s => (s === r.key ? null : r.key))}>
               <span className="dp-time">{fmtTime(r.at)}</span>
               <span className="dp-what"><span className="dp-title">{r.title}</span>
-                <span className="small muted">{fmtMins(r.dur)}{r.taskId ? ' · your task' : ''}</span>
-                {r.clash && <span className="small dp-clash">Overlaps {r.clash}</span>}</span>
+                <span className="small muted">{fmtMins(r.dur)}{r.taskId ? tr(" · your task") : ''}</span>
+                {r.clash && <span className="small dp-clash">{tr("Overlaps {r_clash}", { r_clash: r.clash })}</span>}</span>
             </button>
-            {sel === r.key && <div className="dp-tools" role="group" aria-label={`Adjust ${r.title}`}>
-              <button type="button" className="ghost small-btn" onClick={() => nudge(r.key, -15)} aria-label="15 minutes earlier">−15 min</button>
-              <button type="button" className="ghost small-btn" onClick={() => nudge(r.key, 15)} aria-label="15 minutes later">+15 min</button>
-              <button type="button" className="ghost small-btn dp-rm" onClick={() => remove(r.key)} aria-label={`Remove ${r.title}`}><Icon name="trash" size={16} /></button>
+            {sel === r.key && <div className="dp-tools" role="group" aria-label={tr("Adjust {r_title}", { r_title: r.title })}>
+              <button type="button" className="ghost small-btn" onClick={() => nudge(r.key, -15)} aria-label={tr("15 minutes earlier")}>{tr("−15 min")}</button>
+              <button type="button" className="ghost small-btn" onClick={() => nudge(r.key, 15)} aria-label={tr("15 minutes later")}>{tr("+15 min")}</button>
+              <button type="button" className="ghost small-btn dp-rm" onClick={() => remove(r.key)} aria-label={tr("Remove {r_title}", { r_title: r.title })}><Icon name="trash" size={16} /></button>
             </div>}
           </li>
         ) : (
           <li key={r.key} className="dp-row dp-fixed"><span className="dp-time">{fmtTime(hmOf(r.start))}</span>
-            <span className="dp-what"><span className="dp-title">{r.title}</span><span className="small muted">Already planned · {fmtMins(r.dur)}</span></span></li>
+            <span className="dp-what"><span className="dp-title">{r.title}</span><span className="small muted">{tr("Already planned · {v1}", { v1: fmtMins(r.dur) })}</span></span></li>
         ))}
       </ol>}
 
-      {plan.unplaced.length > 0 && <p className="small muted dp-note">No room left {day === today ? 'today' : 'tomorrow'}: {plan.unplaced.map(i => i.title).join(', ')}. {plan.unplaced.some(i => !i.taskId) ? 'Added without a time.' : ''}</p>}
-      {plan.later.length > 0 && <p className="small muted dp-note">Another day: {plan.later.map(i => `${i.title} (${fmtDay(i.due, today)}${i.at ? ' ' + fmtTime(i.at) : ''})`).join(', ')}</p>}
+      {plan.unplaced.length > 0 && <p className="small muted dp-note">{tr("No room left")} {day === today ? tr("today") : tr("tomorrow")}: {plan.unplaced.map(i => i.title).join(', ')}. {plan.unplaced.some(i => !i.taskId) ? tr("Added without a time.") : ''}</p>}
+      {plan.later.length > 0 && <p className="small muted dp-note">{tr("Another day:")} {plan.later.map(i => `${i.title} (${fmtDay(i.due, today)}${i.at ? ' ' + fmtTime(i.at) : ''})`).join(', ')}</p>}
 
       {hasPlan && <div className="btn-row dp-foot">
-        <button type="button" className="primary grow" onClick={apply}>Plan {plural(count, 'thing')}</button>
+        <button type="button" className="primary grow" onClick={apply}>{tr("Plan")} {plural(count, 'thing')}</button>
       </div>}
     </Sheet>
   )

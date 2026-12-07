@@ -4,6 +4,7 @@ import { useUX } from './ux.jsx'
 import { Empty, Sheet } from './ui.jsx'
 import { dayKey, uid } from './store.js'
 import { batchText, entriesFor, lineFor, undoEntry } from './autoLog.js'
+import { tr } from './i18n.js'
 
 // Automatic changes (auto-roll, missed-task reslot, auto-plan, focus detection, auto-tune) report here instead of
 // each toasting: changes within 3 s share one toast, Today shows one line, and "Done for you" lists them with Undo.
@@ -51,15 +52,15 @@ function AutoSheet({ undo, onClose }) {
   const { autoLog } = useData(), day = dayKey()
   const list = [...entriesFor(autoLog, day)].reverse()
   return (
-    <Sheet title="Done for you" onClose={onClose}>
+    <Sheet title={tr("Done for you")} onClose={onClose}>
       {!list.length
-        ? <Empty emoji="🌿" title="Nothing yet today" text="When the app moves, plans or logs something for you, it shows up here with Undo." />
+        ? <Empty emoji="🌿" title={tr("Nothing yet today")} text={tr("When the app moves, plans or logs something for you, it shows up here with Undo.")} />
         : <div className="card list-card">
           {list.map(e => (
             <div key={e.id} className={`row-item auto-row ${e.undone ? 'undone' : ''}`}>
               <span className="row-icon" aria-hidden="true">{ICON[e.kind]}</span>
               <span className="grow">{e.text}</span>
-              <button type="button" className="ghost small-btn" disabled={e.undone} onClick={() => undo(day, e.id)} aria-label={e.undone ? `Undone: ${e.text}` : `Undo: ${e.text}`}>{e.undone ? 'Undone' : 'Undo'}</button>
+              <button type="button" className="ghost small-btn" disabled={e.undone} onClick={() => undo(day, e.id)} aria-label={e.undone ? tr("Undone: {e_text}", { e_text: e.text }) : tr("Undo: {e_text}", { e_text: e.text })}>{e.undone ? tr("Undone") : tr("Undo")}</button>
             </div>
           ))}
         </div>}
@@ -74,7 +75,7 @@ export function AutoLine({ day }) {
   if (!text) return null
   return (
     <button type="button" className="auto-line" onClick={open}>
-      <span className="grow">Done for you: {text}</span><span className="auto-review">Review</span>
+      <span className="grow">{tr("Done for you: {text}", { text })}</span><span className="auto-review">{tr("Review")}</span>
     </button>
   )
 }

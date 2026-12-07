@@ -11,6 +11,7 @@ import { parseGoalDetailed, describeRule } from './goalParse.js'
 import { checkin } from './goalCheckin.js'
 import BlockerSetup, { EnforceGoal } from './Blocker.jsx'
 import { goalStatus, goalHistory, statusWord, historyLine } from './goalEval.js'
+import { tr } from './i18n.js'
 
 // the sleep log is a separate feature: use it when it's there
 const sleepLog = Object.values(import.meta.glob('./sleepLog.js', { eager: true }))[0] || null
@@ -72,13 +73,13 @@ function GoalInput({ initial = '', label, onSubmit, onCancel, autoFocus, example
   return (
     <form className="form goal-form" onSubmit={submit}>
       <label className="field"><b>{label}</b>
-        <input value={text} onChange={e => setText(e.target.value)} placeholder="e.g. No TikTok after 9pm" maxLength={120} autoFocus={autoFocus} enterKeyHint="done" />
+        <input value={text} onChange={e => setText(e.target.value)} placeholder={tr("e.g. No TikTok after 9pm")} maxLength={120} autoFocus={autoFocus} enterKeyHint="done" />
       </label>
-      {typed && rb && <div className="goal-readback" aria-live="polite"><span className="muted small">I’ll track</span><b>{rb.words}</b>{rb.notes.map(n => <span key={n} className="muted small">{n}</span>)}</div>}
+      {typed && rb && <div className="goal-readback" aria-live="polite"><span className="muted small">{tr("I’ll track")}</span><b>{rb.words}</b>{rb.notes.map(n => <span key={n} className="muted small">{n}</span>)}</div>}
       {typed && !rule && <p className="muted small goal-reason" aria-live="polite">{reason}</p>}
       <div className="btn-row">
-        {onCancel && <button type="button" className="ghost grow" onClick={onCancel}>Cancel</button>}
-        <button type="submit" className="primary grow" disabled={!rule}>{initial ? 'Save goal' : rule?.kind === 'habit' ? 'Add as a habit goal' : 'Add goal'}</button>
+        {onCancel && <button type="button" className="ghost grow" onClick={onCancel}>{tr("Cancel")}</button>}
+        <button type="submit" className="primary grow" disabled={!rule}>{initial ? tr("Save goal") : rule?.kind === 'habit' ? tr("Add as a habit goal") : tr("Add goal")}</button>
       </div>
       {/* examples double as the empty state's next action */}
       {!text && examples && <div className="chips wrap goal-examples">{EXAMPLES.map(x => <button type="button" key={x} className="chip small-chip" onClick={() => setText(x)}>{x}</button>)}</div>}
@@ -105,19 +106,19 @@ export function Checkin({ g, s, today }) {
     if (!blocker.apps.some(a => a.pkg === c.app)) {
       const prev = blocker.apps
       updateBlocker({ apps: [...prev, { pkg: c.app, label: phone.apps?.[c.app]?.label || c.app, limit: 0 }] })
-      toast('Added to your blocker', { icon: '🛡️', action: { label: 'Undo', onClick: () => updateBlocker({ apps: prev }) } })
+      toast(tr("Added to your blocker"), { icon: '🛡️', action: { label: 'Undo', onClick: () => updateBlocker({ apps: prev }) } })
     }
     haptic(); setBlocking(true)
   }
-  const keep = () => { updateGoal(g.id, { dismissedOn: today }); toast('Okay, keep going', { icon: '🌱', action: { label: 'Undo', onClick: () => updateGoal(g.id, { dismissedOn: g.dismissedOn ?? null }) } }) }
+  const keep = () => { updateGoal(g.id, { dismissedOn: today }); toast(tr("Okay, keep going"), { icon: '🌱', action: { label: 'Undo', onClick: () => updateGoal(g.id, { dismissedOn: g.dismissedOn ?? null }) } }) }
   return (
     <>
       {c && (
         <div className="goal-checkin" role="status">
           <span className="small">{c.text}</span>
           <span className="goal-checkin-btns">
-            <button type="button" className="ghost small-btn" onClick={keep}>Keep going</button>
-            {c.canBlock && <button type="button" className="ghost small-btn" onClick={block}>Block this app</button>}
+            <button type="button" className="ghost small-btn" onClick={keep}>{tr("Keep going")}</button>
+            {c.canBlock && <button type="button" className="ghost small-btn" onClick={block}>{tr("Block this app")}</button>}
           </span>
         </div>
       )}
@@ -132,9 +133,9 @@ function GoalItem({ g, info, onEdit }) {
   const words = goalTitle(g.rule)
   const pause = () => {
     updateGoal(g.id, { paused: !g.paused }); haptic()
-    toast(g.paused ? 'Goal resumed' : 'Goal paused', { icon: g.paused ? '▶️' : '⏸️', action: { label: 'Undo', onClick: () => updateGoal(g.id, { paused: !!g.paused }) } })
+    toast(g.paused ? tr("Goal resumed") : tr("Goal paused"), { icon: g.paused ? '▶️' : '⏸️', action: { label: 'Undo', onClick: () => updateGoal(g.id, { paused: !!g.paused }) } })
   }
-  const remove = () => { const snap = removeGoal(g.id); haptic(); toast('Goal deleted', { icon: '🗑️', action: { label: 'Undo', onClick: () => restoreGoal(snap) } }) }
+  const remove = () => { const snap = removeGoal(g.id); haptic(); toast(tr("Goal deleted"), { icon: '🗑️', action: { label: 'Undo', onClick: () => restoreGoal(snap) } }) }
   const line = historyLine(info.hist)
   return (
     <div className={`goal-item ${g.paused ? 'paused' : ''}`}>
@@ -142,15 +143,15 @@ function GoalItem({ g, info, onEdit }) {
         <span className={`goal-dot ${g.paused ? 'off' : info.now.status}`} aria-hidden="true" />
         <div className="grow">
           <b className="goal-title">{words}</b>
-          <span className="muted small block">{g.paused ? 'Paused' : statusLine(info.now)}</span>
+          <span className="muted small block">{g.paused ? tr("Paused") : statusLine(info.now)}</span>
           {!g.paused && line && <span className="muted small goal-hist"><WeekDots days={info.hist.days} />{line}</span>}
         </div>
       </div>
       <EnforceGoal g={g} />
       <div className="goal-actions">
-        <button type="button" className="icon-btn sm" onClick={() => onEdit(g.id)} aria-label={`Edit goal: ${words}`}><Icon name="edit" size={16} /></button>
-        <button type="button" className="icon-btn sm" onClick={pause} aria-label={`${g.paused ? 'Resume' : 'Pause'} goal: ${words}`}><Icon name={g.paused ? 'play' : 'pause'} size={16} /></button>
-        <button type="button" className="icon-btn sm" onClick={remove} aria-label={`Delete goal: ${words}`}><Icon name="trash" size={16} /></button>
+        <button type="button" className="icon-btn sm" onClick={() => onEdit(g.id)} aria-label={tr("Edit goal: {words}", { words })}><Icon name="edit" size={16} /></button>
+        <button type="button" className="icon-btn sm" onClick={pause} aria-label={tr("{v1} goal: {words}", { v1: g.paused ? 'Resume' : 'Pause', words })}><Icon name={g.paused ? 'play' : 'pause'} size={16} /></button>
+        <button type="button" className="icon-btn sm" onClick={remove} aria-label={tr("Delete goal: {words}", { words })}><Icon name="trash" size={16} /></button>
       </div>
     </div>
   )
@@ -168,24 +169,24 @@ export default function Goals({ onClose }) {
       habitId = h.id
     }
     const g = addGoal({ text: rule.text, rule, ...(habitId ? { habitId } : {}) }); haptic()
-    toast(habitId ? `Added, and “${rule.name}” is now a habit` : 'Goal added', { icon: '🎯', action: { label: 'Undo', onClick: () => { removeGoal(g.id); if (habitId) removeHabit(habitId) } } })
+    toast(habitId ? tr("Added, and “{rule_name}” is now a habit", { rule_name: rule.name }) : tr("Goal added"), { icon: '🎯', action: { label: 'Undo', onClick: () => { removeGoal(g.id); if (habitId) removeHabit(habitId) } } })
   }
   const save = (g, rule) => {
     const prev = { text: g.text, rule: g.rule }
     updateGoal(g.id, { text: rule.text, rule }); setEditing(null)
-    toast('Goal updated', { icon: '✏️', action: { label: 'Undo', onClick: () => updateGoal(g.id, prev) } })
+    toast(tr("Goal updated"), { icon: '✏️', action: { label: 'Undo', onClick: () => updateGoal(g.id, prev) } })
   }
   const active = goals.filter(g => !g.paused), paused = goals.filter(g => g.paused)
   const item = g => (editing === g.id
-    ? <div key={g.id} className="goal-item"><GoalInput initial={g.text} label="Edit goal" autoFocus onSubmit={r => save(g, r)} onCancel={() => setEditing(null)} /></div>
+    ? <div key={g.id} className="goal-item"><GoalInput initial={g.text} label={tr("Edit goal")} autoFocus onSubmit={r => save(g, r)} onCancel={() => setEditing(null)} /></div>
     : <GoalItem key={g.id} g={g} info={read(g)} onEdit={setEditing} />)
   return (
-    <Sheet title="Goals" onClose={onClose} tall>
-      <GoalInput label="Say a goal in your own words" autoFocus={!goals.length} examples={!goals.length} onSubmit={add} />
-      {!goals.length && <Empty emoji="🎯" title="No goals yet" text="Type one above or tap an example. Daylily tracks it from your phone use, sleep and habits." />}
+    <Sheet title={tr("Goals")} onClose={onClose} tall>
+      <GoalInput label={tr("Say a goal in your own words")} autoFocus={!goals.length} examples={!goals.length} onSubmit={add} />
+      {!goals.length && <Empty emoji="🎯" title={tr("No goals yet")} text={tr("Type one above or tap an example. Daylily tracks it from your phone use, sleep and habits.")} />}
       {active.length > 0 && <div className="card list-card goal-list">{active.map(item)}</div>}
       {paused.length > 0 && <>
-        <h2 className="section">Paused</h2>
+        <h2 className="section">{tr("Paused")}</h2>
         <div className="card list-card goal-list">{paused.map(item)}</div>
       </>}
     </Sheet>

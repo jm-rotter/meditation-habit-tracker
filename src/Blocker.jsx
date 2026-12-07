@@ -6,6 +6,7 @@ import { Chips, Sheet, Toggle } from './ui.jsx'
 import { useUX, haptic } from './ux.jsx'
 import { enforceable, goalPkgs, blockLine, goalBlocks, windowActive } from './goalBlocks.js'
 import Icon from './Icon.jsx'
+import { tr } from './i18n.js'
 
 const SUGGEST = /instagram|tiktok|musically|ugc\.trill|twitter|com\.x\.|facebook\.katana|reddit|youtube$|snapchat|netflix|twitch|pinterest|threads/
 
@@ -33,18 +34,18 @@ export function EnforceGoal({ g }) {
     const was = !!g.enforce
     updateGoal(g.id, { enforce: v }); haptic()
     const undo = { label: 'Undo', onClick: () => updateGoal(g.id, { enforce: was }) }
-    if (!v) return toast('No longer enforced', { icon: '🔓', action: undo })
+    if (!v) return toast(tr("No longer enforced"), { icon: '🔓', action: undo })
     if (blocker.enabled) return toast(line, { icon: '🛡️', action: undo })
     const s = await nb.status().catch(() => ({}))
     if (s.overlay && s.usage) {
       updateBlocker({ enabled: true })
-      toast('Blocker on. It holds this goal now', { icon: '🛡️', action: { label: 'Undo', onClick: () => { updateGoal(g.id, { enforce: was }); updateBlocker({ enabled: false }) } } })
-    } else { toast('Allow both permissions, then turn the blocker on', { icon: '🔐' }); setSetup(true) }
+      toast(tr("Blocker on. It holds this goal now"), { icon: '🛡️', action: { label: 'Undo', onClick: () => { updateGoal(g.id, { enforce: was }); updateBlocker({ enabled: false }) } } })
+    } else { toast(tr("Allow both permissions, then turn the blocker on"), { icon: '🔐' }); setSetup(true) }
   }
   return (
     <div className="goal-enforce">
-      <div className="grow"><b className="small">Enforce</b><span className="muted small block">{sub}</span></div>
-      <Toggle on={on} onChange={change} label={`Enforce goal: ${g.rule.text || line}`} />
+      <div className="grow"><b className="small">{tr("Enforce")}</b><span className="muted small block">{sub}</span></div>
+      <Toggle on={on} onChange={change} label={tr("Enforce goal: {v1}", { v1: g.rule.text || line })} />
       {setup && <BlockerSetup onClose={() => setSetup(false)} />}
     </div>
   )
@@ -57,7 +58,7 @@ function GoalHolds({ goals, phone, today }) {
   const now = new Date()
   return (
     <>
-      <h3 className="label">Goals it enforces</h3>
+      <h3 className="label">{tr("Goals it enforces")}</h3>
       <div className="goal-holds">
         {held.map(g => {
           const b = goalBlocks([g], phone), pkgs = goalPkgs(g.rule, phone)
@@ -113,47 +114,47 @@ export default function BlockerSetup({ onClose }) {
   const tot = Object.values(today).reduce((s, v) => ({ pauses: s.pauses + (v.pauses || 0), closed: s.closed + (v.closed || 0), opened: s.opened + (v.opened || 0) }), { pauses: 0, closed: 0, opened: 0 })
 
   if (!isNative) return (
-    <Sheet title="Mindful app blocker" onClose={onClose}>
-      <p className="muted">The app blocker needs the Android app. It shows a calm breathing pause before distracting apps open.</p>
+    <Sheet title={tr("Mindful app blocker")} onClose={onClose}>
+      <p className="muted">{tr("The app blocker needs the Android app. It shows a calm breathing pause before distracting apps open.")}</p>
     </Sheet>
   )
 
   return (
-    <Sheet title="Mindful app blocker" onClose={onClose} tall>
+    <Sheet title={tr("Mindful app blocker")} onClose={onClose} tall>
       <div className="form">
         <div className="blocker-hero">
           <div className="bh-icon">🛡️</div>
-          <p>When you open a chosen app, you get a short breathing pause first. Then you decide: open it, or let it go.</p>
+          <p>{tr("When you open a chosen app, you get a short breathing pause first. Then you decide: open it, or let it go.")}</p>
         </div>
 
         <div className="perms">
-          <Perm ok={status.usage} title="Usage access" text="Detects which app just opened" action="Allow" onAction={() => nativePhone.openSettings()} />
-          <Perm ok={status.overlay} title="Display over other apps" text="Shows the pause screen on top" action="Allow" onAction={() => nb.openOverlaySettings()} />
+          <Perm ok={status.usage} title={tr("Usage access")} text={tr("Detects which app just opened")} action="Allow" onAction={() => nativePhone.openSettings()} />
+          <Perm ok={status.overlay} title={tr("Display over other apps")} text={tr("Shows the pause screen on top")} action="Allow" onAction={() => nb.openOverlaySettings()} />
         </div>
 
-        <div className="row-between"><div><strong>Blocker on</strong><div className="muted small">{status.running ? 'Running in the background' : ready ? 'Off' : 'Grant both permissions first'}</div></div>
-          <Toggle on={blocker.enabled} onChange={v => { if (v && !ready) { toast('Grant both permissions first', { icon: '🔐' }); return } if (v && !blocker.apps.length && !enforced) { toast('Choose at least one app below', { icon: '👇' }); return } updateBlocker({ enabled: v }); setTimeout(refresh, 800) }} label="Blocker" /></div>
+        <div className="row-between"><div><strong>{tr("Blocker on")}</strong><div className="muted small">{status.running ? tr("Running in the background") : ready ? tr("Off") : tr("Grant both permissions first")}</div></div>
+          <Toggle on={blocker.enabled} onChange={v => { if (v && !ready) { toast(tr("Grant both permissions first"), { icon: '🔐' }); return } if (v && !blocker.apps.length && !enforced) { toast(tr("Choose at least one app below"), { icon: '👇' }); return } updateBlocker({ enabled: v }); setTimeout(refresh, 800) }} label={tr("Blocker")} /></div>
 
         {blocker.enabled && (
           <div className="stats three">
-            <div className="card stat-tile"><b>{tot.pauses}</b><span>pauses today</span></div>
-            <div className="card stat-tile"><b>{tot.closed}</b><span>let go</span></div>
-            <div className="card stat-tile"><b>{tot.opened}</b><span>opened anyway</span></div>
+            <div className="card stat-tile"><b>{tot.pauses}</b><span>{tr("pauses today")}</span></div>
+            <div className="card stat-tile"><b>{tot.closed}</b><span>{tr("let go")}</span></div>
+            <div className="card stat-tile"><b>{tot.opened}</b><span>{tr("opened anyway")}</span></div>
           </div>
         )}
 
         <GoalHolds goals={goals || []} phone={phone} today={today} />
 
-        <h3 className="label">Pause length</h3>
+        <h3 className="label">{tr("Pause length")}</h3>
         <Chips options={[3, 6, 10, 15]} value={blocker.pauseSec} onChange={v => updateBlocker({ pauseSec: v })} render={v => `${v}s`} />
-        <h3 className="label">After opening anyway, leave me alone for</h3>
+        <h3 className="label">{tr("After opening anyway, leave me alone for")}</h3>
         <Chips options={[5, 10, 15, 30]} value={blocker.allowMin} onChange={v => updateBlocker({ allowMin: v })} render={v => `${v} min`} />
-        <div className="row-between"><div><strong>Hard block during focus</strong><div className="muted small">No “open anyway” while a focus round runs</div></div>
-          <Toggle on={blocker.strictFocus} onChange={v => updateBlocker({ strictFocus: v })} label="Strict focus" /></div>
+        <div className="row-between"><div><strong>{tr("Hard block during focus")}</strong><div className="muted small">{tr("No “open anyway” while a focus round runs")}</div></div>
+          <Toggle on={blocker.strictFocus} onChange={v => updateBlocker({ strictFocus: v })} label={tr("Strict focus")} /></div>
 
-        <h3 className="label">Apps ({blocker.apps.length} chosen)</h3>
-        <input className="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search apps" />
-        {apps === null && <p className="muted">Loading apps…</p>}
+        <h3 className="label">{tr("Apps ({blocker_apps_length} chosen)", { blocker_apps_length: blocker.apps.length })}</h3>
+        <input className="search" value={q} onChange={e => setQ(e.target.value)} placeholder={tr("Search apps")} />
+        {apps === null && <p className="muted">{tr("Loading apps…")}</p>}
         <div className="app-pick">
           {sorted.map(a => {
             const c = chosen.get(a.pkg)
@@ -161,16 +162,16 @@ export default function BlockerSetup({ onClose }) {
               <div key={a.pkg} className={`pick-row ${c ? 'on' : ''}`}>
                 <img className="app-icon" alt="" src={`data:image/png;base64,${a.icon}`} />
                 <div className="grow"><b>{a.label}</b>
-                  <div className="muted small">{usage[a.pkg] ? `${Math.round(usage[a.pkg] / 60000 / Math.max(1, Object.keys(phone.days).length))} min/day` : ' '}{!c && SUGGEST.test(a.pkg) ? ' · often distracting' : ''}</div>
-                  {c && <div className="limit-row"><span className="muted small">Daily limit</span>
-                    {[0, 15, 30, 60].map(m => <button key={m} className={`mini-chip ${c.limit === m ? 'on' : ''}`} onClick={() => setApp(a, { limit: m })}>{m ? `${m}m` : 'None'}</button>)}</div>}
+                  <div className="muted small">{usage[a.pkg] ? tr("{v1} min/day", { v1: Math.round(usage[a.pkg] / 60000 / Math.max(1, Object.keys(phone.days).length)) }) : ' '}{!c && SUGGEST.test(a.pkg) ? tr(" · often distracting") : ''}</div>
+                  {c && <div className="limit-row"><span className="muted small">{tr("Daily limit")}</span>
+                    {[0, 15, 30, 60].map(m => <button key={m} className={`mini-chip ${c.limit === m ? 'on' : ''}`} onClick={() => setApp(a, { limit: m })}>{m ? `${m}m` : tr("None")}</button>)}</div>}
                 </div>
                 <Toggle on={!!c} onChange={v => setApp(a, v ? {} : null)} label={a.label} />
               </div>
             )
           })}
         </div>
-        <p className="muted small">Some phones (Xiaomi, Samsung, OnePlus) stop background services to save battery. If the pause stops appearing, set Daylily to “Unrestricted” in Settings → Apps → Battery.</p>
+        <p className="muted small">{tr("Some phones (Xiaomi, Samsung, OnePlus) stop background services to save battery. If the pause stops appearing, set Daylily to “Unrestricted” in Settings → Apps → Battery.")}</p>
       </div>
     </Sheet>
   )

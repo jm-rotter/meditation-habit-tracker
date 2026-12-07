@@ -5,6 +5,7 @@ import { localAI } from './native.js'
 import { parseIdeas, prompts, useLocalAI } from './ai.js'
 import { HABIT_COLORS } from './content.js'
 import { useUX } from './ux.jsx'
+import { tr } from './i18n.js'
 
 /** Habit ideas written by the on-device coach: one source of the Habits Idea card. It writes by itself at most once a day. */
 export function useAIIdeas() {
@@ -32,7 +33,7 @@ export function useAIIdeas() {
   const add = x => {
     const h = d.addHabit({ name: x.name, icon: x.icon, color: x.color, auto: null, source: 'ai' })
     setIdeas(l => l.filter(y => y.id !== x.id))
-    toast(`Added ${x.name}`, { icon: x.icon, action: { label: 'Undo', onClick: () => { d.removeHabit(h.id); setIdeas(l => [x, ...l]) } } })
+    toast(tr("Added {x_name}", { x_name: x.name }), { icon: x.icon, action: { label: 'Undo', onClick: () => { d.removeHabit(h.id); setIdeas(l => [x, ...l]) } } })
   }
   const drop = x => { setIdeas(l => l.filter(y => y.id !== x.id)); return () => setIdeas(l => [x, ...l]) }
   /** Not now on the coach slot: no writing today, and a slow or hung write stops holding the card. */

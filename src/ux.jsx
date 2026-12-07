@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { tr } from './i18n.js'
 
 // ---------- Android back button: a stack of "close" handlers ----------
 const backStack = []
@@ -59,8 +60,8 @@ export function UXProvider({ children }) {
                 <h2>{dialog.title}</h2>
                 {dialog.body && <p className="muted">{dialog.body}</p>}
                 <div className="btn-row">
-                  <button className="ghost grow" onClick={() => close(false)}>{dialog.cancel || 'Cancel'}</button>
-                  <button className={`${dialog.danger ? 'danger solid' : 'primary'} grow`} onClick={() => close(true)}>{dialog.ok || 'OK'}</button>
+                  <button className="ghost grow" onClick={() => close(false)}>{dialog.cancel || tr("Cancel")}</button>
+                  <button className={`${dialog.danger ? 'danger solid' : 'primary'} grow`} onClick={() => close(true)}>{dialog.ok || tr("OK")}</button>
                 </div>
               </div>
             </div>

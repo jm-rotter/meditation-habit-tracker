@@ -43,6 +43,17 @@ Everything is stored on the device. You can export and import it as JSON.
 Build the APK locally (JDK 21 + Android SDK 35): `cd android && ./gradlew assembleDebug`.
 CI (the **Build Android APK** workflow) builds an unsigned release APK on every `v*` tag. Releases are published with `scripts/release.sh vX.Y.Z notes.md`, which tags, waits for CI, signs the APK locally and creates the GitHub release.
 
+## Languages
+
+The interface can be translated. Language files live in `src/locales/` and are made by Google Gemini ahead of time, never while the app runs (the app stays offline and private):
+
+```
+node scripts/i18n-extract.mjs                          # collect every tr('…') string
+GEMINI_API_KEY=… node scripts/translate.mjs ja es fr   # or --all; add --dry to preview
+```
+
+Only the app's own English interface text is sent to Gemini, never anything a user wrote. Pick the language in Settings (it follows the phone by default). Review a few translations before releasing, since machine translation can be wrong or stiff. Not translated: task-parsing words ("tomorrow"), meditation scripts and voice, and the AI coach.
+
 ## Install on Android
 1. On your phone, open the web app and tap **Download** on the banner (or get `CalmHabits.apk` directly: https://github.com/jm-rotter/meditation-habit-tracker/releases/latest/download/CalmHabits.apk), then open it. Allow "install unknown apps" for your browser/files app when asked.
 2. Open the app, go to **Insights → Phone**, and grant **Usage access** when prompted.

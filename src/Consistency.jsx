@@ -6,6 +6,7 @@ import { weekStartOf } from './habitStats.js'
 import { dayKey, fmtMin } from './store.js'
 import YearGrid from './YearGrid.jsx'
 import { HabitSheet } from './Habits.jsx'
+import { tr } from './i18n.js'
 
 const RANGES = { '7 days': 7, '30 days': 30, '90 days': 90 }
 const ARROW = { up: ['↑', 'up on the period before'], down: ['↓', 'down on the period before'], flat: ['→', 'steady against the period before'] }
@@ -23,13 +24,13 @@ function Year() {
   const { steady, of } = steadyWeeks(cells)
   return (
     <>
-      <h2 className="section">Your year</h2>
+      <h2 className="section">{tr("Your year")}</h2>
       {d.habits.length ? <div className="card cy-card">
-        <YearGrid cells={cells} weekStart={weekStart} label="Habits done each day, last 12 months" labelOf={c => line(c.k)} picked={pick} onPick={setPick} />
+        <YearGrid cells={cells} weekStart={weekStart} label={tr("Habits done each day, last 12 months")} labelOf={c => line(c.k)} picked={pick} onPick={setPick} />
         {pick && <p className="cy-day small" aria-live="polite">{line(pick)}</p>}
-        <p className="muted small">{of ? `Steady weeks: ${steady} of the last ${of}` : 'Steady weeks show here after your first full week.'}</p>
-      </div> : <div className="card cy-card"><Empty emoji="🌱" title="Your year starts with one habit" text="Each day here fills in as you tick your habits."
-        action={<button type="button" className="primary" onClick={() => setAdding(true)}>Add a habit</button>} /></div>}
+        <p className="muted small">{of ? tr("Steady weeks: {steady} of the last {of}", { steady, of }) : tr("Steady weeks show here after your first full week.")}</p>
+      </div> : <div className="card cy-card"><Empty emoji="🌱" title={tr("Your year starts with one habit")} text={tr("Each day here fills in as you tick your habits.")}
+        action={<button type="button" className="primary" onClick={() => setAdding(true)}>{tr("Add a habit")}</button>} /></div>}
       {adding && <HabitSheet habit={null} onClose={() => setAdding(false)} />}
     </>
   )
@@ -53,7 +54,7 @@ function Rows({ focusId }) {
   const days = RANGES[range], c = useConsistencyRows(), weekStart = c.weekStart
   const rows = sortRows(c.rows, days)
   const medMin = sessions.reduce((s, x) => s + x.minutes, 0)
-  if (!rows.length && !sessions.length) return <Empty emoji="📈" title="Nothing to compare yet" text="Tick a habit, log your mood or finish a task and your steadiness shows up here." />
+  if (!rows.length && !sessions.length) return <Empty emoji="📈" title={tr("Nothing to compare yet")} text={tr("Tick a habit, log your mood or finish a task and your steadiness shows up here.")} />
   return (
     <>
       {rows.length > 0 && <Segmented options={Object.keys(RANGES)} value={range} onChange={setRange} />}
@@ -65,18 +66,18 @@ function Rows({ focusId }) {
               <button type="button" className="cs-main" aria-expanded={on} onClick={() => setOpen(on ? null : r.id)}>
                 <span className="cs-name">{r.name}</span>
                 <span className="cs-strip" aria-hidden="true">{strip.map((v, i) => <i key={i} className={v == null ? '' : 'on'} style={shade(v)} />)}</span>
-                <span className="cs-pct"><b className={s.fresh ? 'cs-new' : undefined}>{s.fresh ? 'New' : s.pct == null ? '–' : `${Math.round(s.pct)}%`}</b>{arrow && <em className={`cs-${s.trend}`} role="img" aria-label={why}>{arrow}</em>}</span>
+                <span className="cs-pct"><b className={s.fresh ? 'cs-new' : undefined}>{s.fresh ? tr("New") : s.pct == null ? '–' : `${Math.round(s.pct)}%`}</b>{arrow && <em className={`cs-${s.trend}`} role="img" aria-label={why}>{arrow}</em>}</span>
               </button>
-              {on && <div className="cs-heat"><YearGrid cells={heatCells(r, weekStart)} weekStart={weekStart} size={18} label={`${r.name}, last 13 weeks`} /></div>}
+              {on && <div className="cs-heat"><YearGrid cells={heatCells(r, weekStart)} weekStart={weekStart} size={18} label={tr("{r_name}, last 13 weeks", { r_name: r.name })} /></div>}
             </div>
           )
         })}
         {sessions.length > 0 && <>
-          <div className="cs-row"><div className="cs-main cs-total"><span className="cs-name">Meditation minutes</span><b>{fmtMin(medMin)}</b></div></div>
-          <div className="cs-row"><div className="cs-main cs-total"><span className="cs-name">Sessions</span><b>{sessions.length}</b></div></div>
+          <div className="cs-row"><div className="cs-main cs-total"><span className="cs-name">{tr("Meditation minutes")}</span><b>{fmtMin(medMin)}</b></div></div>
+          <div className="cs-row"><div className="cs-main cs-total"><span className="cs-name">{tr("Sessions")}</span><b>{sessions.length}</b></div></div>
         </>}
       </div>
-      {rows.length > 0 && <p className="muted small">Squares are the last 12 weeks, darker is steadier. Tap a row for 13 weeks. Rest days and paused habits are left out.</p>}
+      {rows.length > 0 && <p className="muted small">{tr("Squares are the last 12 weeks, darker is steadier. Tap a row for 13 weeks. Rest days and paused habits are left out.")}</p>}
     </>
   )
 }
@@ -85,5 +86,5 @@ export default function Consistency() { return <><Year /><Rows /></> }
 
 /** opened from a habit's detail, with that habit's heatmap already showing */
 export function ConsistencySheet({ habitId, onClose }) {
-  return <Sheet title="Consistency" onClose={onClose} tall><Rows focusId={habitId} /></Sheet>
+  return <Sheet title={tr("Consistency")} onClose={onClose} tall><Rows focusId={habitId} /></Sheet>
 }

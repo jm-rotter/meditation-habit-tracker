@@ -14,6 +14,7 @@ import Icon from './Icon.jsx'
 import StuckCard from './StuckCard.jsx'
 import Shutdown from './Shutdown.jsx'
 import { dayClose, DISMISS_KEY } from './dayClose.js'
+import { tr } from './i18n.js'
 
 const ANY_MAX = 7, SHOW_PAST = 2
 
@@ -59,7 +60,7 @@ export default function TodayTasks({ go, startFocus, now, cal }) {
   const retime = (t, time) => {
     updateTask(t.id, time ? schedulePatch(t, time, today) : { time: null })
     setSchedId(null); haptic(16)
-    toast(time ? `Moved to ${fmtTime(time)}` : 'Moved to Any time', { icon: '🕒', action: { label: 'Undo', onClick: () => restoreTasks([t]) } })
+    toast(time ? tr("Moved to {v1}", { v1: fmtTime(time) }) : tr("Moved to Any time"), { icon: '🕒', action: { label: 'Undo', onClick: () => restoreTasks([t]) } })
   }
 
   const row = i => {
@@ -69,14 +70,14 @@ export default function TodayTasks({ go, startFocus, now, cal }) {
       <li key={i.id} className={`dl-row ${i.past ? 'past' : ''}`}>
         <span className="dl-time">{time}</span>
         <div className="dl-event" style={{ '--c': i.color || 'var(--ag-event)' }}>
-          <span className="dl-ev-what"><span className="dl-ev-title">{i.title}</span><span className="muted small">Calendar · {fmtMins(Math.round((i.end - i.start) / 60000))}</span></span>
+          <span className="dl-ev-what"><span className="dl-ev-title">{i.title}</span><span className="muted small">{tr("Calendar · {v1}", { v1: fmtMins(Math.round((i.end - i.start) / 60000)) })}</span></span>
           <Icon name="calendar" size={16} />
         </div>
       </li>
     )
     return (
       <li key={i.id} className="dl-row">
-        <button type="button" className="dl-time" onClick={() => setSchedId(i.task.id)} aria-label={`${i.title}, ${span}. Change time`}>{time}</button>
+        <button type="button" className="dl-time" onClick={() => setSchedId(i.task.id)} aria-label={tr("{i_title}, {span}. Change time", { i_title: i.title, span })}>{time}</button>
         <div className="dl-task"><TaskItem t={i.task} today={today} rounds={rounds[i.task.id] || 0} act={act} onOpen={setEdit} hideDay={today} onFocus={focusOn} /></div>
       </li>
     )
@@ -85,46 +86,46 @@ export default function TodayTasks({ go, startFocus, now, cal }) {
   return (
     <>
       <div className="section-row">
-        <h2 className="section">Today {list.length > 0 && <small className="muted">{list.length} to do{doneToday.length ? ` · ${doneToday.length} done` : ''}</small>}</h2>
-        <button className="link" onClick={() => go('focus', 'Tasks')}>All tasks</button>
+        <h2 className="section">{tr("Today")} {list.length > 0 && <small className="muted">{tr("{list_length} to do", { list_length: list.length })}{doneToday.length ? tr(" · {doneToday_length} done", { doneToday_length: doneToday.length }) : ''}</small>}</h2>
+        <button className="link" onClick={() => go('focus', 'Tasks')}>{tr("All tasks")}</button>
       </div>
-      <div className="today-add" ref={addRef}><QuickAddInput defaults={defaults} placeholder="Add to today…  try “call Sam 5pm”" /></div>
+      <div className="today-add" ref={addRef}><QuickAddInput defaults={defaults} placeholder={tr("Add to today…  try “call Sam 5pm”")} /></div>
 
       {nudge.show && (
         <div className="row-item day-nudge">
           {nudge.action
             ? <button type="button" className="day-nudge-main" onClick={() => setShutting(true)}><span aria-hidden="true">🌙</span> {nudge.label}{'\u00a0'}· <b>{nudge.action}</b></button>
             : <p className="day-nudge-main" role="status" style={{ display: 'flex', alignItems: 'center', gap: '.3em', cursor: 'default' }}><span aria-hidden="true">🌙</span><span>{nudge.label}</span></p>}
-          {!nudge.closed && <button type="button" className="icon-btn sm" onClick={dismissNudge} aria-label="Hide for today"><Icon name="x" size={16} /></button>}
+          {!nudge.closed && <button type="button" className="icon-btn sm" onClick={dismissNudge} aria-label={tr("Hide for today")}><Icon name="x" size={16} /></button>}
         </div>
       )}
       {shutting && <Shutdown today={today} onClose={() => setShutting(false)} />}
 
-      {allDay.length > 0 && <p className="dl-allday"><Icon name="calendar" size={15} /><span className="dl-ev-title"><span className="muted">All day ·</span> {allDay.map(i => i.title).join(', ')}</span></p>}
+      {allDay.length > 0 && <p className="dl-allday"><Icon name="calendar" size={15} /><span className="dl-ev-title"><span className="muted">{tr("All day ·")}</span> {allDay.map(i => i.title).join(', ')}</span></p>}
       {line.length > 0 && (
-        <ol className="day-list" aria-label="Today in time order">
-          {hidden > 0 && <li><button type="button" className="link dl-more" onClick={() => setAllPast(true)}>Show {hidden} earlier</button></li>}
+        <ol className="day-list" aria-label={tr("Today in time order")}>
+          {hidden > 0 && <li><button type="button" className="link dl-more" onClick={() => setAllPast(true)}>{tr("Show {hidden} earlier", { hidden })}</button></li>}
           {shownBefore.map(row)}
-          <li className="dl-now" aria-label={`Now, ${clock(now)}`}><span>Now · {clock(now)}</span></li>
+          <li className="dl-now" aria-label={tr("Now, {v1}", { v1: clock(now) })}><span>{tr("Now · {v1}", { v1: clock(now) })}</span></li>
           {after.map(row)}
         </ol>
       )}
 
       {anyTime.length > 0 && <>
-        {line.length > 0 && <p className="muted small dl-sub">Any time</p>}
+        {line.length > 0 && <p className="muted small dl-sub">{tr("Any time")}</p>}
         <div className="tlist home-tasks">
           {anyTime.slice(0, ANY_MAX).map(t => <TaskItem key={t.id} t={t} today={today} rounds={rounds[t.id] || 0} act={act} onOpen={setEdit} hideDay={today} onFocus={focusOn} />)}
         </div>
-        {anyTime.length > ANY_MAX && <button className="link more-link" onClick={() => go('focus', 'Tasks')}>+{anyTime.length - ANY_MAX} more for today</button>}
+        {anyTime.length > ANY_MAX && <button className="link more-link" onClick={() => go('focus', 'Tasks')}>{tr("+{v1} more for today", { v1: anyTime.length - ANY_MAX })}</button>}
       </>}
-      {cal.canAsk && <button type="button" className="link dl-more" onClick={cal.request}>Show your calendar</button>}
+      {cal.canAsk && <button type="button" className="link dl-more" onClick={cal.request}>{tr("Show your calendar")}</button>}
 
       <StuckCard today={today} act={act} />
 
       {empty && !nudge.closed && (
         <button type="button" className="card next-card dl-empty" onClick={focusAdd}>
           <span className="row-icon"><Icon name={doneToday.length ? 'check' : 'sun'} size={20} /></span>
-          <span className="grow"><b>{doneToday.length ? `All done: ${doneToday.length} finished today` : 'A clear day'}</b><span className="muted small block">{doneToday.length ? 'Add something else, or enjoy the rest of the day' : 'Tap to add the one thing that matters'}</span></span>
+          <span className="grow"><b>{doneToday.length ? tr("All done: {doneToday_length} finished today", { doneToday_length: doneToday.length }) : tr("A clear day")}</b><span className="muted small block">{doneToday.length ? tr("Add something else, or enjoy the rest of the day") : tr("Tap to add the one thing that matters")}</span></span>
         </button>
       )}
 
@@ -144,20 +145,20 @@ function TimeSheet({ task, items, now, today, focusLen, dayStart, onPick, onClos
   const clash = clashWith(others, today, time, dur)
   const passed = time && time < hmOf(now)
   return (
-    <Sheet title="Change the time" onClose={onClose}>
-      <p className="dl-sheet-task"><b>{task.title}</b><span className="muted small block">{task.time ? `${fmtTime(task.time)} · ` : ''}about {fmtMins(dur)}</span></p>
+    <Sheet title={tr("Change the time")} onClose={onClose}>
+      <p className="dl-sheet-task"><b>{task.title}</b><span className="muted small block">{task.time ? `${fmtTime(task.time)} · ` : ''}{tr("about {v1}", { v1: fmtMins(dur) })}</span></p>
       {slots.length > 0 ? <>
-        <p className="muted small dl-sub">Free slots</p>
+        <p className="muted small dl-sub">{tr("Free slots")}</p>
         <div className="dl-slots">
-          {slots.map(s => <button key={s} type="button" className="chip dl-slot" onClick={() => onPick(s)} aria-label={`Move to ${fmtTime(s)}`}>{fmtTime(s)}</button>)}
+          {slots.map(s => <button key={s} type="button" className="chip dl-slot" onClick={() => onPick(s)} aria-label={tr("Move to {v1}", { v1: fmtTime(s) })}>{fmtTime(s)}</button>)}
         </div>
-      </> : <p className="muted small">No free slot left before {fmtTime(`${DAY_END_HOUR}:00`)}. You can still pick any time.</p>}
+      </> : <p className="muted small">{tr("No free slot left before")} {fmtTime(`${DAY_END_HOUR}:00`)}{tr(". You can still pick any time.")}</p>}
       <form className="dl-pick" onSubmit={e => { e.preventDefault(); if (time) onPick(time) }}>
-        <label className="ed-field grow"><span>Other time</span><input type="time" value={time} onChange={e => setTime(e.target.value)} /></label>
-        <button type="submit" className="primary small-btn" disabled={!time}>Set time</button>
+        <label className="ed-field grow"><span>{tr("Other time")}</span><input type="time" value={time} onChange={e => setTime(e.target.value)} /></label>
+        <button type="submit" className="primary small-btn" disabled={!time}>{tr("Set time")}</button>
       </form>
-      {(clash || passed) && <p className="muted small dl-hint" role="status">{passed ? 'That time has already passed today.' : `Overlaps ${clash.title} at ${clock(clash.start)}.`}</p>}
-      <button type="button" className="link dl-more" onClick={() => onPick(null)}>Move to Any time</button>
+      {(clash || passed) && <p className="muted small dl-hint" role="status">{passed ? tr("That time has already passed today.") : tr("Overlaps {clash_title} at {v1}.", { clash_title: clash.title, v1: clock(clash.start) })}</p>}
+      <button type="button" className="link dl-more" onClick={() => onPick(null)}>{tr("Move to Any time")}</button>
     </Sheet>
   )
 }

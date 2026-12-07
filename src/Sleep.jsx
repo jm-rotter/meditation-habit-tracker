@@ -6,6 +6,7 @@ import { Chips, Toggle } from './ui.jsx'
 import { useBack, useUX } from './ux.jsx'
 import { bedOf, fmtHM, suggestBedtime, syncBedtimeNudge } from './bedtimeNudge.js'
 import Icon from './Icon.jsx'
+import { tr } from './i18n.js'
 
 const TIMERS = [15, 30, 45, 60, 90, 0]
 
@@ -17,14 +18,14 @@ function BedNudge() {
   const sug = suggestBedtime(sleep, goal), bed = bedOf(cfg, sleep, goal)
   const set = patch => updateSettings({ bedNudge: { ...cfg, ...patch } })
   const toggle = async on => {
-    if (on && !(await syncBedtimeNudge({ sleepTarget: goal, bedNudge: { ...cfg, on } }, sleep))) { toast('Allow notifications for Daylily to get the nudge'); return }
+    if (on && !(await syncBedtimeNudge({ sleepTarget: goal, bedNudge: { ...cfg, on } }, sleep))) { toast(tr("Allow notifications for Daylily to get the nudge")); return }
     set({ on })
   }
   return (
     <div className="bed-nudge">
-      <div className="bed-nudge-head"><div><strong>Bedtime nudge</strong><small>{cfg.on ? 'Reminds you 30 min before bed' : 'One quiet reminder before bed'}</small></div>
-        <Toggle on={cfg.on} onChange={toggle} label="Bedtime nudge" /></div>
-      <small className="bed-nudge-line">{sug.fallback ? `Not enough nights yet, so using a 7:00am wake. ` : `Usually up at ${fmtHM(sug.wake)}. `}For {goal}h of sleep, bed by <input type="time" value={bed} onChange={e => e.target.value && set({ bed: e.target.value })} aria-label="Bedtime" /> {cfg.bed && <><button type="button" className="link" onClick={() => set({ bed: null })}>Use suggested</button></>}</small>
+      <div className="bed-nudge-head"><div><strong>{tr("Bedtime nudge")}</strong><small>{cfg.on ? tr("Reminds you 30 min before bed") : tr("One quiet reminder before bed")}</small></div>
+        <Toggle on={cfg.on} onChange={toggle} label={tr("Bedtime nudge")} /></div>
+      <small className="bed-nudge-line">{sug.fallback ? tr("Not enough nights yet, so using a 7:00am wake. ") : tr("Usually up at {v1}. ", { v1: fmtHM(sug.wake) })}{tr("For {goal}h of sleep, bed by", { goal })} <input type="time" value={bed} onChange={e => e.target.value && set({ bed: e.target.value })} aria-label={tr("Bedtime")} /> {cfg.bed && <><button type="button" className="link" onClick={() => set({ bed: null })}>{tr("Use suggested")}</button></>}</small>
     </div>
   )
 }
@@ -68,36 +69,36 @@ export default function Sleep({ onClose }) {
   if (running) return (
     <div className={`sleep-run ${dim ? 'dim' : ''}`} onClick={() => { setDim(false); clearTimeout(window.__dimT); window.__dimT = setTimeout(() => setDim(true), 8000) }}>
       <div className="sleep-clock">{clock.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</div>
-      <div className="sleep-sub">{timer ? `Sounds fade out in ${Math.ceil(left / 60)} min` : 'Playing until you stop'}</div>
+      <div className="sleep-sub">{timer ? tr("Sounds fade out in {v1} min", { v1: Math.ceil(left / 60) }) : tr("Playing until you stop")}</div>
       <div className="sleep-layers">{Object.keys(layers).map(k => <span key={k}>{AMBIENTS[k].icon}</span>)}</div>
-      <button className="ghost glass-btn" onClick={e => { e.stopPropagation(); onClose() }}>Stop</button>
-      <p className="sleep-hint">Tap to wake the screen. Keep the app open while you sleep.</p>
+      <button className="ghost glass-btn" onClick={e => { e.stopPropagation(); onClose() }}>{tr("Stop")}</button>
+      <p className="sleep-hint">{tr("Tap to wake the screen. Keep the app open while you sleep.")}</p>
     </div>
   )
 
   return (
     <div className="sleep-mixer">
       <div className="player-top">
-        <button className="icon-btn glass" onClick={onClose} aria-label="Close"><Icon name="x" /></button>
-        <div className="player-title">Sleep sounds</div><span style={{ width: 42 }} />
+        <button className="icon-btn glass" onClick={onClose} aria-label={tr("Close")}><Icon name="x" /></button>
+        <div className="player-title">{tr("Sleep sounds")}</div><span style={{ width: 42 }} />
       </div>
       <div className="sleep-body">
-        <h3 className="label light">Mixes</h3>
+        <h3 className="label light">{tr("Mixes")}</h3>
         <div className="mix-presets">{MIXES.map(m => <button key={m.id} className="mix-preset" onClick={() => setLayers({ ...m.layers })}><span>{m.icon}</span><small>{m.name}</small></button>)}</div>
-        <h3 className="label light">Build your own</h3>
+        <h3 className="label light">{tr("Build your own")}</h3>
         <div className="layer-list">
           {Object.entries(AMBIENTS).filter(([k]) => k !== 'none').map(([k, a]) => (
             <div key={k} className={`layer ${k in layers ? 'on' : ''}`}>
               <button className="layer-btn" onClick={() => toggle(k)}><span>{a.icon}</span><small>{a.label}</small></button>
-              {k in layers && <input type="range" min="0.05" max="1" step="0.05" value={layers[k]} onChange={e => setLayers(l => ({ ...l, [k]: +e.target.value }))} aria-label={`${a.label} volume`} />}
+              {k in layers && <input type="range" min="0.05" max="1" step="0.05" value={layers[k]} onChange={e => setLayers(l => ({ ...l, [k]: +e.target.value }))} aria-label={tr("{a_label} volume", { a_label: a.label })} />}
             </div>
           ))}
         </div>
-        <h3 className="label light">Bedtime</h3>
+        <h3 className="label light">{tr("Bedtime")}</h3>
         <BedNudge />
-        <h3 className="label light">Sleep timer</h3>
+        <h3 className="label light">{tr("Sleep timer")}</h3>
         <Chips options={TIMERS} value={timer} onChange={setTimer} render={t => (t ? `${t} min` : '∞')} />
-        <button className="primary big" disabled={!Object.keys(layers).length} onClick={start}><Icon name="moon" size={18} /> Start sleep</button>
+        <button className="primary big" disabled={!Object.keys(layers).length} onClick={start}><Icon name="moon" size={18} /> {tr("Start sleep")}</button>
       </div>
     </div>
   )

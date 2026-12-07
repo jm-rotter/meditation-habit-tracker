@@ -40,6 +40,7 @@ import { useHabitStep, useHabitToggle } from './habitToggle.js'
 import Icon from './Icon.jsx'
 import { useAutoBackup } from './BackupCard.jsx'
 import { blockerConfig } from './goalBlocks.js'
+import { setLang, tr, tx, useLang } from './i18n.js'
 import './index.css'
 
 // [id, label, icon]. Sub-views (deep links, go(tab, view)): habits: Habits|Journal · focus: Focus|Tasks · insights: Week|Month (Review)|Trends|Phone
@@ -47,7 +48,7 @@ import './index.css'
 let phoneSyncAt = 0
 const detectedKeys = new Set()
 
-const TABS = [['home', 'Today', 'home'], ['habits', 'Habits', 'circleCheck'], ['focus', 'Focus', 'target'], ['mind', 'Mind', 'lotus'], ['insights', 'Insights', 'chart']]
+const TABS = [['home', tx('Today'), 'home'], ['habits', tx('Habits'), 'circleCheck'], ['focus', tx('Focus'), 'target'], ['mind', tx('Mind'), 'lotus'], ['insights', tx('Insights'), 'chart']]
 
 function useTheme(theme) {
   useEffect(() => {
@@ -75,7 +76,7 @@ function useBadgeWatcher() {
     const fresh = evaluateBadges(d).filter(b => b.done && !d.badges[b.id])
     if (!fresh.length) return
     d.unlockBadges(fresh.map(b => b.id))
-    if (!first.current && !shown.current) { shown.current = true; toast(`Achievement unlocked: ${fresh[0].title}`, { icon: fresh[0].icon, ms: 4000 }) }
+    if (!first.current && !shown.current) { shown.current = true; toast(tr("Achievement unlocked: {v1}", { v1: fresh[0].title }), { icon: fresh[0].icon, ms: 4000 }) }
     first.current = false
   }, [d.sessions, d.focus, d.tasks, d.habits, d.journal, d.moods, d.programs, d.phone]) // eslint-disable-line react-hooks/exhaustive-deps
 }
@@ -230,8 +231,8 @@ function Shell() {
   useEffect(() => {
     let off = () => {}, dead = false
     listenTaskReminders({
-      onDone: id => { const { tasks, toggleTask, toast } = taskRef.current, t = tasks.find(x => x.id === id); if (!t || t.done) return; toggleTask(id); toast(`${t.title} done`, { icon: '✅' }) },
-      onSnooze: id => { const { tasks, updateTask, toast } = taskRef.current, t = tasks.find(x => x.id === id); if (!t) return; updateTask(id, snoozeHour()); toast('Snoozed for an hour', { icon: '⏰' }) },
+      onDone: id => { const { tasks, toggleTask, toast } = taskRef.current, t = tasks.find(x => x.id === id); if (!t || t.done) return; toggleTask(id); toast(tr("{t_title} done", { t_title: t.title }), { icon: '✅' }) },
+      onSnooze: id => { const { tasks, updateTask, toast } = taskRef.current, t = tasks.find(x => x.id === id); if (!t) return; updateTask(id, snoozeHour()); toast(tr("Snoozed for an hour"), { icon: '⏰' }) },
       onTap: () => go('focus', 'Tasks'),
     }).then(f => { if (dead) f(); else off = f })
     return () => { dead = true; off() }
@@ -290,10 +291,10 @@ function Shell() {
     <div className="app">
       <AutoTune />
       <main key={tab}>{screens[tab]}</main>
-      <nav className="tabbar" aria-label="Main">
+      <nav className="tabbar" aria-label={tr("Main")}>
         {TABS.map(([id, label, icon]) => (
           <button key={id} className={tab === id ? 'active' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}>
-            <Icon name={icon} size={24} /><span>{label}</span>
+            <Icon name={icon} size={24} /><span>{tr(label)}</span>
           </button>
         ))}
       </nav>
@@ -307,6 +308,10 @@ function Shell() {
   )
 }
 
+/** keeps the app's language in step with Settings; the Shell below remounts when it changes, so nothing keeps stale text */
+function LangSync() { const { settings } = useData(); useEffect(() => { setLang(settings.lang || 'auto') }, [settings.lang]); return null }
+
 export default function App() {
-  return <DataProvider><UXProvider><AutoChangesProvider><Shell /></AutoChangesProvider></UXProvider></DataProvider>
+  const lang = useLang()
+  return <DataProvider><UXProvider><AutoChangesProvider><LangSync /><Shell key={lang} /></AutoChangesProvider></UXProvider></DataProvider>
 }

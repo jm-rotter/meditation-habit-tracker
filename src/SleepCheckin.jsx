@@ -5,6 +5,7 @@ import { addDays, dayKey, parseKey } from './store.js'
 import { fromClock, clockOf, fmtSleep, fmtTime, needsCheckin, autoLine } from './sleepLog.js'
 import { guessNight } from './sleepGuess.js'
 import Icon from './Icon.jsx'
+import { tr } from './i18n.js'
 
 /** Bed + wake time pickers with a live duration. Used by the check-in and the Insights "Log a night" sheet. */
 export function SleepTimes({ day, initial, onSave, onCancel, saveLabel = 'Save' }) {
@@ -14,12 +15,12 @@ export function SleepTimes({ day, initial, onSave, onCancel, saveLabel = 'Save' 
   return (
     <form className="form sleep-times" onSubmit={e => { e.preventDefault(); if (r) onSave(r) }}>
       <div className="sleep-pickers">
-        <label className="ed-field"><span>Went to bed</span><input type="time" value={bed} onChange={e => setBed(e.target.value)} /></label>
-        <label className="ed-field"><span>Woke up</span><input type="time" value={wake} onChange={e => setWake(e.target.value)} /></label>
+        <label className="ed-field"><span>{tr("Went to bed")}</span><input type="time" value={bed} onChange={e => setBed(e.target.value)} /></label>
+        <label className="ed-field"><span>{tr("Woke up")}</span><input type="time" value={wake} onChange={e => setWake(e.target.value)} /></label>
       </div>
       <div className="btn-row">
-        <span className="grow muted small sleep-len" aria-live="polite">{r ? fmtSleep(r.ms) : 'Check the times'}</span>
-        {onCancel && <button type="button" className="ghost small-btn" onClick={onCancel}>Cancel</button>}
+        <span className="grow muted small sleep-len" aria-live="polite">{r ? fmtSleep(r.ms) : tr("Check the times")}</span>
+        {onCancel && <button type="button" className="ghost small-btn" onClick={onCancel}>{tr("Cancel")}</button>}
         <button type="submit" className="primary small-btn" disabled={!r}>{saveLabel}</button>
       </div>
     </form>
@@ -52,19 +53,19 @@ export default function SleepCheckin() {
     const was = sleep[today] || null
     setSleepEntry(today, { bed: r.bed, wake: r.wake, ms: r.ms, source, confirmed: true })
     haptic(); setAdjust(false)
-    toast(`${was ? 'Updated to' : 'Logged'} ${fmtSleep(r.ms)} of sleep`, { icon: '🌙', action: { label: 'Undo', onClick: () => setSleepEntry(today, was) } })
+    toast(tr("{v1} {v2} of sleep", { v1: was ? 'Updated to' : 'Logged', v2: fmtSleep(r.ms) }), { icon: '🌙', action: { label: 'Undo', onClick: () => setSleepEntry(today, was) } })
   }
 
   if (line && !adjust) return (
     <div className="sleep-line">
       <span className="sleep-moon" aria-hidden="true">🌙</span>
-      <span className="grow sleep-line-text">Slept {fmtSleep(line.ms)} <span className="muted">· {fmtTime(line.bed)}–{fmtTime(line.wake)}</span></span>
-      <button type="button" className="link" onClick={() => setAdjust(true)} aria-label="Fix last night's sleep">Fix</button>
+      <span className="grow sleep-line-text">{tr("Slept {v1}", { v1: fmtSleep(line.ms) })} <span className="muted">· {fmtTime(line.bed)}–{fmtTime(line.wake)}</span></span>
+      <button type="button" className="link" onClick={() => setAdjust(true)} aria-label={tr("Fix last night's sleep")}>{tr("Fix")}</button>
     </div>
   )
   if (line) return (
-    <div className="card sleep-card" role="group" aria-label="Fix last night's sleep">
-      <b>Fix last night's sleep</b>
+    <div className="card sleep-card" role="group" aria-label={tr("Fix last night's sleep")}>
+      <b>{tr("Fix last night's sleep")}</b>
       <SleepTimes day={today} initial={line} saveLabel="Update" onSave={r => save(r, 'manual')} onCancel={() => setAdjust(false)} />
     </div>
   )
@@ -72,24 +73,24 @@ export default function SleepCheckin() {
   const skip = () => {
     const was = settings.sleepSkip
     updateSettings({ sleepSkip: today })
-    toast('Skipped for today', { action: { label: 'Undo', onClick: () => updateSettings({ sleepSkip: was ?? null }) } })
+    toast(tr("Skipped for today"), { action: { label: 'Undo', onClick: () => updateSettings({ sleepSkip: was ?? null }) } })
   }
 
   return (
-    <div className="card sleep-card" role="group" aria-label="Last night's sleep">
+    <div className="card sleep-card" role="group" aria-label={tr("Last night's sleep")}>
       <div className="sleep-head">
         <span className="sleep-moon" aria-hidden="true">🌙</span>
         <div className="grow">
           {est && !adjust
-            ? <><b>Slept about {fmtSleep(est.ms)}?</b><span className="muted small block">{fmtTime(est.bed)} to {fmtTime(est.wake)}{est.source === 'usual' ? ' · your usual night' : ''}</span></>
-            : <><b>How long did you sleep?</b><span className="muted small block">{est ? 'Set the times that feel right' : 'Add when you went to bed and woke up'}</span></>}
+            ? <><b>{tr("Slept about {v1}?", { v1: fmtSleep(est.ms) })}</b><span className="muted small block">{tr("{v1} to {v2}", { v1: fmtTime(est.bed), v2: fmtTime(est.wake) })}{est.source === 'usual' ? tr(" · your usual night") : ''}</span></>
+            : <><b>{tr("How long did you sleep?")}</b><span className="muted small block">{est ? tr("Set the times that feel right") : tr("Add when you went to bed and woke up")}</span></>}
         </div>
-        <button type="button" className="icon-btn sleep-skip" onClick={skip} aria-label="Skip sleep check-in for today"><Icon name="x" size={18} /></button>
+        <button type="button" className="icon-btn sleep-skip" onClick={skip} aria-label={tr("Skip sleep check-in for today")}><Icon name="x" size={18} /></button>
       </div>
       {est && !adjust
         ? <div className="btn-row">
-            <button type="button" className="primary small-btn grow" onClick={() => save(est, est.source)}>Yes</button>
-            <button type="button" className="ghost small-btn grow" onClick={() => setAdjust(true)}>Adjust</button>
+            <button type="button" className="primary small-btn grow" onClick={() => save(est, est.source)}>{tr("Yes")}</button>
+            <button type="button" className="ghost small-btn grow" onClick={() => setAdjust(true)}>{tr("Adjust")}</button>
           </div>
         : <SleepTimes day={today} initial={est} onSave={r => save(r, 'manual')} onCancel={est ? () => setAdjust(false) : null} />}
     </div>

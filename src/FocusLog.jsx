@@ -7,6 +7,7 @@ import { addDays, dayKey, parseKey } from './store.js'
 import { fmtDay } from './taskDates.js'
 import { clock, fmtSpan, hhmm } from './timelog.js'
 import { lastDays, groupByDay, weekSummary, entryFromForm, entryTs } from './focusLog.js'
+import { tr } from './i18n.js'
 
 const rangeLabel = keys => {
   const f = k => parseKey(k).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
@@ -26,30 +27,26 @@ function SessionSheet({ entry, tasks, onClose, onSave, onDelete }) {
   const deleted = taskId && !tasks.some(t => t.id === taskId)
   const built = entryFromForm({ minutes, dateKey, endHM, taskId: taskId || null, tasks, keepLabel: entry?.label })
   return (
-    <Sheet title={isNew ? 'Log a session' : 'Focus session'} onClose={onClose}>
+    <Sheet title={isNew ? tr("Log a session") : tr("Focus session")} onClose={onClose}>
       <div className="form">
-        <label className="field">Minutes (1–240)
-          <input type="number" inputMode="numeric" min="1" max="240" value={minutes} onChange={e => setMinutes(e.target.value)} />
+        <label className="field">{tr("Minutes (1–240)")}<input type="number" inputMode="numeric" min="1" max="240" value={minutes} onChange={e => setMinutes(e.target.value)} />
         </label>
         <div className="fl-pair">
-          {isNew && <label className="field">Day
-            <input type="date" value={dateKey} min={dayKey(addDays(new Date(), -14))} max={today} onChange={e => e.target.value && setDate(e.target.value)} />
+          {isNew && <label className="field">{tr("Day")}<input type="date" value={dateKey} min={dayKey(addDays(new Date(), -14))} max={today} onChange={e => e.target.value && setDate(e.target.value)} />
           </label>}
-          <label className="field">Ended at
-            <input type="time" value={endHM} onChange={e => setEnd(e.target.value)} />
+          <label className="field">{tr("Ended at")}<input type="time" value={endHM} onChange={e => setEnd(e.target.value)} />
           </label>
         </div>
-        <label className="field">Task
-          <select value={taskId} onChange={e => setTaskId(e.target.value)}>
-            <option value="">No task</option>
-            {deleted && <option value={taskId}>{entry.label} (deleted)</option>}
+        <label className="field">{tr("Task")}<select value={taskId} onChange={e => setTaskId(e.target.value)}>
+            <option value="">{tr("No task")}</option>
+            {deleted && <option value={taskId}>{tr("{entry_label} (deleted)", { entry_label: entry.label })}</option>}
             {picks.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
           </select>
         </label>
-        {!built && <p className="muted small" role="status">Pick an end time that has already passed.</p>}
+        {!built && <p className="muted small" role="status">{tr("Pick an end time that has already passed.")}</p>}
         <div className="btn-row">
-          {!isNew && <button type="button" className="danger" onClick={onDelete}><Icon name="trash" size={18} /> Delete</button>}
-          <button type="button" className="primary grow" disabled={!built} onClick={() => onSave(built)}>{isNew ? 'Log session' : 'Save'}</button>
+          {!isNew && <button type="button" className="danger" onClick={onDelete}><Icon name="trash" size={18} /> {tr("Delete")}</button>}
+          <button type="button" className="primary grow" disabled={!built} onClick={() => onSave(built)}>{isNew ? tr("Log session") : tr("Save")}</button>
         </div>
       </div>
     </Sheet>
@@ -73,31 +70,31 @@ export default function FocusLogSheet({ onClose }) {
   const save = built => {
     if (sheet === 'new') {
       addFocus(built)
-      toast(`Logged ${built.minutes}m`, { icon: '⏱️' })
+      toast(tr("Logged {built_minutes}m", { built_minutes: built.minutes }), { icon: '⏱️' })
       setOff(0)
     } else {
       updateFocus(sheet, { minutes: built.minutes, taskId: built.taskId, label: built.label, ts: built.ts, date: built.date })
-      toast('Session updated', { icon: '✅' })
+      toast(tr("Session updated"), { icon: '✅' })
     }
     close()
   }
   const del = f => {
     removeFocus(f)
     close()
-    toast('Session deleted', { icon: '🗑️', action: { label: 'Undo', onClick: () => restoreFocus(f) } })
+    toast(tr("Session deleted"), { icon: '🗑️', action: { label: 'Undo', onClick: () => restoreFocus(f) } })
   }
 
   if (sheet) return <SessionSheet key={sheet === 'new' ? 'new' : (sheet.id || 'e')} entry={sheet === 'new' ? null : sheet} tasks={tasks} onClose={close} onSave={save} onDelete={() => del(sheet)} />
   return (
-    <Sheet title="Focus log" onClose={onClose}>
+    <Sheet title={tr("Focus log")} onClose={onClose}>
       <div className="fl">
         <div className="fl-head">
           <div className="fl-weeknav">
-            <button type="button" className="icon-btn" onClick={() => setOff(off + 1)} aria-label="Previous 7 days"><span aria-hidden="true">‹</span></button>
-            <b>{off === 0 ? 'Last 7 days' : rangeLabel(keys)}</b>
-            <button type="button" className="icon-btn" onClick={() => setOff(off - 1)} disabled={off === 0} aria-label="Next 7 days"><span aria-hidden="true">›</span></button>
+            <button type="button" className="icon-btn" onClick={() => setOff(off + 1)} aria-label={tr("Previous 7 days")}><span aria-hidden="true">‹</span></button>
+            <b>{off === 0 ? tr("Last 7 days") : rangeLabel(keys)}</b>
+            <button type="button" className="icon-btn" onClick={() => setOff(off - 1)} disabled={off === 0} aria-label={tr("Next 7 days")}><span aria-hidden="true">›</span></button>
           </div>
-          {off === 0 && days.length > 0 && <button type="button" className="ghost small-btn" onClick={() => setSheet('new')}><Icon name="plus" size={16} /> Log a session</button>}
+          {off === 0 && days.length > 0 && <button type="button" className="ghost small-btn" onClick={() => setSheet('new')}><Icon name="plus" size={16} /> {tr("Log a session")}</button>}
         </div>
 
         {sum.total > 0 && (
@@ -110,8 +107,8 @@ export default function FocusLogSheet({ onClose }) {
         )}
 
         {days.length === 0 ? <>
-          <Empty emoji="⏱️" title="No focus in these 7 days" text="Rounds you finish show up here. Did some focus away from the app?" />
-          <div className="btn-row"><button type="button" className="primary grow" onClick={() => setSheet('new')}>Log a session</button></div>
+          <Empty emoji="⏱️" title={tr("No focus in these 7 days")} text={tr("Rounds you finish show up here. Did some focus away from the app?")} />
+          <div className="btn-row"><button type="button" className="primary grow" onClick={() => setSheet('new')}>{tr("Log a session")}</button></div>
         </> : days.map(d => (
           <div key={d.key} className="fl-day">
             <div className="row-between fl-day-head"><h3>{fmtDay(d.key)}</h3><span className="muted small">{fmtSpan(d.total * 60000)}</span></div>
@@ -119,10 +116,10 @@ export default function FocusLogSheet({ onClose }) {
               {d.items.map((f, i) => {
                 const e = entryTs(f)
                 return (
-                  <button type="button" key={f.id || `${d.key}-${i}`} className="row-item fl-row" onClick={() => setSheet(f)} aria-label={`Edit session: ${titleOf(f)}, ${f.minutes} minutes`}>
+                  <button type="button" key={f.id || `${d.key}-${i}`} className="row-item fl-row" onClick={() => setSheet(f)} aria-label={tr("Edit session: {v1}, {f_minutes} minutes", { v1: titleOf(f), f_minutes: f.minutes })}>
                     <div className="fl-main">
                       <b>{titleOf(f)}</b>
-                      <span className="muted small">{f.ts ? `${clock(e - f.minutes * 60000)} – ${clock(e)}` : 'Time not recorded'}{f.completed === false ? ' · stopped early' : ''}{f.auto ? ' · auto' : ''}</span>
+                      <span className="muted small">{f.ts ? `${clock(e - f.minutes * 60000)} – ${clock(e)}` : tr("Time not recorded")}{f.completed === false ? tr(" · stopped early") : ''}{f.auto ? tr(" · auto") : ''}</span>
                     </div>
                     <span className="fl-min">{f.minutes}m</span>
                   </button>

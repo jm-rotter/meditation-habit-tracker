@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import Icon from './Icon.jsx'
 import { useBack } from './ux.jsx'
+import { tr } from './i18n.js'
 
 export function Sheet({ title, onClose, children, tall }) {
   useBack(true, onClose)
@@ -17,7 +18,7 @@ export function Sheet({ title, onClose, children, tall }) {
         <div className="grabber" />
         <div className="sheet-head">
           <h2>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" size={20} /></button>
+          <button className="icon-btn" onClick={onClose} aria-label={tr("Close")}><Icon name="x" size={20} /></button>
         </div>
         {children}
       </div>

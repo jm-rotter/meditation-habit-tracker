@@ -11,6 +11,7 @@ import { parseCommand } from './command.js'
 import { ensureReminderPermission } from './habitReminders.js'
 import { fmtDay, fmtTime, keyOf, repeatLabel } from './taskDates.js'
 import Icon from './Icon.jsx'
+import { tr } from './i18n.js'
 
 const CMD_ICON = { move: 'calendar', done: 'check', delete: 'trash', rest: 'moon', pause: 'pause', resume: 'play', rename: 'edit' }
 const LISTS = { task: 'tasks', habit: 'habits', goal: 'goals' }
@@ -23,7 +24,7 @@ export function useRunCommand() {
   return (cmd, { quiet } = {}) => {
     const { type, id, title } = cmd.target
     const item = d[LISTS[type]].find(x => x.id === id)
-    if (!item) { toast(`Couldn't find ${title}. Nothing changed.`, { icon: '🔍' }); return null }
+    if (!item) { toast(tr("Couldn't find {title}. Nothing changed.", { title }), { icon: '🔍' }); return null }
     const prev = Object.fromEntries(Object.keys(cmd.patch || {}).map(k => [k, item[k] ?? null]))
     let undo
     if (type === 'task') {
@@ -104,7 +105,7 @@ export function QuickAddInput({ initialText = '', defaults, autoFocus, onAdded, 
   const chips = []
   if (has && !cmd) {
     if (t.due) chips.push(['date', <><Icon name="calendar" size={13} />{fmtDay(t.due, keyOf())}</>])
-    if (t.today) chips.push(['plan', <><Icon name="sun" size={13} />Today</>])
+    if (t.today) chips.push(['plan', <><Icon name="sun" size={13} />{tr("Today")}</>])
     if (t.time) chips.push(['time', <><Icon name="clock" size={13} />{fmtTime(t.time)}</>])
     if (t.repeat) chips.push(['repeat', <><Icon name="repeat" size={13} />{repeatLabel(t.repeat)}</>])
     if (t.urgent || t.important) chips.push(['priority', <><i className={`qdot q-${q}`} />{QUADRANTS[q].title}</>])
@@ -115,27 +116,27 @@ export function QuickAddInput({ initialText = '', defaults, autoFocus, onAdded, 
     <form className={`qa ${big ? 'big' : ''}`} onSubmit={submit}>
       <div className="qa-field">
         <Icon name="plus" size={big ? 22 : 18} stroke={2.4} />
-        <input ref={input} value={text} onChange={e => { setText(e.target.value); if (!e.target.value) setPicked(null) }} placeholder={hintText} aria-label="New task" onPaste={onPaste}
+        <input ref={input} value={text} onChange={e => { setText(e.target.value); if (!e.target.value) setPicked(null) }} placeholder={hintText} aria-label={tr("New task")} onPaste={onPaste}
           autoFocus={autoFocus} enterKeyHint="done" autoComplete="off" maxLength={500} />
-        {has && <button type="submit" className="qa-go" aria-label={cmd ? cmd.label : many >= 2 ? `Plan ${many} things as my day` : 'Add task'}><Icon name="check" size={18} stroke={2.8} /></button>}
+        {has && <button type="submit" className="qa-go" aria-label={cmd ? cmd.label : many >= 2 ? tr("Plan {many} things as my day", { many }) : tr("Add task")}><Icon name="check" size={18} stroke={2.8} /></button>}
       </div>
       {has && (
         <div className="qa-preview" aria-live="polite">
-          {chips.map(([k, c]) => <button type="button" key={k} className={`qa-chip ${k === 'priority' ? `q-${q}` : ''}`} onClick={() => off(k)} aria-label={`Remove ${k}`} title="Tap to remove">{c}<Icon name="x" size={11} stroke={2.4} /></button>)}
-          {cmd && <button type="button" className="qa-chip qa-cmd" onClick={() => off('command')} aria-label={`${cmd.label}. Tap to add as a new task instead`} title="Tap to add as a new task instead"><Icon name={CMD_ICON[cmd.kind]} size={13} /><span>{cmd.label}</span><Icon name="x" size={11} stroke={2.4} /></button>}
-          {!cmd && !chips.length && <span className="muted small">No date · goes to Anytime</span>}
-          {many >= 2 && <button type="button" className="qa-chip qa-plan" onClick={() => setDayText(text)}><Icon name="calendar" size={13} />Plan {many} things as my day</button>}
+          {chips.map(([k, c]) => <button type="button" key={k} className={`qa-chip ${k === 'priority' ? `q-${q}` : ''}`} onClick={() => off(k)} aria-label={tr("Remove {k}", { k })} title={tr("Tap to remove")}>{c}<Icon name="x" size={11} stroke={2.4} /></button>)}
+          {cmd && <button type="button" className="qa-chip qa-cmd" onClick={() => off('command')} aria-label={tr("{cmd_label}. Tap to add as a new task instead", { cmd_label: cmd.label })} title={tr("Tap to add as a new task instead")}><Icon name={CMD_ICON[cmd.kind]} size={13} /><span>{cmd.label}</span><Icon name="x" size={11} stroke={2.4} /></button>}
+          {!cmd && !chips.length && <span className="muted small">{tr("No date · goes to Anytime")}</span>}
+          {many >= 2 && <button type="button" className="qa-chip qa-plan" onClick={() => setDayText(text)}><Icon name="calendar" size={13} />{tr("Plan {many} things as my day", { many })}</button>}
         </div>
       )}
       {!cmd && (sugg.length > 0 || tagQ.length > 0) && (
-        <div className="qa-sugg" role="group" aria-label="Suggestions">
-          {tagQ.map(g => <button type="button" key={'#' + g} className="chip small-chip" onClick={() => pickTag(g)} aria-label={`Use tag ${g}`}>#{g}</button>)}
-          {sugg.map(x => <button type="button" key={x.title} className="chip small-chip" onClick={() => pickSugg(x)} aria-label={`Use ${x.title}`}>{x.title}</button>)}
+        <div className="qa-sugg" role="group" aria-label={tr("Suggestions")}>
+          {tagQ.map(g => <button type="button" key={'#' + g} className="chip small-chip" onClick={() => pickTag(g)} aria-label={tr("Use tag {g}", { g })}>#{g}</button>)}
+          {sugg.map(x => <button type="button" key={x.title} className="chip small-chip" onClick={() => pickSugg(x)} aria-label={tr("Use {x_title}", { x_title: x.title })}>{x.title}</button>)}
         </div>
       )}
-      {!has && added && <div className="qa-added" role="status"><Icon name="check" size={14} stroke={3} /> Added “{added.length > 40 ? added.slice(0, 39) + '…' : added}”</div>}
-      {!has && !added && defaults?.tags?.length > 0 && <div className="qa-hint muted small">Will be tagged {defaults.tags.map(x => '#' + x).join(' ')}</div>}
-      {!has && !added && big && !defaults?.tags?.length && <div className="qa-hint muted small">Try “{hint}”</div>}
+      {!has && added && <div className="qa-added" role="status"><Icon name="check" size={14} stroke={3} /> {tr("Added “")}{added.length > 40 ? added.slice(0, 39) + '…' : added}”</div>}
+      {!has && !added && defaults?.tags?.length > 0 && <div className="qa-hint muted small">{tr("Will be tagged")} {defaults.tags.map(x => '#' + x).join(' ')}</div>}
+      {!has && !added && big && !defaults?.tags?.length && <div className="qa-hint muted small">{tr("Try “{hint}”", { hint })}</div>}
     </form>
     {dayText != null && <DayPlanSheet initialText={dayText} onClose={closePlan} onApplied={planned} />}
     </>
@@ -146,10 +147,10 @@ export function QuickAddInput({ initialText = '', defaults, autoFocus, onAdded, 
 export default function QuickAdd({ initialText = '', onClose, defaults }) {
   const [n, setN] = useState(0)
   return (
-    <Sheet title={n ? `Added ${n} task${n > 1 ? 's' : ''}` : 'Add tasks'} onClose={onClose}>
-      <QuickAddInput big autoFocus initialText={initialText} defaults={defaults} onAdded={() => setN(x => x + 1)} placeholder="What’s on your mind?" />
-      <p className="muted small qa-help">Type dates, times and repeats naturally: <b>tomorrow 5pm</b>, <b>fri</b>, <b>every monday</b>. <b>!</b> important, <b>!!</b> urgent too, <b>#tag</b>. Enter adds and keeps going.<br />Say your day in a sentence (“gym at 7, report till lunch and maybe a run after work”) to plan it.<br />Change things the same way: <b>move gym to 6pm</b>, <b>done dentist</b>, <b>pause reading for 3 days</b>.</p>
-      <div className="btn-row"><button className="ghost grow" onClick={onClose}>Done</button></div>
+    <Sheet title={n ? tr("Added {n} task{v1}", { n, v1: n > 1 ? 's' : '' }) : tr("Add tasks")} onClose={onClose}>
+      <QuickAddInput big autoFocus initialText={initialText} defaults={defaults} onAdded={() => setN(x => x + 1)} placeholder={tr("What’s on your mind?")} />
+      <p className="muted small qa-help">{tr("Type dates, times and repeats naturally:")} <b>{tr("tomorrow 5pm")}</b>, <b>{tr("fri")}</b>, <b>{tr("every monday")}</b>. <b>!</b> {tr("important,")} <b>!!</b> {tr("urgent too,")} <b>{tr("#tag")}</b>{tr(". Enter adds and keeps going.")}<br />{tr("Say your day in a sentence (“gym at 7, report till lunch and maybe a run after work”) to plan it.")}<br />{tr("Change things the same way:")} <b>{tr("move gym to 6pm")}</b>, <b>{tr("done dentist")}</b>, <b>{tr("pause reading for 3 days")}</b>.</p>
+      <div className="btn-row"><button className="ghost grow" onClick={onClose}>{tr("Done")}</button></div>
     </Sheet>
   )
 }

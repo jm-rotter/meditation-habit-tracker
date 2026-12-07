@@ -9,6 +9,7 @@ import { useHabitToggle } from './habitToggle.js'
 import { PART_LABEL } from './habitGroups.js'
 import { pausedLabel } from './habitRest.js'
 import { cellToast, weekRows } from './habitWeek.js'
+import { tr } from './i18n.js'
 
 const SAYS = { done: 'done', rest: 'rest day', paused: 'paused', off: 'not scheduled', open: 'not done yet', missed: 'not done' }
 
@@ -29,7 +30,7 @@ function Row({ h, row, today, onTap, onOpen }) {
   const paused = pausedLabel(h, today)
   return (
     <div className="hw-row" style={{ '--c': h.color }}>
-      <button type="button" className="hw-name" {...press(onOpen)} aria-label={`${h.name}, ${row.n} of ${row.of}${h.auto ? ', tracked automatically' : ''}, details`}>
+      <button type="button" className="hw-name" {...press(onOpen)} aria-label={tr("{h_name}, {row_n} of {row_of}{v1}, details", { h_name: h.name, row_n: row.n, row_of: row.of, v1: h.auto ? ', tracked automatically' : '' })}>
         <span className="hw-icon" aria-hidden="true">{h.icon}</span>
         <span className="hw-text"><span className="hw-title">{h.name}</span>{!paused && <span className="hw-count">{row.n}/{row.of}</span>}</span>
       </button>
@@ -54,7 +55,7 @@ export default function HabitWeek({ onOpen }) {
   const byId = Object.fromEntries(habits.map(h => [h.id, h]))
 
   const tap = (h, k) => {
-    if (h.auto && !h.done[k]) { toast(`${h.name} is tracked automatically`); return }
+    if (h.auto && !h.done[k]) { toast(tr("{h_name} is tracked automatically", { h_name: h.name })); return }
     const was = habitDone(h, k), prev = { done: h.done, counts: h.counts, skip: h.skip, at: h.at }
     toggle(h, k)
     toast(cellToast(h.name, k, today, !was), { ms: 3000, action: { label: 'Undo', onClick: () => updateHabit(h.id, prev) } })

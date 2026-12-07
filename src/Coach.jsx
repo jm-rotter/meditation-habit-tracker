@@ -9,6 +9,7 @@ import { haptic, useBack, useUX } from './ux.jsx'
 import Icon from './Icon.jsx'
 import { useRunCommand } from './QuickAdd.jsx'
 import { ensureReminderPermission } from './habitReminders.js'
+import { tr } from './i18n.js'
 
 const gb = b => `${(b / 1e9).toFixed(1)} GB`
 
@@ -17,29 +18,29 @@ export function AISetup({ ai, compact }) {
   const { toast, confirm } = useUX()
   const [wifiOnly, setWifiOnly] = useState(true)
   const [busy, setBusy] = useState(false)
-  if (!localAI.available) return <p className="muted small">The AI coach runs on your phone, so it needs the Android app.</p>
-  if (ai.state === 'checking') return <p className="muted small">Checking…</p>
-  if (!ai.supported && ai.state !== 'ready') return <p className="muted small">This phone has {Math.round((ai.ramMb || 0) / 1024)} GB of memory. The on-device model needs about 6 GB or more.</p>
+  if (!localAI.available) return <p className="muted small">{tr("The AI coach runs on your phone, so it needs the Android app.")}</p>
+  if (ai.state === 'checking') return <p className="muted small">{tr("Checking…")}</p>
+  if (!ai.supported && ai.state !== 'ready') return <p className="muted small">{tr("This phone has")} {Math.round((ai.ramMb || 0) / 1024)} {tr("GB of memory. The on-device model needs about 6 GB or more.")}</p>
   const start = async () => {
     setBusy(true)
-    try { await localAI.download(wifiOnly); haptic(20); toast('Downloading in the background. You can keep using the app.', { icon: '⬇️', ms: 3500 }) }
-    catch (e) { toast(e?.message || 'Could not start the download', { icon: '⚠️', ms: 4000 }) }
+    try { await localAI.download(wifiOnly); haptic(20); toast(tr("Downloading in the background. You can keep using the app."), { icon: '⬇️', ms: 3500 }) }
+    catch (e) { toast(e?.message || tr("Could not start the download"), { icon: '⚠️', ms: 4000 }) }
     setBusy(false); ai.refresh()
   }
   if (ai.state === 'ready') return (
     <div className="ai-setup ready">
-      <div className="row-between"><div><b>✨ Coach ready</b><div className="muted small">{ai.model} · runs offline on this phone</div></div>
-        {!compact && <button className="ghost small-btn" onClick={async () => { if (await confirm({ title: 'Delete the AI model?', body: `Frees ${gb(ai.size)}. You can download it again any time.`, danger: true, ok: 'Delete' })) { await localAI.deleteModel(); ai.refresh() } }}>Delete</button>}</div>
+      <div className="row-between"><div><b>{tr("✨ Coach ready")}</b><div className="muted small">{tr("{ai_model} · runs offline on this phone", { ai_model: ai.model })}</div></div>
+        {!compact && <button className="ghost small-btn" onClick={async () => { if (await confirm({ title: 'Delete the AI model?', body: `Frees ${gb(ai.size)}. You can download it again any time.`, danger: true, ok: 'Delete' })) { await localAI.deleteModel(); ai.refresh() } }}>{tr("Delete")}</button>}</div>
     </div>
   )
   if (['downloading', 'paused', 'verifying'].includes(ai.state)) {
     const pct = ai.size ? Math.min(100, (ai.downloaded / ai.size) * 100) : 0
     return (
       <div className="ai-setup">
-        <div className="row-between"><b>{ai.state === 'verifying' ? 'Checking the download…' : ai.state === 'paused' ? (ai.pausedReason === 'wifi' ? 'Waiting for Wi-Fi…' : 'Waiting for a connection…') : 'Downloading the coach…'}</b>
-          {ai.state !== 'verifying' && <button className="link" onClick={async () => { await localAI.cancelDownload(); ai.refresh() }}>Cancel</button>}</div>
+        <div className="row-between"><b>{ai.state === 'verifying' ? tr("Checking the download…") : ai.state === 'paused' ? (ai.pausedReason === 'wifi' ? tr("Waiting for Wi-Fi…") : tr("Waiting for a connection…")) : tr("Downloading the coach…")}</b>
+          {ai.state !== 'verifying' && <button className="link" onClick={async () => { await localAI.cancelDownload(); ai.refresh() }}>{tr("Cancel")}</button>}</div>
         <div className="ai-bar"><i style={{ width: `${ai.state === 'verifying' ? 100 : pct}%` }} className={ai.state === 'verifying' ? 'pulse' : ''} /></div>
-        <div className="muted small">{ai.state === 'verifying' ? 'Making sure the file is intact' : `${gb(ai.downloaded || 0)} of ${gb(ai.size)} · ${Math.round(pct)}%`}</div>
+        <div className="muted small">{ai.state === 'verifying' ? tr("Making sure the file is intact") : tr("{v1} of {v2} · {v3}%", { v1: gb(ai.downloaded || 0), v2: gb(ai.size), v3: Math.round(pct) })}</div>
       </div>
     )
   }
@@ -47,13 +48,13 @@ export function AISetup({ ai, compact }) {
     <div className="ai-setup">
       <div className="ai-pitch">
         <span className="ai-orb">✨</span>
-        <div><b>Your private AI coach</b>
-          <div className="muted small">Chat about your habits, get ideas made for you, reflections on your journal and a written weekly review. It runs entirely on your phone. Nothing you write leaves the device.</div></div>
+        <div><b>{tr("Your private AI coach")}</b>
+          <div className="muted small">{tr("Chat about your habits, get ideas made for you, reflections on your journal and a written weekly review. It runs entirely on your phone. Nothing you write leaves the device.")}</div></div>
       </div>
       {ai.state === 'error' && <p className="ai-error">{ai.error}</p>}
-      <div className="row-between"><span className="small">Download on Wi-Fi only</span><Toggle on={wifiOnly} onChange={setWifiOnly} label="Wi-Fi only" /></div>
-      <button className="primary" disabled={busy} onClick={start}><Icon name="download" size={18} /> Download coach · {gb(ai.size || 1.6e9)}</button>
-      <p className="muted small">One-time download of {ai.model || 'the model'} (Apache-2.0). Needs {gb((ai.size || 1.6e9) + 3e8)} free{ai.freeBytes ? `, you have ${gb(ai.freeBytes)}` : ''}.</p>
+      <div className="row-between"><span className="small">{tr("Download on Wi-Fi only")}</span><Toggle on={wifiOnly} onChange={setWifiOnly} label={tr("Wi-Fi only")} /></div>
+      <button className="primary" disabled={busy} onClick={start}><Icon name="download" size={18} /> {tr("Download coach ·")} {gb(ai.size || 1.6e9)}</button>
+      <p className="muted small">{tr("One-time download of")} {ai.model || tr("the model")} {tr("(Apache-2.0). Needs")} {gb((ai.size || 1.6e9) + 3e8)} {tr("free")}{ai.freeBytes ? tr(", you have {v1}", { v1: gb(ai.freeBytes) }) : ''}.</p>
     </div>
   )
 }
@@ -73,8 +74,8 @@ function ActionCard({ a, added, onAdd }) {
     <div className={`coach-act ${added ? 'added' : ''}`}>
       <span className="coach-act-icon" aria-hidden="true"><Icon name={icon} size={16} stroke={2.4} /></span>
       <div className="grow coach-act-text"><span className="muted small">{kind}</span><b>{body}</b></div>
-      {added ? <span className="coach-act-done small" aria-live="polite"><Icon name="check" size={14} stroke={2.6} /> {edit ? 'Done' : 'Added'}</span>
-        : <button type="button" className="primary small-btn" onClick={onAdd} aria-label={label}>{edit ? VERB[a.payload.kind] : 'Add'}</button>}
+      {added ? <span className="coach-act-done small" aria-live="polite"><Icon name="check" size={14} stroke={2.6} /> {edit ? tr("Done") : tr("Added")}</span>
+        : <button type="button" className="primary small-btn" onClick={onAdd} aria-label={label}>{edit ? VERB[a.payload.kind] : tr("Add")}</button>}
     </div>
   )
 }
@@ -132,12 +133,12 @@ export default function Coach({ onClose }) {
       if (a.type === 'task') { const t = d.addTask(a.payload); ids[j] = t.id; undo.push(() => d.removeTask(t.id)) }
       else if (a.type === 'habit') {
         const h = d.addHabit(a.payload); ids[j] = h.id; undo.push(() => d.removeHabit(h.id))
-        if (isNative && a.payload.remind) ensureReminderPermission().then(ok => ok || toast('Notifications are off. Allow them in system settings to get reminders.', { icon: '🔕', ms: 4500 }))
+        if (isNative && a.payload.remind) ensureReminderPermission().then(ok => ok || toast(tr("Notifications are off. Allow them in system settings to get reminders."), { icon: '🔕', ms: 4500 }))
       }
       else if (a.type === 'goal') { const g = d.addGoal(a.payload); ids[j] = g.id; undo.push(() => d.removeGoal(g.id)) }
       else if (a.type === 'edit') { // read the words again against today's data; never the card's old patch
         const fresh = freshEdit(a, opts()), u = fresh && run(fresh, { quiet: true })
-        if (!fresh) toast(`Couldn't find ${a.payload.target.title}. Nothing changed.`, { icon: '🔍' })
+        if (!fresh) toast(tr("Couldn't find {a_payload_target_title}. Nothing changed.", { a_payload_target_title: a.payload.target.title }), { icon: '🔍' })
         if (u) { ids[j] = true; said[j] = fresh.toast; undo.push(u) }
       }
     }
@@ -151,7 +152,7 @@ export default function Coach({ onClose }) {
   const cards = (m, i) => m.actions?.length > 0 && (
     <div className={`coach-acts ${m.role === 'user' ? 'mine' : ''}`}>
       {m.actions.map((a, j) => <ActionCard key={j} a={a} added={!!m.added?.[j]} onAdd={() => add(i, [j])} />)}
-      {m.actions.length > 1 && m.actions.some((a, j) => !m.added?.[j]) && <button type="button" className="ghost small-btn coach-act-all" onClick={() => add(i, m.actions.map((a, j) => j))}>Add all {m.actions.length}</button>}
+      {m.actions.length > 1 && m.actions.some((a, j) => !m.added?.[j]) && <button type="button" className="ghost small-btn coach-act-all" onClick={() => add(i, m.actions.map((a, j) => j))}>{tr("Add all {m_actions_length}", { m_actions_length: m.actions.length })}</button>}
     </div>
   )
 
@@ -159,36 +160,36 @@ export default function Coach({ onClose }) {
   return (
     <div className="coach">
       <div className="player-top coach-top">
-        <button className="icon-btn glass" onClick={onClose} aria-label="Close coach"><Icon name="x" /></button>
-        <div className="player-title"><span className="ai-orb sm">✨</span> {COACH_NAME} · your coach</div>
-        {msgs.length > 0 && !busy ? <button className="icon-btn glass" onClick={() => { setMsgs([]); session.current = `coach-${Date.now()}` }} aria-label="Clear conversation"><Icon name="trash" size={18} /></button> : <span style={{ width: 42 }} />}
+        <button className="icon-btn glass" onClick={onClose} aria-label={tr("Close coach")}><Icon name="x" /></button>
+        <div className="player-title"><span className="ai-orb sm">✨</span> {tr("{COACH_NAME} · your coach", { COACH_NAME })}</div>
+        {msgs.length > 0 && !busy ? <button className="icon-btn glass" onClick={() => { setMsgs([]); session.current = `coach-${Date.now()}` }} aria-label={tr("Clear conversation")}><Icon name="trash" size={18} /></button> : <span style={{ width: 42 }} />}
       </div>
       {rule && (msgs.length === 0 || setupOpen || !localAI.available
         ? <div className="coach-setup card"><AISetup ai={ai} /></div>
-        : <button type="button" className="coach-setup-bar" onClick={() => setSetupOpen(true)} aria-expanded="false"><Icon name="download" size={16} /> <span className="grow">{NO_CHAT}</span><span className="small muted">Set up</span></button>)}
+        : <button type="button" className="coach-setup-bar" onClick={() => setSetupOpen(true)} aria-expanded="false"><Icon name="download" size={16} /> <span className="grow">{NO_CHAT}</span><span className="small muted">{tr("Set up")}</span></button>)}
       <div className="coach-log">
         {msgs.length === 0 && <div className="coach-hello">
           <span className="ai-orb lg">✨</span>
-          <h2 className="serif">Hi{d.settings.name ? ` ${d.settings.name}` : ''}, I'm {COACH_NAME}.</h2>
-          <p className="muted">{rule ? 'Tell me what you want to do and I’ll set it up as a task, habit or goal.'
-            : 'I know your habits, focus, mood and plans from this app, and I run entirely on your phone. Ask me anything, or tell me what to add.'}</p>
+          <h2 className="serif">{tr("Hi")}{d.settings.name ? ` ${d.settings.name}` : ''}, I'm {COACH_NAME}.</h2>
+          <p className="muted">{rule ? tr("Tell me what you want to do and I’ll set it up as a task, habit or goal.")
+            : tr("I know your habits, focus, mood and plans from this app, and I run entirely on your phone. Ask me anything, or tell me what to add.")}</p>
         </div>}
         {msgs.map((m, i) => <Fragment key={i}>
           <div className={`bubble ${m.role === 'note' ? 'model note' : m.role} ${m.error ? 'err' : ''}`}>{m.text}</div>
           {cards(m, i)}
         </Fragment>)}
         {live != null && <div className="bubble model live">{live || <span className="typing"><i /><i /><i /></span>}</div>}
-        {ai.loading && live === '' && <p className="muted small center">Waking up the coach… (first answer takes a few seconds)</p>}
+        {ai.loading && live === '' && <p className="muted small center">{tr("Waking up the coach… (first answer takes a few seconds)")}</p>}
         <div ref={end} />
       </div>
       {msgs.length === 0 && <div className="chips coach-starters">{(rule ? DO_STARTERS : STARTERS).map(s => <button type="button" key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div>}
       <form className={`coach-input ${input.includes('\n') ? 'multi' : ''}`} onSubmit={e => { e.preventDefault(); send() }}>
         <textarea rows={Math.min(4, input.split('\n').length)} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send() } }}
-          placeholder={rule ? 'Add a task, habit or goal' : 'Message your coach'} aria-label={rule ? 'Add a task, habit or goal' : 'Message your coach'} maxLength={2000} />
-        {busy ? <button type="button" className="icon-btn send" onClick={() => localAI.stop()} aria-label="Stop"><Icon name="pause" size={18} fill stroke={0} /></button>
-          : <button className="icon-btn send" disabled={!input.trim()} aria-label="Send"><Icon name="chevron" size={20} stroke={2.6} /></button>}
+          placeholder={rule ? tr("Add a task, habit or goal") : tr("Message your coach")} aria-label={rule ? tr("Add a task, habit or goal") : tr("Message your coach")} maxLength={2000} />
+        {busy ? <button type="button" className="icon-btn send" onClick={() => localAI.stop()} aria-label={tr("Stop")}><Icon name="pause" size={18} fill stroke={0} /></button>
+          : <button className="icon-btn send" disabled={!input.trim()} aria-label={tr("Send")}><Icon name="chevron" size={20} stroke={2.6} /></button>}
       </form>
-      <p className="coach-foot muted small">{rule ? 'Private: everything stays on this phone.' : 'Private and on-device. The coach can be wrong. It\'s not medical advice.'}</p>
+      <p className="coach-foot muted small">{rule ? tr("Private: everything stays on this phone.") : tr("Private and on-device. The coach can be wrong. It's not medical advice.")}</p>
     </div>
   )
 }

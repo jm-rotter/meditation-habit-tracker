@@ -5,6 +5,7 @@ import { planFromText, EXAMPLES } from './onboardGoals.js'
 import { describeRule } from './goalParse.js'
 import { HABIT_COLORS } from './content.js'
 import Icon from './Icon.jsx'
+import { tr } from './i18n.js'
 
 const DEFAULTS = [
   { key: 'd-mood', kind: 'habit', name: 'Daily mood check-in', icon: '🙂', auto: 'mood', note: 'Ticks itself when you check in' },
@@ -44,35 +45,35 @@ export default function Onboarding() {
 
   return (
     <div className="onboard">
-      {step > 0 && <button type="button" className="link ob-back" onClick={() => setStep(step - 1)}><Icon name="chevron" size={18} className="flip-x" /> Back</button>}
+      {step > 0 && <button type="button" className="link ob-back" onClick={() => setStep(step - 1)}><Icon name="chevron" size={18} className="flip-x" /> {tr("Back")}</button>}
       <div className={`orb-lg idle ${step ? 'small' : ''}`}><span className="ring r1" /><span className="ring r2" /><span className="core" /></div>
 
       {step === 0 && <>
-        <h1 className="serif">Daylily</h1>
-        <p className="sub">A few calm minutes a day. Check in, keep small habits, focus on what matters, and breathe.</p>
-        <input className="center-input" value={name} onChange={e => setName(e.target.value)} placeholder="Your first name (optional)" maxLength={24} aria-label="Your name" onKeyDown={e => e.key === 'Enter' && next()} />
-        <div className="ob-theme" role="group" aria-label="Theme">
+        <h1 className="serif">{tr("Daylily")}</h1>
+        <p className="sub">{tr("A few calm minutes a day. Check in, keep small habits, focus on what matters, and breathe.")}</p>
+        <input className="center-input" value={name} onChange={e => setName(e.target.value)} placeholder={tr("Your first name (optional)")} maxLength={24} aria-label={tr("Your name")} onKeyDown={e => e.key === 'Enter' && next()} />
+        <div className="ob-theme" role="group" aria-label={tr("Theme")}>
           {THEMES.map(([k, label]) => <button type="button" key={k} className={`chip small-chip ${settings.theme === k ? 'on' : ''}`} aria-pressed={settings.theme === k} onClick={() => updateSettings({ theme: k })}>{label}</button>)}
         </div>
-        <button type="button" className="primary big" onClick={next}>Get started</button>
-        <button type="button" className="link" onClick={skip}>Skip setup</button>
-        <p className="muted small">Free, no account. Everything stays on this device.</p>
+        <button type="button" className="primary big" onClick={next}>{tr("Get started")}</button>
+        <button type="button" className="link" onClick={skip}>{tr("Skip setup")}</button>
+        <p className="muted small">{tr("Free, no account. Everything stays on this device.")}</p>
       </>}
 
       {step === 1 && <>
-        <h1 className="serif">What do you want to change?</h1>
-        <p className="sub">Say it in your own words. We’ll turn it into goals and habits.</p>
-        <textarea className="ob-text" rows={4} value={text} onChange={e => setText(e.target.value)} placeholder="Sleep 8 hours. No Instagram before 11am. Meditate every morning." aria-label="What do you want to change?" maxLength={400} />
-        <div className="ob-chips" role="group" aria-label="Examples">
+        <h1 className="serif">{tr("What do you want to change?")}</h1>
+        <p className="sub">{tr("Say it in your own words. We’ll turn it into goals and habits.")}</p>
+        <textarea className="ob-text" rows={4} value={text} onChange={e => setText(e.target.value)} placeholder={tr("Sleep 8 hours. No Instagram before 11am. Meditate every morning.")} aria-label={tr("What do you want to change?")} maxLength={400} />
+        <div className="ob-chips" role="group" aria-label={tr("Examples")}>
           {EXAMPLES.map(e => <button type="button" key={e} className="chip small-chip" onClick={() => addExample(e)}>{e}</button>)}
         </div>
-        <button type="button" className="primary big" onClick={next}>{text.trim() ? 'Continue' : 'Not sure yet'}</button>
-        <button type="button" className="link" onClick={skip}>Skip setup</button>
+        <button type="button" className="primary big" onClick={next}>{text.trim() ? tr("Continue") : tr("Not sure yet")}</button>
+        <button type="button" className="link" onClick={skip}>{tr("Skip setup")}</button>
       </>}
 
       {step === 2 && <>
-        <h1 className="serif">{plan.length ? 'Here’s what we’ll set up' : 'A gentle start'}</h1>
-        <p className="sub">{plan.length ? 'Untick anything you don’t want. You can change it all later.' : 'Two small habits to begin with. You can change them any time.'}</p>
+        <h1 className="serif">{plan.length ? tr("Here’s what we’ll set up") : tr("A gentle start")}</h1>
+        <p className="sub">{plan.length ? tr("Untick anything you don’t want. You can change it all later.") : tr("Two small habits to begin with. You can change them any time.")}</p>
         <div className="ob-habits">
           {items.map((it, i) => {
             const on = !off.includes(it.key)
@@ -82,7 +83,7 @@ export default function Onboarding() {
                   <span className="habit-icon">{it.icon || (it.kind === 'goal' ? '🎯' : '🌱')}</span>
                   <div className="grow">
                     <b>{it.kind === 'goal' ? describeRule(it.rule) : it.name}</b>
-                    <div className="muted small">{it.note || (it.kind === 'goal' ? 'Goal, tracked from your phone use' : 'Habit')}</div>
+                    <div className="muted small">{it.note || (it.kind === 'goal' ? tr("Goal, tracked from your phone use") : tr("Habit"))}</div>
                   </div>
                   <button type="button" className={`check lg ${on ? 'on' : ''}`} onClick={() => setOff(o => (on ? [...o, it.key] : o.filter(k => k !== it.key)))} aria-pressed={on} aria-label={`${on ? 'Skip' : 'Keep'} ${it.kind === 'goal' ? describeRule(it.rule) : it.name}`}>{on && <Icon name="check" size={20} stroke={3} />}</button>
                 </div>
@@ -90,7 +91,7 @@ export default function Onboarding() {
             )
           })}
         </div>
-        <button type="button" className="primary big" onClick={next}>{picked.length ? `Start with ${picked.length} ${picked.length > 1 ? 'items' : 'item'}` : 'Start without any'}</button>
+        <button type="button" className="primary big" onClick={next}>{picked.length ? tr("Start with {picked_length} {v1}", { picked_length: picked.length, v1: picked.length > 1 ? 'items' : 'item' }) : tr("Start without any")}</button>
       </>}
 
       <div className="dots" aria-hidden="true">{[0, 1, 2].map(i => <i key={i} className={i === step ? 'on' : ''} />)}</div>

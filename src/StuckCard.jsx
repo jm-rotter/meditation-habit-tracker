@@ -6,6 +6,7 @@ import { localAI } from './native.js'
 import { wrongScript, useLocalAI } from './ai.js'
 import { plusDays } from './taskDates.js'
 import { parseSteps, pickStuck, recordSlips, stepsFor, stepsPrompt, waitingDays } from './stuckTasks.js'
+import { tr } from './i18n.js'
 
 /** One calm line under Today's tasks about a task that keeps rolling forward, with a kind way out */
 export default function StuckCard({ today, act }) {
@@ -42,7 +43,7 @@ export default function StuckCard({ today, act }) {
     updateTask(t.id, { subtasks: [...(cur.subtasks || []), ...added], slipDays: [] })
     haptic(14)
     const ids = new Set(added.map(a => a.id))
-    toast('Added 3 small steps', { icon: '🪜', action: { label: 'Undo', onClick: () => {
+    toast(tr("Added 3 small steps"), { icon: '🪜', action: { label: 'Undo', onClick: () => {
       const now = tasksRef.current.find(x => x.id === t.id)
       if (now) updateTask(t.id, { subtasks: (now.subtasks || []).filter(x => !ids.has(x.id)) })
     } } })
@@ -50,12 +51,12 @@ export default function StuckCard({ today, act }) {
 
   return (
     <div className="card stuck-card">
-      <div className="stuck-line"><b className="stuck-title">{t.title}</b> has been waiting {days} day{days === 1 ? '' : 's'}</div>
+      <div className="stuck-line"><b className="stuck-title">{t.title}</b> {tr("has been waiting {days} day", { days })}{days === 1 ? '' : 's'}</div>
       <div className="stuck-btns">
-        <button type="button" className="chip" disabled={busy} onClick={breakDown}>{busy ? 'Thinking…' : 'Break it down'}</button>
-        <button type="button" className="chip" onClick={() => act('move', { t, day: null })}>Someday</button>
-        <button type="button" className="chip" onClick={() => act('remove', t)}>Let it go</button>
-        <button type="button" className="link" onClick={notNow}>Not now</button>
+        <button type="button" className="chip" disabled={busy} onClick={breakDown}>{busy ? tr("Thinking…") : tr("Break it down")}</button>
+        <button type="button" className="chip" onClick={() => act('move', { t, day: null })}>{tr("Someday")}</button>
+        <button type="button" className="chip" onClick={() => act('remove', t)}>{tr("Let it go")}</button>
+        <button type="button" className="link" onClick={notNow}>{tr("Not now")}</button>
       </div>
     </div>
   )

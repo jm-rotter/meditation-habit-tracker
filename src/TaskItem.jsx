@@ -4,6 +4,7 @@ import { haptic } from './ux.jsx'
 import { fmtDay, fmtTime, repeatLabel } from './taskDates.js'
 import Icon from './Icon.jsx'
 import MoveSheet from './MoveSheet.jsx'
+import { tr } from './i18n.js'
 
 
 const SWIPE = 84 // px to commit a swipe
@@ -77,8 +78,8 @@ export const TaskItem = memo(function TaskItem({ t, rounds = 0, today, onOpen, a
   return (
     <div ref={wrap} className={`trow-wrap ${compact ? 'compact' : ''}`}>
       {!compact && <>
-        <div className="trow-bg done" aria-hidden="true"><Icon name="check" size={20} stroke={2.6} /> {t.done ? 'Undo' : 'Done'}</div>
-        <div className="trow-bg later" aria-hidden="true">Move <Icon name="calendar" size={18} /></div>
+        <div className="trow-bg done" aria-hidden="true"><Icon name="check" size={20} stroke={2.6} /> {t.done ? tr("Undo") : tr("Done")}</div>
+        <div className="trow-bg later" aria-hidden="true">{tr("Move")} <Icon name="calendar" size={18} /></div>
       </>}
       <div ref={row} className={`trow q-${q} ${t.done ? 'done' : ''} ${leaving ? 'leaving' : ''}`}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { g.current = null; reset() }}
@@ -102,7 +103,7 @@ export const TaskItem = memo(function TaskItem({ t, rounds = 0, today, onOpen, a
           )}
           {compact && t.due && <span className={`tm ${overdue ? 'late' : ''}`}>{fmtDay(t.due, today)}{t.repeat ? ' · 🔁' : ''}</span>}
         </button>
-        {onFocus && !t.done && <button className="tfocus" onClick={() => onFocus(t)} aria-label={`Focus on ${t.title}`}><Icon name="play" size={13} fill stroke={0} /></button>}
+        {onFocus && !t.done && <button className="tfocus" onClick={() => onFocus(t)} aria-label={tr("Focus on {t_title}", { t_title: t.title })}><Icon name="play" size={13} fill stroke={0} /></button>}
       </div>
       {moving && <MoveSheet task={t} onPick={day => { setMoving(false); act('move', { t, day }) }} onClose={() => setMoving(false)} />}
     </div>

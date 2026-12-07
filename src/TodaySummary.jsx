@@ -2,6 +2,7 @@ import { Rings } from './ui.jsx'
 import Icon from './Icon.jsx'
 import { fmtDur } from './phone.js'
 import { summarize } from './todayRings.js'
+import { tr } from './i18n.js'
 
 const C_MIND = '#5eead4', C_FOCUS = '#ffd166', C_HABIT = '#c4a6ff'
 const DOT = { mind: C_MIND, focus: C_FOCUS }
@@ -17,17 +18,17 @@ export default function TodaySummary({ habits, mindMin, focusMin, mindGoal, focu
     <div className="card today-card today-empty">
       <div className="grow">
         {allHabits > 0
-          ? <><b>Nothing due today</b><div className="muted small">Enjoy the breather.</div></>
-          : <><b>No habits yet</b><div className="muted small">Pick one small thing to do each day.</div></>}
+          ? <><b>{tr("Nothing due today")}</b><div className="muted small">{tr("Enjoy the breather.")}</div></>
+          : <><b>{tr("No habits yet")}</b><div className="muted small">{tr("Pick one small thing to do each day.")}</div></>}
         {chips}
       </div>
-      {!allHabits && <button type="button" className="primary" onClick={() => go('habits', 'Habits')}>Add a habit</button>}
+      {!allHabits && <button type="button" className="primary" onClick={() => go('habits', 'Habits')}>{tr("Add a habit")}</button>}
     </div>
   )
   return (
     <div className="card today-card">
       <Rings size={116} stroke={13} rings={[{ value: done / total, color: C_HABIT }]}>
-        <div className="ring-num"><b>{done}<small>/{total}</small></b><span>habits</span></div>
+        <div className="ring-num"><b>{done}<small>/{total}</small></b><span>{tr("habits")}</span></div>
       </Rings>
       <div className="today-side">
         <div className="today-small">

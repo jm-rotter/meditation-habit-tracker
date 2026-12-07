@@ -10,6 +10,7 @@ import { isNative, phone as nativePhone } from './native.js'
 import { useSlipIdea } from './HabitSlipCard.jsx'
 import { useAIIdeas } from './AIIdeas.jsx'
 import Icon from './Icon.jsx'
+import { tr } from './i18n.js'
 
 const FIELDS = ['auto', 'autoApp', 'autoMin', 'autoHours', 'autoTime', 'autoSteps']
 const PICKS = 3
@@ -24,7 +25,7 @@ function useInferView() {
       if (s.setGoal) updateSettings({ screenGoal: s.setGoal })
       if (s.add) {
         const h = addHabit(s.add)
-        return toast(`Tracking ${h.name} automatically`, { action: { label: 'Undo', onClick: () => { removeHabit(h.id); if (s.setGoal) updateSettings({ screenGoal: goal0 }) } } })
+        return toast(tr("Tracking {h_name} automatically", { h_name: h.name }), { action: { label: 'Undo', onClick: () => { removeHabit(h.id); if (s.setGoal) updateSettings({ screenGoal: goal0 }) } } })
       }
       const h = habits.find(x => x.id === s.habitId)
       const prev = Object.fromEntries(FIELDS.map(k => [k, h[k] ?? null]))
@@ -73,15 +74,15 @@ export default function IdeaCard({ onEdit }) {
         const h = addHabit({ name: s.name, icon: s.icon, color: s.color, auto: s.auto || null, suggestKey: s.key })
         suggestFeedback('add', s.key, h.id)
         if (s.setGoal) updateSettings({ screenGoal: s.setGoal })
-        toast(`Added ${s.name}`, { icon: s.icon, action: { label: 'Undo', onClick: () => { removeHabit(h.id); if (s.setGoal) updateSettings({ screenGoal: goal0 }) } } })
+        toast(tr("Added {s_name}", { s_name: s.name }), { icon: s.icon, action: { label: 'Undo', onClick: () => { removeHabit(h.id); if (s.setGoal) updateSettings({ screenGoal: goal0 }) } } })
       } }],
     }))(idea.data)
     : idea.src === 'ai' ? (x => ({ kicker: 'From your coach', icon: x.icon, title: x.name, text: x.why, notNow: () => ai.drop(x), gone: true, actions: [{ label: 'Add', run: () => ai.add(x) }] }))(idea.data)
     : { kicker: 'From your coach', icon: '✨', title: 'Writing ideas for you…', text: 'Your on-device coach is looking at your week.', notNow: ai.skip, gone: true, actions: [] }
-  const notNow = () => { const undo = v.notNow(); toast(v.gone ? 'Okay, not this one' : 'Hidden for a week', { action: { label: 'Undo', onClick: undo } }) }
+  const notNow = () => { const undo = v.notNow(); toast(v.gone ? tr("Okay, not this one") : tr("Hidden for a week"), { action: { label: 'Undo', onClick: undo } }) }
 
   return (
-    <section className="card idea-card" aria-label="Habit idea" aria-live="polite">
+    <section className="card idea-card" aria-label={tr("Habit idea")} aria-live="polite">
       <div className="idea-main">
         <span className="idea-icon" aria-hidden="true">{v.icon}</span>
         <div className="grow">
@@ -93,8 +94,8 @@ export default function IdeaCard({ onEdit }) {
       <div className={`slip-actions ${v.actions.length > 1 ? 'multi' : ''}`}>
         {v.actions.map(a => <button key={a.label} type="button" className="ghost" onClick={a.run}>{a.label === 'Add' && <Icon name="plus" size={16} stroke={2.4} />}{a.label}</button>)}
         <span className="idea-links">
-          {queue.length > 1 && <button type="button" className="link" onClick={() => setAt(i => (i % queue.length) + 1)}>Another</button>}
-          <button type="button" className="link muted" onClick={notNow}>Not now</button>
+          {queue.length > 1 && <button type="button" className="link" onClick={() => setAt(i => (i % queue.length) + 1)}>{tr("Another")}</button>}
+          <button type="button" className="link muted" onClick={notNow}>{tr("Not now")}</button>
         </span>
       </div>
     </section>

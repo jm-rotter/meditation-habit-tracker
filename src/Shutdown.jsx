@@ -8,6 +8,7 @@ import { closeDay, closeSum, leftoverWhere, tomorrowPlan, TOP } from './shutdown
 import { fmtDur } from './phone.js'
 import { MOODS } from './content.js'
 import Icon from './Icon.jsx'
+import { tr } from './i18n.js'
 
 const SHOW = 6
 const PROMPT = 'One line about today'
@@ -62,7 +63,7 @@ export default function Shutdown({ today, onClose }) {
     const entry = text ? addJournal({ prompt: PROMPT, text, mood: moods?.[today] || null }) : null
     updateSettings(closeSum(settings, today, { ...plan.counts, planned: chosen.length }))
     haptic(18)
-    toast('Day closed', {
+    toast(tr("Day closed"), {
       icon: '🌙', ms: 8000,
       action: { label: 'Undo', onClick: () => { restoreTasks(snaps); if (entry) removeJournal(entry.id); updateSettings(prev); haptic(8) } },
     })
@@ -70,14 +71,14 @@ export default function Shutdown({ today, onClose }) {
   }
 
   return (
-    <Sheet title="Close the day" onClose={onClose} tall={leftovers.length > 0}>
+    <Sheet title={tr("Close the day")} onClose={onClose} tall={leftovers.length > 0}>
       <div className="sd">
         {rows.length > 0
           ? <dl className="sd-recap">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
           : <p className="muted">{r.line}</p>}
 
         {leftovers.length > 0 && <>
-          <h3 className="sd-h">{plural(leftovers.length, 'task')} left</h3>
+          <h3 className="sd-h">{plural(leftovers.length, 'task')} {tr("left")}</h3>
           <ul className="sd-list">
             {leftovers.map(t => {
               const o = over[t.id]
@@ -85,11 +86,11 @@ export default function Shutdown({ today, onClose }) {
                 <li key={t.id} className="sd-row">
                   <div className="grow">
                     <span className="sd-t">{t.title}</span>
-                    <span className="small muted block">{o ? WHERE[o] : leftoverWhere(t, today) === 'next' ? 'Next time' : 'Tomorrow'}</span>
+                    <span className="small muted block">{o ? WHERE[o] : leftoverWhere(t, today) === 'next' ? tr("Next time") : tr("Tomorrow")}</span>
                   </div>
                   {!t.repeat && <>
-                    <button type="button" className="chip sd-act" aria-pressed={o === 'someday'} aria-label={`Someday: ${t.title}`} onClick={() => setOverride(t.id, 'someday')}>Someday</button>
-                    <button type="button" className="chip sd-act" aria-pressed={o === 'drop'} aria-label={`Drop: ${t.title}`} onClick={() => setOverride(t.id, 'drop')}>Drop</button>
+                    <button type="button" className="chip sd-act" aria-pressed={o === 'someday'} aria-label={tr("Someday: {t_title}", { t_title: t.title })} onClick={() => setOverride(t.id, 'someday')}>{tr("Someday")}</button>
+                    <button type="button" className="chip sd-act" aria-pressed={o === 'drop'} aria-label={tr("Drop: {t_title}", { t_title: t.title })} onClick={() => setOverride(t.id, 'drop')}>{tr("Drop")}</button>
                   </>}
                 </li>
               )
@@ -98,8 +99,8 @@ export default function Shutdown({ today, onClose }) {
         </>}
 
         {leftovers.length > 0 && shown.length > 0 && <>
-          <h3 className="sd-h">Add to tomorrow{tp.load > 0 && <span className="muted small"> · {tp.load} already on it</span>}</h3>
-          <div className="plan-list" role="group" aria-label="Add to tomorrow">
+          <h3 className="sd-h">{tr("Add to tomorrow")}{tp.load > 0 && <span className="muted small">{tr(" · {tp_load} already on it", { tp_load: tp.load })}</span>}</h3>
+          <div className="plan-list" role="group" aria-label={tr("Add to tomorrow")}>
             {shown.map(t => {
               const on = chosen.includes(t.id), full = !on && chosen.length >= TOP
               return (
@@ -114,11 +115,11 @@ export default function Shutdown({ today, onClose }) {
 
         {leftovers.length > 0 && <label className="field">
           <b>{PROMPT}</b>
-          <input value={note} onChange={e => setNote(e.target.value)} maxLength={280} placeholder="Optional" />
+          <input value={note} onChange={e => setNote(e.target.value)} maxLength={280} placeholder={tr("Optional")} />
         </label>}
 
         <div className="btn-row sd-foot">
-          <button type="button" className="primary grow small-btn" onClick={close}><Icon name="moon" size={15} /> Close the day</button>
+          <button type="button" className="primary grow small-btn" onClick={close}><Icon name="moon" size={15} /> {tr("Close the day")}</button>
         </div>
       </div>
     </Sheet>
