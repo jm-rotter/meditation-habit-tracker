@@ -32,7 +32,7 @@ import { quietOf } from './digest.js'
 import { briefTime } from './notifyTimes.js'
 import { bedOf, listenBedtimeNudge, syncBedtimeNudge } from './bedtimeNudge.js' // feature: q-bedtime-nudge
 import { reslotMessage, reslotMissed, rollMessage, rollMorning } from './autoRoll.js' // feature: q-auto-reschedule
-import { agendaFor } from './agenda.js'
+import { agendaFor, setTaskHistory } from './agenda.js'
 import { toAgendaItems, useCalendarEvents } from './calendar.js'
 import { detectFocus, detectMessage } from './focusDetect.js' // feature: q-focus-detect
 import { dateOf, plusDays } from './taskDates.js'
@@ -85,6 +85,8 @@ function Shell() {
   const { toast } = useUX()
   const { record } = useAutoLog() // feature: q-today-calm · automatic changes report here, not as their own toasts
   const { settings, addSession, completeProgramDay, blocker, phone, habits, habitDone, tasks } = data
+  // feature: q-learned-durations: task lengths learned from focus, set during render so every planner below (and the auto-plan effects) sees them; the result is unused on purpose (side effect before children render), do not "clean up"
+  useMemo(() => setTaskHistory({ focus: data.focus, tasks }), [data.focus, tasks])
   const [tab, setTab] = useState('home')
   const [sub, setSub] = useState({})          // initial sub-view per tab (deep links)
   const [pick, setPick] = useState(null)      // session chosen, awaiting options

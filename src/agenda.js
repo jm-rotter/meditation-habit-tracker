@@ -2,6 +2,7 @@
 // meditation sessions on one clock, what's next, and free half-hour slots to schedule into.
 // Times are ms timestamps; task times are local 'HH:MM' on the day key `today`.
 import { bucketOf, dateOf, keyOf } from './taskDates.js'
+import { learnedMap } from './taskEstimate.js'
 
 const MIN = 60000, DAY = 1440 * MIN, SLOT = 30 * MIN
 const HM = /^\d{1,2}:\d{2}$/
@@ -10,8 +11,18 @@ const dayStart = k => dateOf(k).getTime()
 const atTime = (k, hm) => { const [h, m] = hm.split(':').map(Number); const d = dateOf(k); d.setHours(h, m, 0, 0); return d.getTime() }
 export const hmOf = ms => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}` }
 
-/** estimated length of a task in minutes: est focus rounds (at least 15), else its own length `mins` (from a day plan), else one round */
-export const taskMinutes = (t, focusLen = 25) => (!Number(t.est) && Number(t.mins) > 0 ? Number(t.mins) : Math.max(15, (Number(t.est) || 1) * (Number(focusLen) || 25)))
+// learned task lengths (taskEstimate.js), kept here so every planner reading taskMinutes uses them.
+// App calls setTaskHistory when focus or tasks change; tests call it directly (no args resets it).
+let learnedById = new Map()
+export const setTaskHistory = ctx => { learnedById = ctx ? learnedMap(ctx) : new Map() }
+
+/** length of a task in minutes: est focus rounds (at least 15), else its own length `mins` (from a day plan), else learned from focus history, else one round */
+export const taskMinutes = (t, focusLen = 25) => {
+  const fl = Number(focusLen) || 25
+  if (Number(t.est)) return Math.max(15, Number(t.est) * fl)
+  if (Number(t.mins) > 0) return Number(t.mins)
+  return learnedById.get(t.id) || Math.max(15, fl)
+}
 
 /**
  * does this open task get a clock slot today? Due today with a time, or planned for today with a
