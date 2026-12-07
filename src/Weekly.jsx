@@ -140,7 +140,7 @@ export default function Review({ initial = 'Week', go }) {
   const hi = highlight(s)
 
   const summary = [
-    `My ${unit} (${title}) in Calm Habits:`,
+    `My ${unit} (${title}) in Daylily:`,
     s.med ? `🧘 ${Math.round(s.med)} min meditation on ${plural(s.medDays, 'day')}` : null,
     s.focusMin ? `🎯 ${fmtDur(s.focusMin * 60000)} focused` : null,
     s.tasks ? `✅ ${s.tasks} tasks done` : null,

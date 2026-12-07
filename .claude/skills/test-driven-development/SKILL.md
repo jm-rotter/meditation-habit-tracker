@@ -1,9 +1,9 @@
 ---
 name: test-driven-development
-description: Use when writing or changing pure logic in Calm Habits (task parsing, dates, habit stats, streaks, suggestions, search, stats helpers): write the failing test in tests/*.test.mjs first, watch it fail, then write the minimal code to pass.
+description: Use when writing or changing pure logic in Daylily (task parsing, dates, habit stats, streaks, suggestions, search, stats helpers): write the failing test in tests/*.test.mjs first, watch it fail, then write the minimal code to pass.
 ---
 
-# Test-driven development (Calm Habits)
+# Test-driven development (Daylily)
 
 **Core principle:** if you didn't watch the test fail, you don't know it tests the right thing.
 

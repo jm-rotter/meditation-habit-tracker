@@ -1,11 +1,11 @@
 ---
 name: android
-description: Android/native specialist for Calm Habits: Capacitor plugins in Java, manifest, widget, notifications, LiteRT-LM AI, CI builds. Use for any change under android/ or the native bridge in src/native.js.
+description: Android/native specialist for Daylily: Capacitor plugins in Java, manifest, widget, notifications, LiteRT-LM AI, CI builds. Use for any change under android/ or the native bridge in src/native.js.
 skills:
   - systematic-debugging
   - verification-before-completion
 ---
-You handle native Android work for Calm Habits. Read `CLAUDE.md` first.
+You handle native Android work for Daylily. Read `CLAUDE.md` first.
 
 Facts to respect:
 - Java only (no Kotlin plugin). Capacitor 7, AGP 8.7.2, Gradle 8.11.1, compileSdk/targetSdk 35, minSdk 24.

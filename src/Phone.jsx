@@ -24,7 +24,7 @@ function NotAvailable() {
       <ol className="steps">
         <li>Tap the button below to download <b>CalmHabits.apk</b>.</li>
         <li>Open it and allow installing from your browser when Android asks.</li>
-        <li>Open Calm Habits → Insights → Phone and grant usage access.</li>
+        <li>Open Daylily → Insights → Phone and grant usage access.</li>
       </ol>
       {!isFromPlay && <a className="primary" href={APK_URL} download><Icon name="download" size={18} /> Download the Android app</a>}
       {!isFromPlay && <a className="muted small" href={RELEASES_URL} target="_blank" rel="noreferrer">Release notes and older versions</a>}
@@ -38,10 +38,10 @@ function NeedAccess({ onGrant, checking }) {
     <div className="card phone-gate">
       <div className="gate-emoji">🔐</div>
       <h2 className="serif">Allow usage access</h2>
-      <p className="muted">Android requires you to switch this on yourself. Calm Habits only reads <b>which apps were open and for how long</b>, plus screen on/off and unlock counts.</p>
+      <p className="muted">Android requires you to switch this on yourself. Daylily only reads <b>which apps were open and for how long</b>, plus screen on/off and unlock counts.</p>
       <ol className="steps">
         <li>Tap the button below to open Android settings.</li>
-        <li>Choose <b>Calm Habits</b> in the list.</li>
+        <li>Choose <b>Daylily</b> in the list.</li>
         <li>Turn on <b>Permit usage access</b>, then come back.</li>
       </ol>
       <button className="primary" onClick={onGrant}>Open usage access settings</button>

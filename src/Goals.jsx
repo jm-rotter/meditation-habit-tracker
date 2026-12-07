@@ -182,7 +182,7 @@ export default function Goals({ onClose }) {
   return (
     <Sheet title="Goals" onClose={onClose} tall>
       <GoalInput label="Say a goal in your own words" autoFocus={!goals.length} examples={!goals.length} onSubmit={add} />
-      {!goals.length && <Empty emoji="🎯" title="No goals yet" text="Type one above or tap an example. Calm Habits tracks it from your phone use, sleep and habits." />}
+      {!goals.length && <Empty emoji="🎯" title="No goals yet" text="Type one above or tap an example. Daylily tracks it from your phone use, sleep and habits." />}
       {active.length > 0 && <div className="card list-card goal-list">{active.map(item)}</div>}
       {paused.length > 0 && <>
         <h2 className="section">Paused</h2>

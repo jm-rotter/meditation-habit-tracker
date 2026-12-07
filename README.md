@@ -1,4 +1,4 @@
-# Calm Habits
+# Daylily
 
 A calm, all-in-one app for **guided meditation, habit building, prioritising (Eisenhower matrix) and understanding your phone use**.
 React + Vite web app (installable PWA) that also ships as an **Android app** via Capacitor. Data stays on your device; export/import as JSON.
@@ -47,7 +47,7 @@ CI (the **Build Android APK** workflow) builds an unsigned release APK on every 
 1. On your phone, open the web app and tap **Download** on the banner (or get `CalmHabits.apk` directly: https://github.com/jm-rotter/meditation-habit-tracker/releases/latest/download/CalmHabits.apk), then open it. Allow "install unknown apps" for your browser/files app when asked.
 2. Open the app, go to **Insights → Phone**, and grant **Usage access** when prompted.
 3. Optional: in **Settings → Mindful app blocker**, allow "Display over other apps", then choose apps. If the pause stops appearing, set the app's battery usage to "Unrestricted".
-4. Optional: long-press the home screen → Widgets → Calm Habits.
+4. Optional: long-press the home screen → Widgets → Daylily.
 
 Note: the PWA you install from the website does not include the Android-only features (phone insights, blocker, widget). For those you need the APK.
 

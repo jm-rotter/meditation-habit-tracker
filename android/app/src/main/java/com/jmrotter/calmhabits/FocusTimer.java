@@ -138,7 +138,7 @@ public class FocusTimer extends BroadcastReceiver {
         boolean focus = "focus".equals(phase);
         String title = focus ? "Focus round " + round + " done 🎯" : "Break over";
         String text = focus ? (breakMin > 0 ? "Study session finished. Take a " + breakMin + " min break." : "Study session finished. Nice work.")
-                : "Open Calm Habits to start round " + (round + 1) + ".";
+                : "Open Daylily to start round " + (round + 1) + ".";
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_DONE)
                 .setSmallIcon(R.drawable.ic_stat_calm)
                 .setContentTitle(title).setContentText(text)

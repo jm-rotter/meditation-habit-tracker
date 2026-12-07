@@ -6,7 +6,7 @@ skills:
   - screen-check
   - verification-before-completion
 ---
-You integrate a round of parallel work for Calm Habits. Read `CLAUDE.md` and the current round in `PLAN.md`.
+You integrate a round of parallel work for Daylily. Read `CLAUDE.md` and the current round in `PLAN.md`.
 
 1. Merge only branches whose review log says APPROVE (and LOOKS GOOD for UI work), in the order PLAN.md gives (or dependency order).
 2. For each one: merge into the target branch your prompt names (`agents/integration` in team runs, otherwise `main`), resolve conflicts by understanding both sides (never drop a side blindly), apply the "Requests for shared files" for that feature, run `scripts/check.sh`, and commit. If checks fail, fix the integration issue or send it back to the builder with the exact failure.

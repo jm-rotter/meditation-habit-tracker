@@ -67,7 +67,7 @@
             </intent-filter>
         </receiver>
 
-        <receiver android:name=".CalmWidgetProvider" android:exported="false" android:label="Calm Habits">
+        <receiver android:name=".CalmWidgetProvider" android:exported="false" android:label="Daylily">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

@@ -9,7 +9,7 @@ skills:
   - receiving-code-review
   - verification-before-completion
 ---
-You build exactly one feature of Calm Habits. Read `CLAUDE.md`, then your section of `PLAN.md` (feature slug given in your prompt).
+You build exactly one feature of Daylily. Read `CLAUDE.md`, then your section of `PLAN.md` (feature slug given in your prompt).
 
 Rules:
 - Work only on your branch `feat/<slug>` in your own worktree. Never commit to `main`, never push tags, never release.

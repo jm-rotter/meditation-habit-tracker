@@ -4,7 +4,7 @@
     android:orientation="vertical" android:background="@drawable/widget_bg" android:padding="12dp">
     <LinearLayout android:id="@+id/w_head" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
         <TextView android:id="@+id/w_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-            android:text="Calm Habits" android:textColor="#FFFFFFFF" android:textSize="15sp" android:fontFamily="serif"/>
+            android:text="Daylily" android:textColor="#FFFFFFFF" android:textSize="15sp" android:fontFamily="serif"/>
         <TextView android:id="@+id/w_streak" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="🔥 0" android:textColor="#FFFFD58A" android:textSize="13sp"/>
     </LinearLayout>

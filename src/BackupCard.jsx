@@ -42,7 +42,7 @@ export default function BackupCard() {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return
     const before = exportAll()
     try { importAll(await f.text()); toast('Backup restored', { icon: '✅', action: { label: 'Undo', onClick: () => importAll(before) } }) }
-    catch { toast('That file is not a Calm Habits backup', { icon: '⚠️' }) }
+    catch { toast('That file is not a Daylily backup', { icon: '⚠️' }) }
   }
 
   return (

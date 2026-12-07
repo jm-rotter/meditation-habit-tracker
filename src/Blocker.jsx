@@ -170,7 +170,7 @@ export default function BlockerSetup({ onClose }) {
             )
           })}
         </div>
-        <p className="muted small">Some phones (Xiaomi, Samsung, OnePlus) stop background services to save battery. If the pause stops appearing, set Calm Habits to “Unrestricted” in Settings → Apps → Battery.</p>
+        <p className="muted small">Some phones (Xiaomi, Samsung, OnePlus) stop background services to save battery. If the pause stops appearing, set Daylily to “Unrestricted” in Settings → Apps → Battery.</p>
       </div>
     </Sheet>
   )

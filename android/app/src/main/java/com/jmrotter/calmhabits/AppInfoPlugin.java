@@ -118,7 +118,7 @@ public class AppInfoPlugin extends Plugin {
             try {
                 new AlertDialog.Builder(getActivity())
                         .setTitle("Ring right on time?")
-                        .setMessage("To ring the moment a focus round ends, Calm Habits needs \"Alarms & reminders\". Without it the timer still works, but the alarm may ring a little late.")
+                        .setMessage("To ring the moment a focus round ends, Daylily needs \"Alarms & reminders\". Without it the timer still works, but the alarm may ring a little late.")
                         .setPositiveButton("Open settings", (d, w) -> { openAlarmSettings(); finish.accept(true); })
                         .setNegativeButton("Not now", (d, w) -> finish.accept(false))
                         .setOnDismissListener(d -> finish.accept(false))

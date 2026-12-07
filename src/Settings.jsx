@@ -50,7 +50,7 @@ export default function Settings({ onClose, installPrompt, onInstall, openBlocke
         {!isNative && !isFromPlay && <a className="settings-row" href={APK_URL} download><span>🤖</span><div className="grow"><b>Get the Android app</b><div className="muted small">Adds phone insights, the mindful app blocker and a home-screen widget</div></div><Icon name="download" size={18} /></a>}
         {installPrompt && <button className="primary" onClick={onInstall}><Icon name="download" size={18} /> Install app</button>}
         {isNative && <><h3 className="label">Home-screen widget</h3>
-        <p className="muted small">Long-press your home screen → Widgets → Calm Habits to add today’s rings, streak and a one-tap breathing shortcut.</p></>}
+        <p className="muted small">Long-press your home screen → Widgets → Daylily to add today’s rings, streak and a one-tap breathing shortcut.</p></>}
         <h3 className="label">Your data</h3>
         <BackupCard />
         <button className="danger" onClick={async () => { if (await confirm({ title: 'Erase everything?', body: 'All sessions, habits, tasks, journal entries and insights on this device will be deleted. Export a backup first if you might want them.', danger: true, ok: 'Erase' })) { resetAll(); onClose() } }}><Icon name="trash" size={18} /> Erase all data</button>

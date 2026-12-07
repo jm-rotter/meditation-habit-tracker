@@ -1,6 +1,6 @@
 ---
 name: feature-proposal
-description: Use when proposing the next features for the Calm Habits dev team: pick high-value work for daily users, size it for one agent, write testable acceptance criteria and disjoint file ownership so builders can work in parallel without conflicts.
+description: Use when proposing the next features for the Daylily dev team: pick high-value work for daily users, size it for one agent, write testable acceptance criteria and disjoint file ownership so builders can work in parallel without conflicts.
 ---
 
 # Feature proposal

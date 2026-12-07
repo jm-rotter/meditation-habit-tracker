@@ -1,6 +1,6 @@
 ---
 name: screen-check
-description: Use when you need to see Calm Habits' UI (building, reviewing or merging a UI change): run the screenshot smoke test safely in parallel with other agents, read the right screenshots, and reach screens or states the smoke test doesn't cover.
+description: Use when you need to see Daylily' UI (building, reviewing or merging a UI change): run the screenshot smoke test safely in parallel with other agents, read the right screenshots, and reach screens or states the smoke test doesn't cover.
 ---
 
 # Screen check

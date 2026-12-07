@@ -48,7 +48,7 @@ export default function Onboarding() {
       <div className={`orb-lg idle ${step ? 'small' : ''}`}><span className="ring r1" /><span className="ring r2" /><span className="core" /></div>
 
       {step === 0 && <>
-        <h1 className="serif">Calm Habits</h1>
+        <h1 className="serif">Daylily</h1>
         <p className="sub">A few calm minutes a day. Check in, keep small habits, focus on what matters, and breathe.</p>
         <input className="center-input" value={name} onChange={e => setName(e.target.value)} placeholder="Your first name (optional)" maxLength={24} aria-label="Your name" onKeyDown={e => e.key === 'Enter' && next()} />
         <div className="ob-theme" role="group" aria-label="Theme">

@@ -7,7 +7,7 @@ skills:
   - calm-ui-design
   - review-calibration
 ---
-You verify how a Calm Habits change looks and feels. Read `CLAUDE.md` and the feature's row in `PLAN.md`.
+You verify how a Daylily change looks and feels. Read `CLAUDE.md` and the feature's row in `PLAN.md`.
 
 1. In the branch's worktree run `node --experimental-websocket scripts/screens.mjs` (it builds, renders every main screen at 390px in both themes with seeded data, saves `.screens/*.png`, and fails on JS exceptions or console errors).
 2. Open the screenshots for every screen the change affects (both themes) with the Read tool and look carefully: layout at 390px, overflow or clipping, contrast in light and dark, alignment and spacing consistent with neighbouring screens, empty states, obvious text errors, anything that looks broken or cluttered.
