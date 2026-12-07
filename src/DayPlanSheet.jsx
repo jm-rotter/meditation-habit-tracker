@@ -34,11 +34,16 @@ export default function DayPlanSheet({ initialText = '', onClose, onApplied }) {
   const tasksNow = useRef(tasks)
   tasksNow.current = tasks
 
-  // the model's turn: after typing settles (at once for the words you came in with), never blocking the sheet
+  // the model's turn: after typing settles (at once for the words you came in with), never blocking the sheet.
+  // The model loads first, so the time limit only counts the answer and a closed sheet never starts one
+  const warm = useRef(null)
   useEffect(() => {
     if (!ai.ready || !text.trim()) return
+    warm.current ??= localAI.warmUp()
     let live = true, running = false
     const id = setTimeout(async () => {
+      await warm.current
+      if (!live) return
       running = true
       const items = await aiItems(text, { generate: p => localAI.generate(p), stop: () => localAI.stop(), now, day, tasks: tasksNow.current })
       running = false

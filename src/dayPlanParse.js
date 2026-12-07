@@ -21,9 +21,12 @@ const ANY = '(?:maybe|perhaps|probably|hopefully|sometime|at some point|if i can
 const LEADING = "(?:(?:and|then|also|next|after that|finally|so|ok|okay|well)\\b[\\s,]*|i\\s+(?:really\\s+)?(?:need|want|have|should|must|will|gotta|got|ought)(?:\\s+to)?\\b\\s*|i(?:'d|\\s+would)\\s+(?:like|love)\\s+to\\s+|i'll\\s+|i'm\\s+going\\s+to\\s+|i\\s+(?:can|could|might|may)\\s+|(?:need|want|have|got)\\s+to\\s+|gotta\\s+|try\\s+(?:and|to)\\s+|(?:remember|don't\\s+forget)\\s+to\\s+|i\\s+)"
 // verbs that make one word a thing of its own ("and run") or share an object ("read and reply to emails")
 const VERB = new Set('run jog walk swim cycle bike ride read write call email text phone cook clean tidy wash shop pay buy fix finish review reply answer study stretch meditate nap rest pack plan practise practice train sleep work'.split(' '))
+// one word that is a whole activity, so "call mum and groceries" is two things
+const ACTIVITY = new Set('gym groceries laundry shopping dishes homework chores errands emails yoga pilates meditation breakfast lunch dinner cooking cleaning hoovering ironing gardening stretching reading journaling swimming running'.split(' '))
 
 /** "and" splits two things ("gym and groceries", "call mum and email Sam", "finish the report and run"), not
  *  "buy salt and pepper", "meeting with Sam and Alex at 2" or "read and reply to emails" */
+const timed = s => { const i = parseItem(s); return !!(i.at || i.part || i.till || i.dur) } // "report till lunch and gym": the time belongs to the report
 function splitAnd(part) {
   const out = []
   for (const p of part.split(/\s+and\s+/i)) {
@@ -31,7 +34,7 @@ function splitAnd(part) {
     const core = prev != null && parseItem(p)
     const name = /\p{Lu}\p{Ll}*$/u.test(prev ?? '') && /^\p{Lu}/u.test(p.trim()) && !VERB.has(first) // "Sam and Alex"
     const join = prev != null && ((words(prev) === 1 && VERB.has(prev.trim().toLowerCase()) && VERB.has(first)) || (words(prev) > 1 && name) ||
-      (words(prev) > 1 && words(core.title) === 1 && !VERB.has(core.title.toLowerCase()) && !core.part && !rx(`${B}${ANY}${E}`).test(p) && !rx(`^${LEADING}`).test(p)))
+      (words(prev) > 1 && words(core.title) === 1 && !VERB.has(core.title.toLowerCase()) && !ACTIVITY.has(core.title.toLowerCase()) && !core.part && !rx(`${B}${ANY}${E}`).test(p) && !rx(`^${LEADING}`).test(p) && !timed(prev)))
     if (join) out[out.length - 1] += ' and ' + p
     else out.push(p)
   }
@@ -58,7 +61,8 @@ export function splitPlan(text, max = 30) {
 
 // "before/after" joins two things when what follows is a thing, not a time, a day or a part of the day
 const NOT_THING = /^(?:it|it's|he|she|they|we|you|that|this|then|there|everyone|anyone|someone|the\s+(?:sun|rain|shops?\s+close))\b|^(?!i\s)(?:\S+\s+){1,2}(?:arrives?|comes?|leaves?|wakes?|starts?|ends?|begins?|closes?|opens?|goes|gets?\s+(?:home|back|here)|is|are|finishes|returns?)\b/i
-const isThing = (w, tail) => !rx(`^(?:${PARTS.map(p => p[1]).join('|')})${E}`).test(`${w} ${tail}`) && !NOT_THING.test(tail) && !!parseItem(tail).title
+const TIME = /^\d{1,2}(?::\d{2})?\s*(?:am|pm|o'?clock)?(?![\p{L}\p{N}])/iu // "before 9" is a time, not a thing called "9"
+const isThing = (w, tail) => !TIME.test(tail) && !rx(`^(?:${PARTS.map(p => p[1]).join('|')})${E}`).test(`${w} ${tail}`) && !NOT_THING.test(tail) && !!parseItem(tail).title
 
 /** splitPlan, plus "answer emails before the meeting" -> two things and "call mum after the gym" -> gym first */
 export function planThings(text, max = 30) {

@@ -51,7 +51,7 @@ const HINTS = ['Pay rent friday 9am every month !', 'Call mom tomorrow 6pm #fami
 export function QuickAddInput({ initialText = '', defaults, autoFocus, onAdded, placeholder = 'Add a task…', big }) {
   const { addTask, tasks, habits, goals } = useData()
   // the Today field in the morning, before anything is timed: invite the whole day in one sentence
-  const hintText = defaults?.today && morningPlan(tasks) ? 'What’s your day? gym at 7, report till lunch…' : placeholder
+  const hintText = defaults?.today && morningPlan(tasks) ? 'Gym at 7, report till lunch…' : placeholder
   const run = useRunCommand()
   const isList = x => /\n/.test(x.trim()) && splitPlan(x).length >= 2 && splitPlan(x).some(l => { const i = parseItem(l); return i.at || i.part }) // a pasted list with times or parts of the day plans it; a plain list stays untimed
   const [text, setText] = useState(isList(initialText) ? '' : initialText)

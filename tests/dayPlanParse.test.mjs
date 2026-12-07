@@ -124,6 +124,17 @@ const THINGS = [
   ['clean before the guests arrive', ['clean before the guests arrive']],
   ['answer emails before the meeting starts', ['answer emails before the meeting starts']],
   ['walk the dog after dinner', ['walk the dog after dinner']],
+  // before/after a bare time is a time, not a second thing
+  ['Call mum before 9', ['Call mum before 9']],
+  ['Call the plumber after 5', ['Call the plumber after 5']],
+  ['call mum before 9:30am', ['call mum before 9:30am']],
+  ['Gym after 7 then dinner', ['Gym after 7', 'dinner']],
+  // "and" a one-word activity is its own thing
+  ['call mum and groceries', ['call mum', 'groceries']],
+  ['finish the slides and laundry', ['finish the slides', 'laundry']],
+  ['report till lunch and gym', ['report till lunch', 'gym']],
+  ['email Sam at 10 and yoga', ['email Sam at 10', 'yoga']],
+  ['buy bread and milk', ['buy bread and milk']],
 ]
 for (const [text, want] of THINGS) eq('things ' + JSON.stringify(text), planThings(text), want)
 
@@ -134,6 +145,10 @@ eq('sentence plan', day.map(i => pick(i, ['title', 'at', 'part'])), [
   { title: 'Go for a run', at: null, part: 'evening' },
 ])
 eq('after puts the other thing first', parseDayPlan('call mum after I finish the report', { now }).map(i => i.title), ['Finish the report', 'Call mum'])
+eq('one task with a bare time stays one thing', parseDayPlan('Call mum before 9', { now }).length, 1)
+eq('till lunch and gym', parseDayPlan('report till lunch and gym', { now }).map(i => pick(i, ['title', 'part', 'till'])), [
+  { title: 'Report', part: 'morning', till: '12:00' }, { title: 'Gym', part: null, till: null },
+])
 eq('before keeps a time on its thing', parseDayPlan('answer emails before the meeting at 10', { now }).map(i => [i.title, i.at ?? null]), [['Answer emails', null], ['Meeting', '10:00']])
 
 console.log(`\n${pass} passed, ${fail} failed`)

@@ -58,7 +58,7 @@ await run('good reply becomes the plan', GOOD, { map: true, keys, value: [
 await run('junk falls back', 'I am a helpful assistant.', null)
 await run('partial falls back', 'Finish the report | 08:30 | 180\nGo for a', null)
 await run('a dropped thing falls back', 'Finish the report | 08:30 | 180\nCall mum | 18:00 | 15', null)
-await run('overlapping times fall back', 'Finish the report | 08:30 | 180\nGo for a run | 09:00 | 45\nCall mum | 18:00 | 15', null)
+await run('overlapping times fall back', 'Finish the report | 08:30 | 180\nGo for a run | 17:50 | 45\nCall mum | 18:00 | 15', null)
 await run('an error falls back', async () => { throw new Error('busy') }, null)
 let stopped = false
 await run('slow falls back', () => new Promise(r => setTimeout(() => r(GOOD), 200)), null, { timeout: 50, stop: () => { stopped = true } })
@@ -69,6 +69,12 @@ await run('a time typed by you wins', 'Finish the report | 08:30 | 180\nGo for a
 await run('a time already gone today becomes its part', 'Finish the report | 07:00 | 60\nGo for a run | evening | 45\nCall mum | 18:00 | 15', { map: true, keys: ['title', 'at', 'part'], value: [
   { title: 'Finish the report', at: null, part: 'morning' }, { title: 'Go for a run', at: null, part: 'evening' }, { title: 'Call mum', at: '18:00', part: null },
 ] })
+await run('a part you typed wins over a model time outside it', 'Finish the report | morning | 60\nRun | 07:00 | 30', { map: true, keys: ['title', 'at', 'part'], value: [
+  { title: 'Finish the report', at: null, part: 'morning' }, { title: 'Run', at: null, part: 'evening' },
+] }, { text: 'finish the report before lunch and run after work', now: new Date(2026, 11, 7, 6, 0) })
+await run('a model time inside your part is kept', 'Finish the report | 09:00 | 60\nRun | 18:30 | 30', { map: true, keys: ['title', 'at', 'part'], value: [
+  { title: 'Finish the report', at: '09:00', part: null }, { title: 'Run', at: '18:30', part: null },
+] }, { text: 'finish the report before lunch and run after work' })
 await run('tags and dates carry over from your words', 'Report | morning | 60\nDentist | 15:00 | 30', { map: true, keys: ['title', 'tags', 'due', 'urgent'], value: [
   { title: 'Report', tags: ['work'], due: null, urgent: true }, { title: 'Dentist', tags: [], due: '2026-12-11', urgent: false },
 ] }, { text: 'report !! #work, dentist friday 3pm' })

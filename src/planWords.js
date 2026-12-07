@@ -3,6 +3,7 @@
 // junk, partial, invented, overlapping or slow reply is dropped, and the rule plan stays.
 import { parseDayPlan, parseItem, matchTask } from './dayPlanParse.js'
 import { dateOf, dayFor, keyOf, plusDays } from './taskDates.js'
+import { PARTS as WINDOW } from './dumpPlan.js'
 
 const pad = n => String(n).padStart(2, '0')
 const toMin = hm => { const [h, m] = hm.split(':').map(Number); return h * 60 + m }
@@ -98,7 +99,9 @@ export async function aiItems(text, { generate, now = new Date(), day = keyOf(no
   const nowMin = day === keyOf(now) ? now.getHours() * 60 + now.getMinutes() : -1, used = new Set()
   const out = pairs.map(([l, r], i) => {
     let at = r.at, part = r.part
-    if (!at && l.at && ((r.due && r.due !== day) || toMin(l.at) >= nowMin)) { at = l.at; part = null }
+    // the model's time only lands inside a part of the day you typed ("before lunch" is never 07:00)
+    const fits = l.at && (!r.part || (toMin(l.at) >= WINDOW[r.part][0] * 60 && toMin(l.at) < WINDOW[r.part][1] * 60))
+    if (!at && fits && ((r.due && r.due !== day) || toMin(l.at) >= nowMin)) { at = l.at; part = null }
     else if (!at && l.at) part = part ?? partOf(toMin(l.at))
     else if (!at) part = part ?? l.part
     const it = { ...r, key: 'a' + i, title: parseItem(l.title, now).title || r.title, at, part, dur: r.dur ?? l.dur }
