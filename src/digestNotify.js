@@ -30,7 +30,7 @@ const registerTypes = ln => (typesReady ??= ln.registerActionTypes({ types: [BRI
 
 async function sync(input) {
   const ln = await LN()
-  await ln.cancel({ notifications: IDS })
+  await ln.cancel({ notifications: [...IDS, { id: 4101 }] }) // 4101: the old daily reminder (removed in 2.8.0), so an upgraded phone stops getting it
   const plan = digestPlan(input)
   if (!plan.length || (await ln.checkPermissions())?.display !== 'granted') return
   await registerTypes(ln)

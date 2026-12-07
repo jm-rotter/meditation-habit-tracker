@@ -213,7 +213,7 @@ export function DataProvider({ children }) {
         if (!d || typeof d !== 'object') throw new Error('Invalid file')
         for (const k of Object.keys(STORES)) if (d[k] !== undefined) st['set' + k[0].toUpperCase() + k.slice(1)](d[k])
       },
-      resetAll: () => { for (const [k, [, def]] of Object.entries(STORES)) st['set' + k[0].toUpperCase() + k.slice(1)](def); for (const k of ['ch.time', 'ch.plans']) localStorage.removeItem(k) }, // removed stores' data goes too
+      resetAll: () => { for (const [k, [, def]] of Object.entries(STORES)) st['set' + k[0].toUpperCase() + k.slice(1)](def); for (const k of ['ch.time', 'ch.plans', 'ch.briefReply', 'ch.lastBackup']) localStorage.removeItem(k) }, // removed stores' data and app keys go too
     }
     // st values change whenever any store changes; setters are stable
   }, [settings, sessions, moods, moodTags, habits, tasks, phone, focus, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals, autoLog]) // eslint-disable-line react-hooks/exhaustive-deps
