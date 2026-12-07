@@ -22,7 +22,7 @@ import { autoLabel } from './habitInfer.js'
 import IdeaCard from './InferCard.jsx'
 const APPY = k => k === 'app' || k === 'limit'
 
-function HabitSheet({ habit, onClose }) {
+export function HabitSheet({ habit, onClose }) {
   const { addHabit, updateHabit, removeHabit, restoreHabit, habits, settings, phone } = useData()
   const { toast } = useUX()
   const [part, setPart] = useState(habit?.part || null) // null: inferred from reminder, tracking or name

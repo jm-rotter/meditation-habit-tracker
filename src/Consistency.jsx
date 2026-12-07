@@ -1,23 +1,37 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useData } from './data.jsx'
 import { Empty, Segmented, Sheet } from './ui.jsx'
-import { consistencyRows, sortRows, summarize, weekStrip, lastCells } from './consistency.js'
+import { consistencyRows, sortRows, summarize, weekStrip, heatCells, yearCells, steadyWeeks, dayLine } from './consistency.js'
 import { weekStartOf } from './habitStats.js'
-import { dayKey, fmtMin, parseKey } from './store.js'
+import { dayKey, fmtMin } from './store.js'
+import YearGrid from './YearGrid.jsx'
+import { HabitSheet } from './Habits.jsx'
 
 const RANGES = { '7 days': 7, '30 days': 30, '90 days': 90 }
 const ARROW = { up: ['↑', 'up on the period before'], down: ['↓', 'down on the period before'], flat: ['→', 'steady against the period before'] }
 const shade = v => ({ '--s': v == null ? 0 : Math.max(0.12, v) })
 
-function Heat({ r, weekStart }) {
-  // 13 columns of weeks, first weekday on top, ending with this week
-  const cells = lastCells(r, 91)
-  const lead = (parseKey(cells[0].k).getDay() - weekStart + 7) % 7
-  const pad = Array.from({ length: lead }, (_, i) => ({ k: `p${i}`, d: 0, pad: true }))
+/** the whole year of habits, one square a day, shaded by the share of due habits done */
+function Year() {
+  const d = useData()
+  const [pick, setPick] = useState(null)
+  const [adding, setAdding] = useState(false)
+  const today = dayKey(), weekStart = weekStartOf(d.settings)
+  const cells = useMemo(() => yearCells({ habits: d.habits, habitDone: d.habitDone, today, weekStart }), [d.habits, d.habitDone, today, weekStart])
+  const byKey = useMemo(() => new Map(cells.map(c => [c.k, c])), [cells])
+  const line = k => dayLine(k, { score: byKey.get(k)?.due ? byKey.get(k) : null, focus: d.focusByDay[k], mood: d.moods[k] })
+  const { steady, of } = steadyWeeks(cells)
   return (
-    <div className="cs-heat" role="img" aria-label={`${r.name}, last 90 days`}>
-      {[...pad, ...cells].map(c => <i key={c.k} className={c.pad ? 'pad' : c.d > 0 ? 'on' : ''} style={c.d > 0 ? shade(c.h / c.d) : undefined} title={c.pad ? undefined : c.k} />)}
-    </div>
+    <>
+      <h2 className="section">Your year</h2>
+      {d.habits.length ? <div className="card cy-card">
+        <YearGrid cells={cells} weekStart={weekStart} label="Habits done each day, last 12 months" labelOf={c => line(c.k)} picked={pick} onPick={setPick} />
+        {pick && <p className="cy-day small" aria-live="polite">{line(pick)}</p>}
+        <p className="muted small">{of ? `Steady weeks: ${steady} of the last ${of}` : 'Steady weeks show here after your first full week.'}</p>
+      </div> : <div className="card cy-card"><Empty emoji="🌱" title="Your year starts with one habit" text="Each day here fills in as you tick your habits."
+        action={<button type="button" className="primary" onClick={() => setAdding(true)}>Add a habit</button>} /></div>}
+      {adding && <HabitSheet habit={null} onClose={() => setAdding(false)} />}
+    </>
   )
 }
 
@@ -51,9 +65,9 @@ function Rows({ focusId }) {
               <button type="button" className="cs-main" aria-expanded={on} onClick={() => setOpen(on ? null : r.id)}>
                 <span className="cs-name">{r.name}</span>
                 <span className="cs-strip" aria-hidden="true">{strip.map((v, i) => <i key={i} className={v == null ? '' : 'on'} style={shade(v)} />)}</span>
-                <span className="cs-pct"><b>{s.pct == null ? '–' : `${Math.round(s.pct)}%`}</b>{arrow && <em className={`cs-${s.trend}`} role="img" aria-label={why}>{arrow}</em>}</span>
+                <span className="cs-pct"><b className={s.fresh ? 'cs-new' : undefined}>{s.fresh ? 'New' : s.pct == null ? '–' : `${Math.round(s.pct)}%`}</b>{arrow && <em className={`cs-${s.trend}`} role="img" aria-label={why}>{arrow}</em>}</span>
               </button>
-              {on && <Heat r={r} weekStart={weekStart} />}
+              {on && <div className="cs-heat"><YearGrid cells={heatCells(r, weekStart)} weekStart={weekStart} size={18} label={`${r.name}, last 13 weeks`} /></div>}
             </div>
           )
         })}
@@ -62,12 +76,12 @@ function Rows({ focusId }) {
           <div className="cs-row"><div className="cs-main cs-total"><span className="cs-name">Sessions</span><b>{sessions.length}</b></div></div>
         </>}
       </div>
-      {rows.length > 0 && <p className="muted small">Squares are the last 12 weeks, darker is steadier. Tap a row for 90 days. Rest days and paused habits are left out.</p>}
+      {rows.length > 0 && <p className="muted small">Squares are the last 12 weeks, darker is steadier. Tap a row for 13 weeks. Rest days and paused habits are left out.</p>}
     </>
   )
 }
 
-export default function Consistency() { return <Rows /> }
+export default function Consistency() { return <><Year /><Rows /></> }
 
 /** opened from a habit's detail, with that habit's heatmap already showing */
 export function ConsistencySheet({ habitId, onClose }) {

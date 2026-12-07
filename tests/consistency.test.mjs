@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { consistencyRows, summarize, weekStrip, sortRows } from '../src/consistency.js'
+import { consistencyRows, summarize, weekStrip, sortRows, dayScore, yearCells, steadyWeeks, heatCells, dayLine } from '../src/consistency.js'
 
 const today = '2026-12-06' // Sunday
 const keys = (from, n) => Array.from({ length: n }, (_, i) => { const d = new Date(2026, 11, 6 - from - i); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
@@ -62,9 +62,10 @@ t('weekly-count habit missing target counts the shortfall', () => {
 })
 
 t('days before a habit existed do not count', () => {
-  const h = mk({}, ['2026-12-05', '2026-12-06'], '2026-12-05')
-  const s = summarize(run({ habits: [h] })[0], 30)
-  assert.equal(s.pct, 100)
+  const h = mk({}, ['2026-12-05', '2026-12-06'], '2026-11-25')
+  const r = run({ habits: [h] })[0]
+  assert.equal(r.cells.filter(c => c.d > 0).length, 12)
+  assert.equal(r.start, '2026-11-25')
 })
 
 t('sleep rows: hours target and bedtime need data', () => {
@@ -84,7 +85,8 @@ t('mood, focus, tasks, journal rows only appear with data', () => {
 })
 
 t('phone under limit uses complete days only', () => {
-  const phoneDays = { '2026-12-05': { available: true, totalMs: 60 * 6e4 }, '2026-12-04': { available: true, totalMs: 300 * 6e4 }, '2026-12-06': { available: true, partial: true, totalMs: 999 * 6e4 } }
+  const phoneDays = { '2026-12-06': { available: true, partial: true, totalMs: 999 * 6e4 } }
+  keys(1, 10).forEach((k, i) => { phoneDays[k] = { available: true, totalMs: (i % 2 ? 300 : 60) * 6e4 } })
   const r = run({ phoneDays }).find(x => x.id === 'phone')
   assert.equal(Math.round(summarize(r, 30).pct), 50)
   assert.equal(run({ phoneDays, settings: { screenGoal: 0 } }).some(x => x.id === 'phone'), false)
@@ -101,5 +103,89 @@ t('sortRows puts steadiest first', () => {
   const a = mk({ id: 'a', name: 'A' }, keys(0, 5)), b = mk({ id: 'b', name: 'B' }, keys(0, 30))
   const rows = sortRows(run({ habits: [a, b] }), 30)
   assert.equal(rows[0].name, 'B')
+})
+
+t('a row with fewer than 7 tracked days in the range is new: pct null, sorted after rows with data', () => {
+  const rows = run({ habits: [mk({ id: 'a', name: 'A' }, keys(0, 3))], tasks: [{ done: true, doneAt: new Date(2026, 11, 6, 9).getTime() }] })
+  const tasks = rows.find(r => r.id === 'tasks')
+  assert.equal(summarize(tasks, 30).pct, null)
+  assert.equal(summarize(tasks, 30).fresh, true)
+  assert.equal(summarize(tasks, 30).trend, null)
+  assert.equal(sortRows(rows, 30)[0].id, 'a')
+  const s7 = summarize(rows.find(r => r.id === 'a'), 7)
+  assert.equal(Math.round(s7.pct), 43)
+})
+
+t('a row with old data but nothing due in the range is not new', () => {
+  const r = run({ journal: [{ date: '2026-10-01' }] })[0]
+  const s = summarize(r, 7)
+  assert.equal(s.pct, 0)
+  assert.equal(s.fresh, false)
+})
+
+// --- year grid ---
+const two = [mk({ id: 'a', name: 'A' }, ['2026-12-01', '2026-12-02']), mk({ id: 'b', name: 'B' }, ['2026-12-01'])]
+const done = (h, k) => !!h.done[k]
+const opts = { weekStart: 1, today }
+
+t('dayScore counts due habits and how many were done', () => {
+  assert.deepEqual(dayScore(two, done, '2026-12-01', opts), { h: 2, d: 2, done: 2, due: 2 })
+  assert.deepEqual(dayScore(two, done, '2026-12-02', opts), { h: 1, d: 2, done: 1, due: 2 })
+})
+
+t('dayScore leaves out rest days and paused habits', () => {
+  const rest = mk({ id: 'r', skip: { '2026-12-03': true } }, [])
+  const paused = mk({ id: 'p', pausedFrom: '2026-12-02', pausedUntil: '2026-12-04' }, [])
+  const s = dayScore([...two, rest, paused], done, '2026-12-03', opts)
+  assert.equal(s.due, 2)
+  assert.equal(dayScore([...two, rest, paused], done, '2026-12-05', opts).due, 4)
+})
+
+t('dayScore is null when nothing is due', () => {
+  const mwf = mk({ schedule: { type: 'days', days: [1, 3, 5] } }, [])
+  assert.equal(dayScore([mwf], done, '2026-12-01', opts), null) // Tuesday
+  assert.equal(dayScore(two, done, '2025-12-01', opts), null) // before the habits existed
+  assert.equal(dayScore([], done, '2026-12-01', opts), null)
+})
+
+t('yearCells: 53 weeks from the week start, ending with this week, future days empty', () => {
+  const cells = yearCells({ habits: two, habitDone: done, today: '2026-12-02', weekStart: 1 })
+  assert.equal(cells.length, 371)
+  assert.equal(new Date(cells[0].k + 'T00:00').getDay(), 1)
+  assert.equal(cells.at(-1).k, '2026-12-06')
+  assert.equal(cells.find(c => c.k === '2026-12-02').s, 0.5)
+  assert.equal(cells.find(c => c.k === '2026-12-03').future, true)
+  assert.equal(cells.find(c => c.k === '2026-12-03').s, null)
+  assert.equal(cells.find(c => c.k === '2025-12-10').s, null)
+  const sun = yearCells({ habits: [], habitDone: done, today: '2026-12-06', weekStart: 0 })
+  assert.equal(sun[0].k.length, 10); assert.equal(new Date(sun[0].k + 'T00:00').getDay(), 0); assert.equal(sun.at(-1).k, '2026-12-12')
+})
+
+t('steadyWeeks: full weeks at 80% or more, weeks with nothing due and this week left out', () => {
+  // daily habit since Nov 2 (Mon); done every day Nov 2-8, 6 of 7 Nov 9-15, 4 of 7 Nov 16-22, all of Nov 23-29, nothing this week
+  const ks = [...keys(28, 7), ...keys(21, 7).slice(1), ...keys(14, 7).slice(3), ...keys(7, 7)]
+  const h = mk({ created: '2026-11-02' }, ks)
+  const cells = yearCells({ habits: [h], habitDone: done, today: '2026-12-02', weekStart: 1 })
+  assert.deepEqual(steadyWeeks(cells), { steady: 3, of: 4 })
+  assert.deepEqual(steadyWeeks(cells, 2), { steady: 1, of: 2 })
+  assert.deepEqual(steadyWeeks(yearCells({ habits: [], habitDone: done, today, weekStart: 1 })), { steady: 0, of: 0 })
+})
+
+t('heatCells: 13 aligned weeks of one row ending with this week, shaded by its share', () => {
+  const r = run({ habits: [mk({}, ['2026-12-01'], '2026-11-01')], today: '2026-12-02' })[0]
+  const c = heatCells(r, 1)
+  assert.equal(c.length, 91)
+  assert.equal(new Date(c[0].k + 'T00:00').getDay(), 1)
+  assert.equal(c.find(x => x.k === '2026-12-01').s, 1)
+  assert.equal(c.find(x => x.k === '2026-11-30').s, 0)
+  assert.equal(c.find(x => x.k === '2026-10-20').s, null)
+  assert.equal(c.at(-1).k, '2026-12-06'); assert.equal(c.at(-1).future, true)
+})
+
+t('dayLine: date, habits, focus and mood in one line', () => {
+  assert.equal(dayLine('2026-11-03', { score: { done: 5, due: 6 }, focus: 40, mood: 4 }), 'Tue, Nov 3 · 5 of 6 habits · 40m focus · mood Good')
+  assert.equal(dayLine('2026-11-03', { score: { done: 1, due: 1 } }), 'Tue, Nov 3 · 1 of 1 habit')
+  assert.equal(dayLine('2026-11-03', {}), 'Tue, Nov 3 · Nothing due')
+  assert.equal(dayLine('2026-11-03', { focus: 90 }), 'Tue, Nov 3 · 1h 30m focus')
 })
 console.log(`${n} passed`)
