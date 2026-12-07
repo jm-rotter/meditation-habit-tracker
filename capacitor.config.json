@@ -1,6 +1,6 @@
 {
   "appId": "com.jmrotter.calmhabits",
-  "appName": "Calm Habits",
+  "appName": "Daylily",
   "webDir": "dist",
   "android": { "backgroundColor": "#141a3a" }
 }

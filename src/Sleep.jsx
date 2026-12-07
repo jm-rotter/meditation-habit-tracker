@@ -17,7 +17,7 @@ function BedNudge() {
   const sug = suggestBedtime(sleep, goal), bed = bedOf(cfg, sleep, goal)
   const set = patch => updateSettings({ bedNudge: { ...cfg, ...patch } })
   const toggle = async on => {
-    if (on && !(await syncBedtimeNudge({ sleepTarget: goal, bedNudge: { ...cfg, on } }, sleep))) { toast('Allow notifications for Calm Habits to get the nudge'); return }
+    if (on && !(await syncBedtimeNudge({ sleepTarget: goal, bedNudge: { ...cfg, on } }, sleep))) { toast('Allow notifications for Daylily to get the nudge'); return }
     set({ on })
   }
   return (

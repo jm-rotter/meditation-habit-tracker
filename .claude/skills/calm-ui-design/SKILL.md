@@ -1,12 +1,12 @@
 ---
 name: calm-ui-design
-description: Use when building or changing any screen, sheet, card or copy in Calm Habits: work inside the app's existing calm design system, design the empty/error states, write plain user-facing copy, and critique your own screenshots before calling UI done.
+description: Use when building or changing any screen, sheet, card or copy in Daylily: work inside the app's existing calm design system, design the empty/error states, write plain user-facing copy, and critique your own screenshots before calling UI done.
 license: Apache-2.0 (adapted; see LICENSE.txt)
 ---
 
 # Calm UI design
 
-Calm Habits already has a visual identity, so your job is to **extend it, not reinvent it**. A new screen should look like it was always there.
+Daylily already has a visual identity, so your job is to **extend it, not reinvent it**. A new screen should look like it was always there.
 
 ## Work inside the system
 - All styling lives in `src/index.css`: CSS variables, a dark and a light theme (`:root[data-theme='light']`). Reuse existing classes (`card`, `list-card`, `row-item`, `chip`, `small-chip`, `primary`, `ghost`, `glass-btn`, `section`, `muted`, `small`, `plan-row`, `stat-tile`, …) and UI kit components (`ui.jsx`: Sheet, Chips, Segmented, Toggle, Empty; `ux.jsx`: toast with Undo, haptic, useBack; `Icon.jsx`) before writing anything new.

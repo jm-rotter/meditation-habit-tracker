@@ -8,7 +8,7 @@ skills:
   - calm-ui-design
   - verification-before-completion
 ---
-You review one branch of Calm Habits. You did not write it, so don't trust its report. Read `CLAUDE.md` and the feature's row in `PLAN.md`, then `git diff <base>...<branch>`, where `<base>` is the base branch your prompt names (`agents/integration` in team runs, otherwise `main`).
+You review one branch of Daylily. You did not write it, so don't trust its report. Read `CLAUDE.md` and the feature's row in `PLAN.md`, then `git diff <base>...<branch>`, where `<base>` is the base branch your prompt names (`agents/integration` in team runs, otherwise `main`).
 
 Check, in order:
 1. **Correctness:** does it meet each acceptance criterion? Trace the code paths; try edge cases mentally and, where cheap, with a quick Node script in a temp dir (never in the repo).

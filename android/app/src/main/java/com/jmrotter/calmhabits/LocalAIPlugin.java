@@ -138,7 +138,7 @@ public class LocalAIPlugin extends Plugin {
         if (old >= 0) dm.remove(old);
         boolean wifiOnly = Boolean.TRUE.equals(call.getBoolean("wifiOnly", true));
         DownloadManager.Request req = new DownloadManager.Request(Uri.parse(MODEL_URL))
-                .setTitle("Calm Habits AI coach")
+                .setTitle("Daylily AI coach")
                 .setDescription("On-device model · " + MODEL_NAME)
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
                 .setAllowedOverMetered(!wifiOnly)

@@ -1,6 +1,6 @@
 ---
 name: review-calibration
-description: Use when reviewing a Calm Habits feature branch: how to judge against the spec, grade severity consistently, and report findings that a builder can act on in one pass.
+description: Use when reviewing a Daylily feature branch: how to judge against the spec, grade severity consistently, and report findings that a builder can act on in one pass.
 ---
 
 # Review calibration

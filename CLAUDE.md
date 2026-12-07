@@ -1,4 +1,4 @@
-# Calm Habits: project brief for Claude (and every agent)
+# Daylily: project brief for Claude (and every agent)
 
 A free, private, offline-first productivity + wellbeing app: tasks, habits, focus timer, meditation,
 journal, phone-use insights and an on-device AI coach. React 19 + Vite web app (PWA on GitHub Pages)

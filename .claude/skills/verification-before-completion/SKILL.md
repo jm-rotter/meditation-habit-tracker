@@ -119,7 +119,7 @@ Skip any step = lying, not verifying
 - Implications of success
 - ANY communication suggesting completion/correctness
 
-## In this project (Calm Habits)
+## In this project (Daylily)
 - The proof for "done" is `scripts/check.sh` (lint + unit tests + build + UI smoke test). `--fast` proves logic and build only; it does NOT prove the UI.
 - Always run the full gate on your own ports (`SCREENS_PORT=… SCREENS_CDP=… scripts/check.sh`). Screenshots older than your last commit, or rendered from a preview another agent started, prove nothing: check the `.screens/*.png` timestamps.
 - Android/Java claims need a CI run id; on this machine Java does not compile.

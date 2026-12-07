@@ -200,7 +200,7 @@ You understand 1,2,3,6. Unclear on 4,5.
 ✅ "Understand 1,2,3,6. Need clarification on 4 and 5 before implementing."
 ```
 
-## In this project (Calm Habits)
+## In this project (Daylily)
 Reviewers here are other agents. You cannot ask them questions mid-task: when a finding is unclear or wrong, do not guess. Fix what you can verify, and explain each declined finding in your report with evidence (file:line, test output, screenshot path) so the merger can rule on it.
 
 ---

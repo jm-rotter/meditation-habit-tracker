@@ -20,7 +20,7 @@ export default defineConfig({
       },
       includeAssets: ['favicon.png', 'voice/manifest.json'],
       manifest: {
-        name: 'Calm Habits',
+        name: 'Daylily',
         short_name: 'Calm',
         description: 'Guided meditation and habit building',
         theme_color: '#141a3a',
