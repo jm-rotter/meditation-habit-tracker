@@ -15,12 +15,24 @@ const PREFIX = /^\s*(?:(?:[-*+•–]|\d{1,3}[.)])(?=\s|$)\s*)?(?:\[([ xX]?)\](?
 const SEP = /\s*;\s*|,(?!\d)\s*|\s+(?:and\s+)?(?:then|after that|followed by)\s+/i
 const LEAD = /^(?:(?:and|then|also|next|after that|finally)\b[\s,]*)+/i
 const words = s => s.trim().split(/\s+/).filter(Boolean).length
+// words that only say how sure someone is ("maybe", "at some point"), stripped anywhere
+const ANY = '(?:maybe|perhaps|probably|hopefully|sometime|at some point|if i can|if possible|if i have time)'
+// how people start a sentence about their day ("I need to", "I'd like to", "try to", "remember to"), stripped from the front
+const LEADING = "(?:(?:and|then|also|next|after that|finally|so|ok|okay|well)\\b[\\s,]*|i\\s+(?:really\\s+)?(?:need|want|have|should|must|will|gotta|got|ought)(?:\\s+to)?\\b\\s*|i(?:'d|\\s+would)\\s+(?:like|love)\\s+to\\s+|i'll\\s+|i'm\\s+going\\s+to\\s+|i\\s+(?:can|could|might|may)\\s+|(?:need|want|have|got)\\s+to\\s+|gotta\\s+|try\\s+(?:and|to)\\s+|(?:remember|don't\\s+forget)\\s+to\\s+|i\\s+)"
+// verbs that make one word a thing of its own ("and run") or share an object ("read and reply to emails")
+const VERB = new Set('run jog walk swim cycle bike ride read write call email text phone cook clean tidy wash shop pay buy fix finish review reply answer study stretch meditate nap rest pack plan practise practice train sleep work'.split(' '))
 
-/** "and" splits two things ("gym and groceries", "call mum and email Sam"), not "buy salt and pepper" */
+/** "and" splits two things ("gym and groceries", "call mum and email Sam", "finish the report and run"), not
+ *  "buy salt and pepper", "meeting with Sam and Alex at 2" or "read and reply to emails" */
 function splitAnd(part) {
   const out = []
   for (const p of part.split(/\s+and\s+/i)) {
-    if (out.length && words(p) === 1 && words(out[out.length - 1]) > 1) out[out.length - 1] += ' and ' + p
+    const prev = out[out.length - 1], first = p.trim().split(/\s+/)[0].toLowerCase()
+    const core = prev != null && parseItem(p)
+    const name = /\p{Lu}\p{Ll}*$/u.test(prev ?? '') && /^\p{Lu}/u.test(p.trim()) && !VERB.has(first) // "Sam and Alex"
+    const join = prev != null && ((words(prev) === 1 && VERB.has(prev.trim().toLowerCase()) && VERB.has(first)) || (words(prev) > 1 && name) ||
+      (words(prev) > 1 && words(core.title) === 1 && !VERB.has(core.title.toLowerCase()) && !core.part && !rx(`${B}${ANY}${E}`).test(p) && !rx(`^${LEADING}`).test(p)))
+    if (join) out[out.length - 1] += ' and ' + p
     else out.push(p)
   }
   return out
@@ -44,13 +56,29 @@ export function splitPlan(text, max = 30) {
   return out
 }
 
+// "before/after" joins two things when what follows is a thing, not a time, a day or a part of the day
+const NOT_THING = /^(?:it|it's|he|she|they|we|you|that|this|then|there|everyone|anyone|someone|the\s+(?:sun|rain|shops?\s+close))\b|^(?!i\s)(?:\S+\s+){1,2}(?:arrives?|comes?|leaves?|wakes?|starts?|ends?|begins?|closes?|opens?|goes|gets?\s+(?:home|back|here)|is|are|finishes|returns?)\b/i
+const isThing = (w, tail) => !rx(`^(?:${PARTS.map(p => p[1]).join('|')})${E}`).test(`${w} ${tail}`) && !NOT_THING.test(tail) && !!parseItem(tail).title
+
+/** splitPlan, plus "answer emails before the meeting" -> two things and "call mum after the gym" -> gym first */
+export function planThings(text, max = 30) {
+  const out = []
+  for (const line of splitPlan(text, max)) {
+    const m = [...line.matchAll(/\s+(before|after)\s+/gi)].find(m => m.index > 0 && isThing(m[1], line.slice(m.index + m[0].length)))
+    if (!m) { out.push(line); continue }
+    const a = line.slice(0, m.index), b = line.slice(m.index + m[0].length)
+    out.push(...(m[1].toLowerCase() === 'before' ? [a, b] : [b, a]))
+  }
+  return out.slice(0, max)
+}
+
 const PARTS = [
-  ['first', 'first thing(?: in the morning)?|as soon as i wake(?: up)?|when i wake(?: up)?'],
-  ['afternoon', '(?:after|post)[\\s-]lunch|(?:in the |this )?afternoon'],
-  ['morning', 'before lunch|(?:in the |this |tomorrow )?morning'],
+  ['first', 'first thing(?: in the morning)?|as soon as i wake(?: up)?|when i wake(?: up)?|before (?:work|breakfast)'],
+  ['afternoon', '(?:after|post)[\\s-](?:lunch|school)|(?:in the |this )?afternoon'],
+  ['morning', 'before lunch|after breakfast|(?:in the |this |tomorrow )?morning'],
   ['lunch', '(?:at |over )?lunch ?time|at lunch'],
   ['bed', 'before (?:bed(?:time)?|sleep|sleeping)|at bedtime'],
-  ['evening', '(?:in the |this )?evening|tonight|after (?:dinner|work)'],
+  ['evening', '(?:in the |this )?evening|tonight|after (?:dinner|work)|before dinner'],
 ]
 const LATE = new Set(['afternoon', 'evening', 'bed'])
 // a bare "at 7": 7-11 am, 12 noon, 1-6 pm; later in the day once a part says so ("at 7 in the evening")
@@ -67,11 +95,16 @@ const DURS = [
   [`${B}(?:for\\s+)?(?:a\\s+)?couple(?:\\s+of)?\\s+hours${E}`, () => 120],
 ]
 
-/** one thing: { title, at?: 'HH:MM', dur?: minutes, part?, due? (another day), tags, urgent, important, repeat } */
+/** one thing: { title, at?: 'HH:MM', dur?: minutes, part?, till?: 'HH:MM', due? (another day), tags, urgent, important, repeat } */
 export function parseItem(text, now = new Date()) {
-  let s = ' ' + String(text ?? '').replace(/\s+/g, ' ') + ' '
+  let s = ' ' + String(text ?? '').replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ') + ' '
   const cut = (m) => { s = s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length) }
-  let at = null, dur = null, part = null, bare = null
+  let at = null, dur = null, part = null, bare = null, till = null
+  s = s.replace(rx(`${B}${ANY}${E}`, 'giu'), ' ')
+
+  // "report till lunch", "slides until 3": an end time (lunch and noon also mean the morning)
+  const tl = s.match(rx(`${B}(?:till|until|til|'til|up to)\\s+(?:(lunch(?:\\s?time)?|noon|midday)|(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?)${E}`))
+  if (tl) { cut(tl); till = tl[1] ? [12, 0] : [to24(+tl[2], tl[4]), +(tl[3] || 0), +tl[2]] }
 
   // ranges first: "9-11", "9:30–10:15", "from 1 to 2:30pm"
   const T = '(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?'
@@ -95,16 +128,20 @@ export function parseItem(text, now = new Date()) {
   }
   for (const [name, src] of PARTS) { const m = s.match(rx(`${B}(?:${src})${E}`)); if (m) { part = name; cut(m); break } }
   if (bare && bare[0] <= 23) at = hm(bare[0] > 12 ? bare[0] : bareHour(bare[0], part), bare[1])
+  if (till) {
+    const [h, m, raw] = till, end = h ?? bareHour(raw, part)
+    if (end <= 23) till = hm(end, m); else till = null
+    if (till === '12:00' && !part && !at) part = 'morning'
+  }
 
-  s = s.replace(/\s+/g, ' ').trim().replace(LEAD, '')
-    .replace(/^(?:i\s+(?:need|want|have|should|must|will|gotta)\s+(?:to\s+)?|i'll\s+|(?:need|want|have)\s+to\s+|gotta\s+)/i, '')
+  s = s.replace(/\s+/g, ' ').trim().replace(rx(`^${LEADING}+`), '').replace(/^(?:a|an|the)\s+/i, '')
   const t = buildTask(s, { skip: ['time'] }, now)
-  let title = t.title.replace(/(?:\s+(?:at|for|in|on|by|from|to|the|then|and|this))+$/i, '').trim()
+  let title = t.title.replace(/[\s,;:.]+$/, '').replace(/(?:\s+(?:at|for|in|on|by|from|to|the|then|and|this|before|after|till|until))+$/i, '').trim()
   if (/^on\s/i.test(title)) title = 'Work ' + title
   title = title.replace(/^of\s+/i, '')
   title = title.charAt(0).toUpperCase() + title.slice(1)
   const due = t.due && t.due !== keyOf(now) ? t.due : null
-  return { title, at, dur, part, due, tags: t.tags, urgent: t.urgent, important: t.important, repeat: t.repeat }
+  return { title, at, dur, part, ...(till ? { till } : {}), due, tags: t.tags, urgent: t.urgent, important: t.important, repeat: t.repeat }
 }
 
 const STOP = new Set(['the', 'a', 'an', 'my', 'to', 'on', 'for', 'with', 'of', 'and', 'do', 'work', 'some', 'go', 'get', 'at', 'in', 'up', 'finish'])
@@ -136,7 +173,7 @@ export function matchTask(title, tasks = [], used = new Set()) {
 /** the whole day: [{ key, title, at, dur, part, due, tags, urgent, important, repeat, taskId? }], typed order */
 export function parseDayPlan(text, { tasks = [], now = new Date() } = {}) {
   const used = new Set(), out = []
-  splitPlan(text).forEach((line, i) => {
+  planThings(text).forEach((line, i) => {
     const it = parseItem(line, now)
     if (!it.title) return
     const t = matchTask(it.title, tasks, used)

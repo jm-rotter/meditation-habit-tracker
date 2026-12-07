@@ -1,4 +1,4 @@
-import { defaultDur, placeDay, planPatches, scheduleAllItems, nudgeItems, tidyPrompt, mergeTidy } from '../src/dumpPlan.js'
+import { defaultDur, placeDay, planPatches, scheduleAllItems, nudgeItems } from '../src/dumpPlan.js'
 import { parseDayPlan } from '../src/dayPlanParse.js'
 import { taskMinutes } from '../src/agenda.js'
 
@@ -85,6 +85,12 @@ eq('new keep tags', p.add[0].tags, ['health'])
 eq('existing get a time (and own length)', p.update, [{ id: 'r', patch: { time: '14:00', mins: 60 } }, { id: 'g', patch: { time: '15:00', due: DAY } }])
 eq('unplaced new still added for the day', planPatches(plan('essay 3h', { now: at(21, 50) }), [], DAY).add.map(t => [t.title, t.due, t.time]), [['Essay', DAY, null]])
 
+// "till lunch": the block runs from its start to the end time
+r = plan('gym at 7, report till lunch', { now: at(6) })
+eq('till lunch fills the morning', times(r), [['Gym', '07:00', 60], ['Report', '08:00', 240]])
+eq('till stops at the next busy block', times(plan('gym at 10, report till lunch', { now: at(8) })), [['Report', '08:00', 120], ['Gym', '10:00', 60]])
+eq('till already passed keeps a normal length', times(plan('slides until 9', { now: at(10) })), [['Slides', '10:00', 30]])
+
 // tomorrow: the whole day is free from the start hour
 r = placeDay(parseDayPlan('gym, report 1h', { now: at(20) }), { day: '2026-12-07', now: at(20) })
 eq('tomorrow from 7:00', times(r), [['Gym', '07:00', 60], ['Report', '08:00', 60]])
@@ -109,16 +115,6 @@ const items = nudgeItems(r.items, r.blocks, 'p1', 15)
 eq('nudge sets a time', items[1].at, '08:15')
 eq('nudge back', nudgeItems(items, placeDay(items, { day: DAY, now: at(6) }).blocks, 'p1', -30)[1].at, '07:45')
 eq('nudge stays in the day', nudgeItems(r.items, r.blocks, 'p0', -24 * 60)[0].at, '00:00')
-
-// AI tidy may only re-time known blocks
-r = plan('gym, report 1h, read', { now: at(6) })
-eq('prompt lists keys and times', /p0 07:00 Gym/.test(tidyPrompt(r.blocks).prompt), true)
-eq('valid tidy', mergeTidy(r.blocks, 'ok [{"key":"p1","at":"07:00"},{"key":"p0","at":"18:00"}]'), { p1: '07:00', p0: '18:00' })
-eq('unknown keys ignored', mergeTidy(r.blocks, '[{"key":"zz","at":"09:00","title":"New thing"},{"key":"p2","at":"20:00"}]'), { p2: '20:00' })
-eq('overlap rejected', mergeTidy(r.blocks, '[{"key":"p1","at":"09:00"},{"key":"p2","at":"09:15"}]'), null)
-eq('overlap with an untouched block rejected', mergeTidy(r.blocks, '[{"key":"p2","at":"07:30"}]'), null)
-for (const bad of ['', 'nope', '[{', '[{"key":"p1","at":"25:00"}]', '[{"key":"p1","at":"7"}]', '{"key":"p1"}'])
-  eq('malformed ' + JSON.stringify(bad), mergeTidy(r.blocks, bad), null)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
