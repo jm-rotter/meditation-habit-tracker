@@ -1,24 +1,23 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useData } from './data.jsx'
 import { evaluateBadges } from './badges.js'
 import { parseKey } from './store.js'
+import { Sheet } from './ui.jsx'
 
-/** Achievements: a compact strip (recent unlocks + closest next ones) that expands to the full grid */
+/** Achievements: one row with the count; the full grid opens in a sheet (unlocked first, newest first, then the closest next ones) */
 export default function Awards() {
   const d = useData()
-  const [all, setAll] = useState(false)
-  const list = evaluateBadges(d).sort((a, b) => (b.done - a.done) || (b.done ? (b.at || '').localeCompare(a.at || '') : b.cur / b.target - a.cur / a.target))
+  const [open, setOpen] = useState(false)
+  const list = useMemo(() => evaluateBadges(d).sort((a, b) => (b.done - a.done) || (b.done ? (b.at || '').localeCompare(a.at || '') : b.cur / b.target - a.cur / a.target)), [d])
   const got = list.filter(b => b.done).length
-  const done = list.filter(b => b.done), todo = list.filter(b => !b.done)
-  // collapsed: up to two most recent unlocks, then the closest next ones (always four tiles)
-  const shown = all ? list : [...done.slice(0, Math.max(2, 4 - todo.length)), ...todo].slice(0, 4)
-  return (
-    <div className="awards">
-      <div className="section-row"><h2 className="section">Achievements <small className="muted">{got}/{list.length}</small></h2>
-        <button className="link" onClick={() => setAll(a => !a)}>{all ? 'Show less' : 'See all'}</button></div>
+  return <>
+    <button type="button" className="card rv-awards" onClick={() => setOpen(true)} aria-label={`Achievements, ${got} of ${list.length} unlocked. See all`}>
+      <span className="big-emoji" aria-hidden="true">🏅</span><b className="grow">Achievements <span className="muted">{got}/{list.length}</span></b><span className="link">See all</span>
+    </button>
+    {open && <Sheet title={`Achievements · ${got}/${list.length}`} onClose={() => setOpen(false)} tall>
       <div className="share awards-bar"><i style={{ width: `${(got / list.length) * 100}%`, background: 'linear-gradient(90deg,var(--accent),var(--accent2))' }} /></div>
       <div className="badge-grid">
-        {shown.map(b => (
+        {list.map(b => (
           <div key={b.id} className={`card badge ${b.done ? 'got' : ''}`}>
             <div className="badge-icon">{b.icon}</div>
             <b>{b.title}</b>
@@ -28,6 +27,6 @@ export default function Awards() {
           </div>
         ))}
       </div>
-    </div>
-  )
+    </Sheet>}
+  </>
 }
