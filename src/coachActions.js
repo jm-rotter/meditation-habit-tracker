@@ -9,6 +9,9 @@ import { splitPlan as splitLines } from './dayPlanParse.js'
 import { parseGoalDetailed, describeRule } from './goalParse.js'
 import { fmtDay, keyOf, repeatLabel } from './taskDates.js'
 import { clock, parseCommand } from './command.js'
+import { habitFrom, habitParse } from './habitParse.js'
+import { scheduleLabel } from './habitStats.js'
+import { PART_LABEL } from './habitGroups.js'
 
 const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : s)
 const NON_LATIN = /[Ѐ-ӿ֐-ۿ぀-ヿ㐀-鿿가-힯豈-﫿]/ // same as ai.js wrongScript
@@ -21,16 +24,10 @@ const LEAD = /^(?:remind me (?:to|that)|don'?t forget (?:to )?|i (?:need|have|mu
 const QUESTION = /\?\s*$|^(?:why|how|what|when|where|who|which|should|is|are|am|does|did|can i|could i|do i|do you)\b/i
 const CHAT = /^(?:hi|hello|hey|yo|thanks|thank you|thx|ok|okay|cool|nice|great|bye|good (?:morning|night|evening|afternoon))\b[\s!.,]*$|^(?:i feel|i'?m feeling|i am feeling|i'?m so|i am so|i'?m (?:tired|sad|stressed|anxious|bored|happy|fine)|i am (?:tired|sad|stressed|anxious|bored|happy|fine))\b/i
 
-// habits: "every day/morning", "daily", "I want to … more"
-const PART = /\b(?:every|each)\s+(morning|afternoon|evening|night)s?\b/i
+// habits: "every day/morning", "daily", "twice a week", "I want to … more"; the words themselves are read by habitParse
 const FREQ = /\b(?:every ?day|each day|daily|nightly|every (?:morning|afternoon|evening|night)s?|each (?:morning|afternoon|evening|night))\b/i
 const MORE = /^(?:i\s*(?:'d|would)\s+like|i\s+(?:want|wanna|need|plan|hope)|i'?m going|i am going)\s+to\s+(.+?)\s+more(?:\s+often)?[\s.!]*$/i
 const WANT = /^(?:i\s*(?:'d|would)\s+like to|i\s+(?:want|wanna|need|plan|hope|will) to|i'?ll|i will|i'?m going to|try to|start(?: to)?)\s+/i
-const PART_WORDS = { morning: 'in the morning', afternoon: 'in the afternoon', evening: 'in the evening', night: 'at night' }
-const ICONS = [[/meditat|breath|mindful/i, '🧘'], [/read|book/i, '📖'], [/walk|steps/i, '🚶'], [/run|jog/i, '🏃'], [/water|drink/i, '💧'],
-  [/journal|write|diary/i, '✍️'], [/stretch|yoga/i, '🤸'], [/gym|work ?out|exercise|lift|push-?ups/i, '💪'], [/sleep|bed/i, '😴'],
-  [/study|learn|practi[cs]e|language/i, '🎓'], [/floss|teeth/i, '🦷'], [/cook|vegg?|fruit|eat/i, '🥗'], [/pray|gratitude|grateful/i, '🙏']]
-const iconFor = name => ICONS.find(([re]) => re.test(name))?.[1] || '🌱'
 
 /** a task action from one line; weak when nothing beyond a title was understood */
 function taskAction(text, now, sure = false) {
@@ -43,16 +40,13 @@ function taskAction(text, now, sure = false) {
   return a
 }
 
-/** a habit action; without force the text must say how often ("every morning", "daily", "want to … more") */
-function habitAction(text, now, { force = false } = {}) {
+/** a habit action; without force the text must say how often ("every morning", "daily", "twice a week", "want to … more") */
+function habitAction(text, habits, { force = false } = {}) {
   const more = text.match(MORE)
-  if (!force && !more && !FREQ.test(text)) return null
-  const part = text.match(PART)?.[1]?.toLowerCase()
-  const s = buildTask((more ? more[1] : text).replace(PART, ' ').replace(WANT, '').replace(/\s+more(?:\s+often)?\b/i, ' '), {}, now)
-    .title.replace(FREQ, ' ').replace(/[.!?]+$/, '').replace(/\s+/g, ' ').trim()
-  if (!s || !/\p{L}/u.test(s)) return null
-  const name = cap(`${s}${part ? ` ${PART_WORDS[part]}` : ''}`).slice(0, 60)
-  return { type: 'habit', payload: { name, icon: iconFor(s), color: '#a78bfa', auto: null, schedule: { type: 'daily' } } }
+  const p = habitParse((more ? more[1] : text).replace(WANT, '').replace(/\s+more(?:\s+often)?\b/i, ' ').replace(/[.!?]+\s*$/, ''))
+  if (!force && !more && !FREQ.test(text) && p.schedule.type !== 'weekly') return null
+  if (!/\p{L}/u.test(p.name)) return null
+  return { type: 'habit', payload: habitFrom({ ...p, name: cap(p.name) }, habits) }
 }
 
 /** "less TikTok", "cut down on YouTube": a 30-minute daily limit, only for apps the goal parser recognises */
@@ -91,7 +85,7 @@ export function labelOf(a, now = new Date()) {
     const when = [p.due ? fmtDay(p.due, keyOf(now)) : '', p.time ? clock(p.time) : ''].filter(Boolean).join(' ')
     return ['Add task: ' + p.title, when, p.repeat ? repeatLabel(p.repeat) : ''].filter(Boolean).join(' · ')
   }
-  if (a.type === 'habit') return `Add habit: ${p.name} · Daily`
+  if (a.type === 'habit') return ['Add habit: ' + p.name, scheduleLabel(p), p.goal ? `${p.goal.n} ${p.goal.unit}` : '', p.remind ? clock(p.remind) : p.part ? PART_LABEL[p.part] : ''].filter(Boolean).join(' · ')
   if (a.type === 'goal') return `Add goal: ${describeRule(p.rule)}`
   if (a.type === 'edit') return p.label || ''
   return ''
@@ -110,7 +104,7 @@ export function classify(text, { apps, now = new Date(), tasks, habits, goals } 
   if (e) return [withLabel(e, now)]
   if (LEAD.test(s)) return [withLabel(taskAction(s.replace(/\?\s*$/, ''), now), now)].filter(Boolean)
   if (QUESTION.test(s)) return []
-  const a = goalAction(s, apps) || habitAction(s, now)
+  const a = goalAction(s, apps) || habitAction(s, habits)
   if (a) return [withLabel(a, now)]
   const t = taskAction(s, now)
   if (!t || (t.weak && CHAT.test(s))) return []
@@ -140,7 +134,7 @@ export function parseActions(reply, { apps, now = new Date(), tasks, habits, goa
     const text = typeof o.text === 'string' ? o.text : typeof o.title === 'string' ? o.title : ''
     if (!text.trim() || NON_LATIN.test(text)) continue
     const t = text.trim().slice(0, 200)
-    const a = o.type === 'task' ? taskAction(t, now, true) : o.type === 'habit' ? habitAction(t, now, { force: true }) : o.type === 'goal' ? goalAction(t, apps) : o.type === 'edit' ? editAction(t, { tasks, habits, goals, now }) : null
+    const a = o.type === 'task' ? taskAction(t, now, true) : o.type === 'habit' ? habitAction(t, habits, { force: true }) : o.type === 'goal' ? goalAction(t, apps) : o.type === 'edit' ? editAction(t, { tasks, habits, goals, now }) : null
     const la = withLabel(a, now)
     if (!la || seen.has(la.label.toLowerCase())) continue
     seen.add(la.label.toLowerCase()); out.push(la)

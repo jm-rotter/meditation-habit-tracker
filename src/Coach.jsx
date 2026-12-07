@@ -1,13 +1,14 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { useData } from './data.jsx'
 import { useStored } from './store.js'
-import { localAI } from './native.js'
+import { isNative, localAI } from './native.js'
 import { COACH_NAME, prompts, useLocalAI } from './ai.js'
 import { ACTION_RULES, classify, freshEdit, labelOf, parseActions, stripActions } from './coachActions.js'
 import { Toggle } from './ui.jsx'
 import { haptic, useBack, useUX } from './ux.jsx'
 import Icon from './Icon.jsx'
 import { useRunCommand } from './QuickAdd.jsx'
+import { ensureReminderPermission } from './habitReminders.js'
 
 const gb = b => `${(b / 1e9).toFixed(1)} GB`
 
@@ -129,7 +130,10 @@ export default function Coach({ onClose }) {
       const a = msg.actions[j]
       if (msg.added?.[j]) continue
       if (a.type === 'task') { const t = d.addTask(a.payload); ids[j] = t.id; undo.push(() => d.removeTask(t.id)) }
-      else if (a.type === 'habit') { const h = d.addHabit(a.payload); ids[j] = h.id; undo.push(() => d.removeHabit(h.id)) }
+      else if (a.type === 'habit') {
+        const h = d.addHabit(a.payload); ids[j] = h.id; undo.push(() => d.removeHabit(h.id))
+        if (isNative && a.payload.remind) ensureReminderPermission().then(ok => ok || toast('Notifications are off. Allow them in system settings to get reminders.', { icon: '🔕', ms: 4500 }))
+      }
       else if (a.type === 'goal') { const g = d.addGoal(a.payload); ids[j] = g.id; undo.push(() => d.removeGoal(g.id)) }
       else if (a.type === 'edit') { // read the words again against today's data; never the card's old patch
         const fresh = freshEdit(a, opts()), u = fresh && run(fresh, { quiet: true })

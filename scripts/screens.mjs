@@ -211,6 +211,12 @@ async function run(theme) {
   await tab('Habits'); await sleep(500)
   if (!(await ev(`[...document.querySelectorAll('.empty button')].some(b => b.textContent.includes('Add habit'))`))) problems.push('week: empty state missing')
   await shot('habits-week-empty')
+  // feature: q-habit-words: one line fills the sheet; chips show what was read
+  await ev(`document.querySelector('.fab[aria-label="Add habit"]')?.click()`); await sleep(500)
+  await ev(`(() => { const i = document.querySelector('input[aria-label="New habit"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'Gym mon wed fri 7am'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`); await sleep(400)
+  const hChips = await ev(`[...document.querySelectorAll('.qa-chip')].map(c => c.textContent).join('|')`)
+  if (!/Mon/.test(hChips) || !/7:00/.test(hChips)) problems.push(`habit sheet: chips ${hChips}`)
+  await shot('habit-new')
   ws.close(); chrome.kill()
   return problems
 }
