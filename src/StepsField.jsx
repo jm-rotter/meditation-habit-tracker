@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useData } from './data.jsx'
 import { dayKey } from './store.js'
 import { fmtSteps } from './steps.js'
-import { steps as nativeSteps } from './native.js'
+import { stepSensor, steps as nativeSteps } from './native.js'
 import Icon from './Icon.jsx'
 
 let asked = false // the system dialog comes up by itself once per launch, after that only from Allow
@@ -31,7 +31,7 @@ export default function StepsField({ value, onChange }) {
   const today = stepDays[dayKey()]
   return (
     <div className="auto-cfg">
-      {!granted && <div className="auto-need"><span className="grow">Needs activity permission</span>
+      {!granted && stepSensor && <div className="auto-need"><span className="grow">Needs activity permission</span>
         <button type="button" className="ghost small-btn" onClick={() => nativeSteps.requestPermission(true).then(got)}>Allow</button></div>}
       <div className="auto-step"><span className="muted small">Steps a day</span><div className="stepper">
         <button type="button" className="icon-btn" disabled={value <= 1000} onClick={() => onChange(Math.max(1000, value - 1000))} aria-label="Fewer steps">−</button>
