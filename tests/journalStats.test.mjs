@@ -1,4 +1,4 @@
-import { journalStreak, entriesThisMonth, onThisDay, filterEntries, entryMonths, excerpt, joinGoodThings, journalStatsLine } from '../src/journalStats.js'
+import { journalStreak, entriesThisMonth, onThisDay, filterEntries, entryMonths, firstLine, joinGoodThings, journalStatsLine, page } from '../src/journalStats.js'
 
 let pass = 0, fail = 0
 function eq(name, got, want) {
@@ -33,8 +33,9 @@ const monthB = e('2026-11-06', { text: 'month late' })
 const year = e('2025-12-06', { text: 'year' })
 const noise = e('2026-11-28', { text: 'noise' })
 const otd = onThisDay([year, monthA, noise, week, monthB], '2026-12-06')
-eq('otd labels newest offset first', otd.map(o => o.label), ['A week ago', 'A month ago', 'A year ago'])
-eq('otd picks most recent entry of the day', otd.map(o => o.entry.text), ['week', 'month late', 'year'])
+eq('otd labels newest offset first, never a week ago', otd.map(o => o.label), ['A month ago', 'A year ago'])
+eq('otd picks most recent entry of the day', otd.map(o => o.entry.text), ['month late', 'year'])
+eq('otd only entries at least 30 days old (no repeats of the first screen)', onThisDay([week, e('2026-11-20'), e('2026-12-05')], '2026-12-06'), [])
 eq('otd none', onThisDay([noise], '2026-12-06'), [])
 eq('otd empty', onThisDay([], '2026-12-06'), [])
 eq('otd ignores today', onThisDay([e('2026-12-06')], '2026-12-06'), [])
@@ -44,7 +45,7 @@ eq('Mar 31 -> Feb 28', onThisDay([e('2027-02-28', { text: 'feb' })], '2027-03-31
 eq('Mar 31 not Mar 3', onThisDay([e('2027-03-03')], '2027-03-31'), [])
 eq('Jan 15 -> Dec 15 prev year', onThisDay([e('2026-12-15')], '2027-01-15').map(o => o.label), ['A month ago'])
 eq('Feb 29 -> Feb 28 a year ago', onThisDay([e('2027-02-28')], '2028-02-29').map(o => o.label), ['A year ago'])
-eq('week across leap day', onThisDay([e('2028-02-29')], '2028-03-07').map(o => o.label), ['A week ago'])
+eq('a week ago is not a look-back', onThisDay([e('2028-02-29')], '2028-03-07'), [])
 
 // filterEntries
 const f1 = e('2026-12-03', { mood: 4, prompt: 'What went well?', text: 'Café with Zoë' })
@@ -71,10 +72,20 @@ eq('months', entryMonths(all), ['2026-12', '2026-11'])
 eq('months unsorted input', entryMonths([e('2025-01-02'), e('2026-03-01'), e('2025-01-09')]), ['2026-03', '2025-01'])
 eq('months empty', entryMonths([]), [])
 
-// excerpt
-eq('excerpt short', excerpt('  hello  '), 'hello')
-eq('excerpt long', excerpt('a'.repeat(130)), 'a'.repeat(120) + '…')
-eq('excerpt collapses newlines', excerpt('1. one\n2. two'), '1. one 2. two')
+// firstLine (the preview line; CSS ellipsises it)
+eq('first line trimmed', firstLine('  hello  '), 'hello')
+eq('first line of many', firstLine('1. one\n2. two'), '1. one')
+eq('first line skips blank lines', firstLine('\n\n  \nSecond  try\nmore'), 'Second try')
+eq('first line empty', firstLine(''), '')
+eq('first line missing', firstLine(undefined), '')
+
+// page: 20 at a time, then 'Show N more'
+const many = Array.from({ length: 45 }, (_, i) => i)
+eq('page first 20', page(many, 20).items.length, 20)
+eq('page more is 20 while 20+ remain', page(many, 20).more, 20)
+eq('page last step shows the rest', page(many, 40).more, 5)
+eq('page all shown', page(many, 60), { items: many, more: 0 })
+eq('page short list', page([1, 2], 20), { items: [1, 2], more: 0 })
 
 // joinGoodThings
 eq('good three', joinGoodThings(['Sun', 'Tea ', ' Nap']), '1. Sun\n2. Tea\n3. Nap')
@@ -83,13 +94,13 @@ eq('good all blank', joinGoodThings(['', ' ', '']), '')
 
 // journalStatsLine
 eq('line empty journal', journalStatsLine([], '2026-12-06'), null)
-eq('line streak + month', journalStatsLine([e('2026-12-06'), e('2026-12-05')], '2026-12-06'), '2-day streak · 2 entries this month')
-eq('line one entry, no streak', journalStatsLine([e('2026-12-03')], '2026-12-06'), '1 entry this month')
+eq('line streak + month', journalStatsLine([e('2026-12-06'), e('2026-12-05')], '2026-12-06'), '2-day streak · 2 this month')
+eq('line one entry, no streak', journalStatsLine([e('2026-12-03')], '2026-12-06'), '1 this month')
 eq('line 40 days ago', journalStatsLine([e('2026-10-27'), e('2026-10-01')], '2026-12-06'), 'Last entry 40 days ago · write one today')
 eq('line yesterday-old month', journalStatsLine([e('2026-11-30')], '2026-12-06'), 'Last entry 6 days ago · write one today')
 eq('line streak from yesterday, month rolled over: no zero count', journalStatsLine([e('2026-11-30')], '2026-12-01'), '1-day streak')
 eq('line 2 days ago singular-free', journalStatsLine([e('2026-11-29')], '2026-12-01'), 'Last entry 2 days ago · write one today')
-eq('line entry today', journalStatsLine([e('2026-12-06')], '2026-12-06'), '1-day streak · 1 entry this month')
+eq('line entry today', journalStatsLine([e('2026-12-06')], '2026-12-06'), '1-day streak · 1 this month')
 eq('line future-only ignored', journalStatsLine([e('2027-01-05')], '2026-12-06'), null)
 
 console.log(`${fail ? 'FAILED' : 'ok'}: ${pass} passed, ${fail} failed`)

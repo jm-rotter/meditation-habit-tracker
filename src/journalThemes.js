@@ -55,6 +55,12 @@ export function themes(journal, today, { days = 30, max = 5 } = {}) {
     .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word)).slice(0, max)
 }
 
+/** theme chips for the journal filter row: recurring words of the last 30 days, top `max`; none until MIN_ENTRIES recent entries */
+export function themeChips(journal, today, max = 5) {
+  if (recent(journal, today).length < MIN_ENTRIES) return []
+  return themes(journal, today, { max: 12 }).filter(t => t.count > 1).slice(0, max)
+}
+
 /** does this entry mention the theme (including its synonyms)? */
 export const entryHasTheme = (entry, word) => words(entry.text).has(SYN[word] || stem(word))
 
