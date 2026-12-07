@@ -829,15 +829,12 @@ button.pill { border: 0; font: inherit; font-size: .9rem; }
 .cs-main { width: 100%; display: flex; align-items: center; gap: .6rem; min-height: 48px; padding: .5rem .9rem; background: none; border: 0; text-align: left; }
 .cs-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92rem; }
 .cs-strip { display: flex; gap: 2px; flex: none; }
-.cs-strip i, .cs-heat i { display: block; border-radius: 3px; background: var(--track); }
+.cs-strip i { display: block; border-radius: 3px; background: var(--track); }
 .cs-strip i { width: 7px; height: 18px; }
-.cs-strip i.on, .cs-heat i.on { background: color-mix(in srgb, var(--accent) calc(var(--s) * 100%), var(--track)); }
+.cs-strip i.on { background: color-mix(in srgb, var(--accent) calc(var(--s) * 100%), var(--track)); }
 .cs-pct { flex: none; width: 3.6rem; display: flex; justify-content: flex-end; align-items: baseline; gap: .25rem; font-size: .92rem; }
 .cs-pct em { font-style: normal; font-size: .85rem; }
 .cs-up { color: var(--accent); } .cs-down { color: var(--q-delegate); } .cs-flat { color: var(--muted); }
-.cs-heat { display: grid; grid-template-rows: repeat(7, 1fr); grid-auto-flow: column; gap: 3px; padding: .2rem .9rem .8rem; }
-.cs-heat i { aspect-ratio: 1; }
-.cs-heat i.pad { background: none; }
 .cs-main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
 
 /* feature: q-auto-infer */
@@ -1114,3 +1111,26 @@ button.dl-time:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .mood-row button.on { background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
 .auto-row.undone .grow { color: var(--muted); }
 .auto-row .small-btn { flex: none; min-height: 40px; } .auto-row .small-btn:disabled { background: none; border-color: transparent; color: var(--muted); }
+
+/* feature: q-consistency-year */
+.yg { display: flex; gap: 6px; }
+.yg-days, .yg-grid { display: grid; grid-template-rows: .9rem repeat(7, var(--yg)); gap: 3px; padding: 3px 0; }
+.yg-days span, .yg-m { font-size: .62rem; line-height: .9rem; color: var(--muted); }
+.yg-days span { line-height: var(--yg); text-align: center; }
+.yg-days span:first-child { line-height: .9rem; }
+.yg-scroll { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.cy-card .yg-scroll { mask-image: linear-gradient(to right, transparent, #000 1rem); }
+.yg-scroll::-webkit-scrollbar { display: none; }
+.yg-grid { grid-auto-flow: column; grid-auto-columns: var(--yg); width: max-content; padding-inline: 3px .8rem; }
+.yg-m { white-space: nowrap; }
+.yg-c { display: block; width: var(--yg); height: var(--yg); padding: 0; border: 0; border-radius: 3px; background: var(--track); }
+.yg-c.on { background: color-mix(in srgb, var(--accent) calc(var(--s) * 100%), var(--track)); }
+.yg-c.none { background: none; box-shadow: inset 0 0 0 1px var(--track); }
+.yg-c.fut { visibility: hidden; }
+button.yg-c { cursor: pointer; }
+button.yg-c[aria-pressed='true'] { outline: 2px solid var(--text); outline-offset: 1px; }
+button.yg-c:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cy-card { margin-bottom: 1rem; }
+.cy-card p { margin: .5rem 0 0; }
+.cs-heat { padding: .1rem .9rem .8rem; }
+.cs-new { font-weight: 500; font-size: .8rem; color: var(--muted); }
