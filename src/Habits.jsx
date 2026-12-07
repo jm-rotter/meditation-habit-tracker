@@ -11,6 +11,8 @@ import Journal from './Journal.jsx'
 import Icon from './Icon.jsx'
 import HabitGrid from './HabitGrid.jsx'
 import { PARTS, PART_LABEL, partOf } from './habitGroups.js'
+import { NAME_MAX, habitFrom, habitParse } from './habitParse.js'
+import { clock } from './command.js'
 import { WEEKDAYS, habitStats, isDue, isScheduled, isSkipped, scheduleLabel, scheduleOf, weekStartOf } from './habitStats.js'
 import { ensureReminderPermission } from './habitReminders.js'
 import { REST_CAP, restsIn30 } from './habitReminderPlan.js'
@@ -22,113 +24,139 @@ import { autoLabel } from './habitInfer.js'
 import IdeaCard from './InferCard.jsx'
 const APPY = k => k === 'app' || k === 'limit'
 
+/** the sheet's fields from a habit: a stored one (edit) or one read from the typed line (new) */
+const draftOf = h => {
+  const s = scheduleOf(h), g = goalOf(h)
+  return { name: h.name || '', icon: h.icon || '🌿', color: h.color || HABIT_COLORS[0], part: h.part || null, type: s.type, days: s.days || [1, 3, 5], count: s.count || 3,
+    amt: !!g, goalN: g?.n || h.goal?.n || 8, unit: g?.unit || h.goal?.unit || '', remind: h.remind || '', auto: h.auto || '', autoApp: h.autoApp || '',
+    autoMin: h.autoMin || 20, autoHours: h.autoHours || 7, autoTime: h.autoTime || (h.auto === 'off' ? '22:00' : '07:00') }
+}
+// which hand-set fields hide a chip: once you set it yourself, the words no longer decide it
+const scheduleIn = f => (f.type === 'days' ? { type: 'days', days: f.days } : f.type === 'weekly' ? { type: 'weekly', count: f.count } : { type: 'daily' })
+const CHIP_KEYS = { schedule: ['type', 'days', 'count'], goal: ['amt', 'goalN', 'unit'], time: ['remind'], part: ['part'], auto: ['auto'] }
+
 function HabitSheet({ habit, onClose }) {
   const { addHabit, updateHabit, removeHabit, restoreHabit, habits, settings, phone } = useData()
   const { toast } = useUX()
-  const [part, setPart] = useState(habit?.part || null) // null: inferred from reminder, tracking or name
-  const [name, setName] = useState(habit?.name || '')
-  const [icon, setIcon] = useState(habit?.icon || '🌿')
-  const [color, setColor] = useState(habit?.color || HABIT_COLORS[0])
-  const [auto, setAuto] = useState(habit?.auto || '')
-  const [autoApp, setAutoApp] = useState(habit?.autoApp || '')
-  const [autoMin, setAutoMin] = useState(habit?.autoMin || 20)
-  const [autoHours, setAutoHours] = useState(habit?.autoHours || 7)
-  const [autoTime, setAutoTime] = useState(habit?.autoTime || '07:00')
+  const [text, setText] = useState('')
+  const [skip, setSkip] = useState([])
+  const [o, setO] = useState({}) // fields set by hand; the rest follow the habit (edit) or the words (new)
+  const [more, setMore] = useState(!!habit)
+  const input = useRef(null)
+  const parsed = useMemo(() => (habit ? null : habitParse(text, { skip })), [habit, text, skip])
+  const base = useMemo(() => draftOf(habit || habitFrom(parsed, habits)), [habit, parsed, habits])
+  const f = { ...base, ...o }
+  const set = (k, v) => setO(x => ({ ...x, [k]: typeof v === 'function' ? v(f[k]) : v }))
   const [access, setAccess] = useState(true)
   const appList = useMemo(() => autoApps(phone), [phone])
-  useEffect(() => { if (isNative && APPY(auto)) nativePhone.hasAccess().then(setAccess, () => {}) }, [auto])
-  const s0 = scheduleOf(habit)
-  const [type, setType] = useState(s0.type)
-  const [days, setDays] = useState(s0.days || [1, 3, 5])
-  const [count, setCount] = useState(s0.count || 3)
-  const [remind, setRemind] = useState(habit?.remind || '')
-  const g0 = goalOf(habit)
-  const [amt, setAmt] = useState(!!g0)
-  const [goalN, setGoalN] = useState(g0?.n || habit?.goal?.n || 8)
-  const [unit, setUnit] = useState(g0?.unit || habit?.goal?.unit || '')
+  useEffect(() => { if (isNative && APPY(f.auto)) nativePhone.hasAccess().then(setAccess, () => {}) }, [f.auto])
   const ws = weekStartOf(settings)
   const order = Array.from({ length: 7 }, (_, i) => (i + ws) % 7)
-  const toggleDay = d => setDays(l => (l.includes(d) ? (l.length > 1 ? l.filter(x => x !== d) : l) : [...l, d].sort()))
+  const toggleDay = d => set('days', l => (l.includes(d) ? (l.length > 1 ? l.filter(x => x !== d) : l) : [...l, d].sort()))
+  const name = f.name.trim(), ok = !!name && !(APPY(f.auto) && !f.autoApp)
   const save = async e => {
     e.preventDefault()
-    if (!name.trim() || (APPY(auto) && !autoApp)) return
-    const schedule = type === 'days' ? { type, days } : type === 'weekly' ? { type, count } : { type: 'daily' }
-    const goal = amt && !auto ? { n: goalN, unit: unit.trim() || 'times' } : null // counts are kept either way
-    const data = { name: name.trim(), icon, color, auto: auto || null, autoApp: APPY(auto) ? autoApp || null : null, autoMin: APPY(auto) ? autoMin : null, autoHours: auto === 'sleep' ? autoHours : null, autoTime: auto === 'wake' || auto === 'off' ? autoTime : null, schedule, remind: remind || null, part, ...(goal || habit?.goal ? { goal } : {}) }
-    habit ? updateHabit(habit.id, data) : addHabit(data)
+    if (!ok) return
+    const { auto, remind } = f, schedule = scheduleIn(f)
+    const goal = f.amt && !auto ? { n: f.goalN, unit: f.unit.trim() || 'times' } : null // counts are kept either way
+    const data = { name: name.slice(0, NAME_MAX), icon: f.icon, color: f.color, auto: auto || null, autoApp: APPY(auto) ? f.autoApp || null : null, autoMin: APPY(auto) ? f.autoMin : null, autoHours: auto === 'sleep' ? f.autoHours : null, autoTime: auto === 'wake' || auto === 'off' ? f.autoTime : null, schedule, remind: remind || null, part: f.part, goal }
+    if (habit) updateHabit(habit.id, data)
+    else addHabit(data)
     onClose()
-    if (remind && remind !== habit?.remind && !(await ensureReminderPermission())) toast('Notifications are off. Allow them in system settings to get reminders.', { icon: '🔕', ms: 4500 })
+    if (isNative && remind && remind !== habit?.remind && !(await ensureReminderPermission())) toast('Notifications are off. Allow them in system settings to get reminders.', { icon: '🔕', ms: 4500 })
   }
+  const off = k => { setSkip(l => [...l, k]); input.current?.focus() }
+  const chips = []
+  if (parsed) {
+    const p = parsed, shown = k => !CHIP_KEYS[k].some(x => x in o)
+    if (p.schedule.type !== 'daily' && shown('schedule')) chips.push(['schedule', 'repeat', scheduleLabel(p)])
+    if (p.goal && shown('goal')) chips.push(['goal', 'target', `${p.goal.n} ${p.goal.unit} a day`])
+    if (p.remind && shown('time')) chips.push(['time', 'clock', clock(p.remind)])
+    if (p.part && (!p.remind || p.part !== partOf({ remind: p.remind })) && shown('part')) chips.push(['part', 'sun', PART_LABEL[p.part]])
+    if (p.auto && shown('auto')) chips.push(['auto', 'sparkle', `Auto: ${p.auto === 'sleep' ? `sleep ${p.autoHours}h` : AUTO_TYPES[p.auto].label.toLowerCase()}`])
+  }
+  const icons = HABIT_ICONS.includes(f.icon) ? HABIT_ICONS : [f.icon, ...HABIT_ICONS]
   return (
     <Sheet title={habit ? 'Edit habit' : 'New habit'} onClose={onClose}>
       <form onSubmit={save} className="form">
-        <input autoFocus={!habit} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Evening stretch" maxLength={40} />
-        <h3 className="label">Icon</h3>
-        <div className="swatches">{HABIT_ICONS.map(i => <button type="button" key={i} className={`sw ${icon === i ? 'on' : ''}`} onClick={() => setIcon(i)}>{i}</button>)}</div>
-        <h3 className="label">Colour</h3>
-        <div className="swatches">{HABIT_COLORS.map(c => <button type="button" key={c} aria-label={c} className={`sw dot ${color === c ? 'on' : ''}`} style={{ background: c }} onClick={() => setColor(c)} />)}</div>
-        <h3 className="label">Time of day</h3>
-        <Segmented options={PARTS} value={part || partOf({ name, remind, auto })} onChange={setPart} render={p => PART_LABEL[p]} />
-        <h3 className="label">Schedule</h3>
-        <Segmented options={['daily', 'days', 'weekly']} value={type} onChange={setType} render={t => ({ daily: 'Every day', days: 'Days', weekly: 'Times a week' })[t]} />
-        {type === 'days' && <div className="weekday-pick" style={{ '--c': color }}>
-          {order.map(d => <button type="button" key={d} className={days.includes(d) ? 'on' : ''} aria-pressed={days.includes(d)} aria-label={WEEKDAYS[d]} onClick={() => toggleDay(d)}>{WEEKDAYS[d].slice(0, 2)}</button>)}
+        <div className="hs-line">
+          <span className="hs-icon" aria-hidden="true">{f.icon}</span>
+          {habit ? <input value={f.name} onChange={e => set('name', e.target.value)} placeholder="Name" maxLength={NAME_MAX} aria-label="Habit name" />
+            : <input ref={input} autoFocus value={text} onChange={e => { setText(e.target.value); if (!e.target.value) setSkip([]) }} placeholder="e.g. Read 20 pages every evening" maxLength={120} aria-label="New habit" enterKeyHint="done" autoComplete="off" />}
+        </div>
+        {parsed && name && <div className="qa-preview" aria-live="polite">
+          {chips.map(([k, ic, label]) => <button type="button" key={k} className="qa-chip" onClick={() => off(k)} aria-label={`${label}. Tap to remove`} title="Tap to remove"><Icon name={ic} size={13} />{label}<Icon name="x" size={11} stroke={2.4} /></button>)}
+          {!chips.length && <span className="muted small">{scheduleLabel({ schedule: scheduleIn(f) })} · {PART_LABEL[partOf(f)]}</span>}
         </div>}
-        {type === 'weekly' && <div className="stepper">
-          <button type="button" className="icon-btn" disabled={count <= 1} onClick={() => setCount(c => c - 1)} aria-label="Fewer times">−</button>
-          <b>{count}×</b><span className="muted">a week</span>
-          <button type="button" className="icon-btn" disabled={count >= 6} onClick={() => setCount(c => c + 1)} aria-label="More times"><Icon name="plus" size={18} stroke={2.4} /></button>
-        </div>}
-        {!auto && <>
-          <h3 className="label">Daily amount</h3>
-          <div className="remind-row">
-            <span className="grow">Count an amount<span className="muted small block">{amt ? 'Tap once per step. Done when you reach the goal.' : 'e.g. 8 glasses of water, 20 pages'}</span></span>
-            <Toggle on={amt} onChange={setAmt} label="Count an amount" />
-          </div>
-          {amt && <div className="amt-goal">
-            <span className="muted small">Goal per day</span>
-            <div className="stepper">
-              <button type="button" className="icon-btn" disabled={goalN <= GOAL_MIN} onClick={() => setGoalN(n => Math.max(GOAL_MIN, n - 1))} aria-label="Smaller goal">−</button>
-              <b aria-live="polite">{goalN}</b>
-              <button type="button" className="icon-btn" disabled={goalN >= GOAL_MAX} onClick={() => setGoalN(n => Math.min(GOAL_MAX, n + 1))} aria-label="Bigger goal"><Icon name="plus" size={18} stroke={2.4} /></button>
-            </div>
-            <input className="amt-unit" value={unit} onChange={e => setUnit(e.target.value)} maxLength={UNIT_MAX} placeholder="times" aria-label="Unit" />
+        <button type="button" className="hg-fold" aria-expanded={more} onClick={() => setMore(m => !m)}><span className="grow">More options</span><Icon name="chevron" size={16} stroke={2.2} /></button>
+        {more && <>
+          <h3 className="label">Icon</h3>
+          <div className="swatches">{icons.map(i => <button type="button" key={i} className={`sw ${f.icon === i ? 'on' : ''}`} aria-pressed={f.icon === i} onClick={() => set('icon', i)}>{i}</button>)}</div>
+          <h3 className="label">Colour</h3>
+          <div className="swatches">{HABIT_COLORS.map(c => <button type="button" key={c} aria-label={c} aria-pressed={f.color === c} className={`sw dot ${f.color === c ? 'on' : ''}`} style={{ background: c }} onClick={() => set('color', c)} />)}</div>
+          <h3 className="label">Time of day</h3>
+          <Segmented options={PARTS} value={f.part || partOf(habit ? { ...habit, ...f, part: null } : f)} onChange={v => set('part', v)} render={p => PART_LABEL[p]} />
+          <h3 className="label">Schedule</h3>
+          <Segmented options={['daily', 'days', 'weekly']} value={f.type} onChange={v => set('type', v)} render={t => ({ daily: 'Every day', days: 'Days', weekly: 'Times a week' })[t]} />
+          {f.type === 'days' && <div className="weekday-pick" style={{ '--c': f.color }}>
+            {order.map(d => <button type="button" key={d} className={f.days.includes(d) ? 'on' : ''} aria-pressed={f.days.includes(d)} aria-label={WEEKDAYS[d]} onClick={() => toggleDay(d)}>{WEEKDAYS[d].slice(0, 2)}</button>)}
           </div>}
+          {f.type === 'weekly' && <div className="stepper">
+            <button type="button" className="icon-btn" disabled={f.count <= 1} onClick={() => set('count', c => c - 1)} aria-label="Fewer times">−</button>
+            <b>{f.count}×</b><span className="muted">a week</span>
+            <button type="button" className="icon-btn" disabled={f.count >= 6} onClick={() => set('count', c => c + 1)} aria-label="More times"><Icon name="plus" size={18} stroke={2.4} /></button>
+          </div>}
+          {!f.auto && <>
+            <h3 className="label">Daily amount</h3>
+            <div className="remind-row">
+              <span className="grow">Count an amount<span className="muted small block">{f.amt ? 'Tap once per step. Done when you reach the goal.' : 'e.g. 8 glasses of water, 20 pages'}</span></span>
+              <Toggle on={f.amt} onChange={v => set('amt', v)} label="Count an amount" />
+            </div>
+            {f.amt && <div className="amt-goal">
+              <span className="muted small">Goal per day</span>
+              <div className="stepper">
+                <button type="button" className="icon-btn" disabled={f.goalN <= GOAL_MIN} onClick={() => set('goalN', n => Math.max(GOAL_MIN, n - 1))} aria-label="Smaller goal">−</button>
+                <b aria-live="polite">{f.goalN}</b>
+                <button type="button" className="icon-btn" disabled={f.goalN >= GOAL_MAX} onClick={() => set('goalN', n => Math.min(GOAL_MAX, n + 1))} aria-label="Bigger goal"><Icon name="plus" size={18} stroke={2.4} /></button>
+              </div>
+              <input className="amt-unit" value={f.unit} onChange={e => set('unit', e.target.value)} maxLength={UNIT_MAX} placeholder="times" aria-label="Unit" />
+            </div>}
+          </>}
+          {isNative && <>
+            <h3 className="label">Reminder</h3>
+            <div className="remind-row">
+              <span className="grow">{f.remind ? 'Remind me at' : 'No reminder'}</span>
+              {f.remind && <input type="time" value={f.remind} onChange={e => set('remind', e.target.value)} aria-label="Reminder time" />}
+              <Toggle on={!!f.remind} onChange={v => set('remind', v ? habit?.remind || '20:00' : '')} label="Reminder" />
+            </div>
+            {f.remind && <p className="muted small">{f.type === 'days' ? 'On your chosen days' : 'Every day'}, with a Done button right in the notification.</p>}
+          </>}
+          <h3 className="label">Tracking</h3>
+          <Chips options={['', ...Object.keys(AUTO_TYPES).filter(k => isNative || !APPY(k))]} value={f.auto} onChange={k => { set('auto', k); if (k === 'off' && !habit?.autoTime) set('autoTime', '22:00') }} render={k => (k ? AUTO_TYPES[k].label : 'Manual')} />
+          <p className="muted small">{f.auto ? AUTO_TYPES[f.auto].hint + '. You can still tick it by hand.' : 'You tick it off yourself.'}</p>
+          {APPY(f.auto) && <div className="auto-cfg">
+            {!access && <div className="auto-need"><span className="grow">Needs phone usage access</span><button type="button" className="ghost small-btn" onClick={() => nativePhone.openSettings()}>Grant access</button></div>}
+            {appList.length ? <select value={f.autoApp} onChange={e => set('autoApp', e.target.value)} aria-label="App">
+              <option value="">Choose an app</option>
+              {appList.map(a => <option key={a.pkg} value={a.pkg}>{a.label}</option>)}
+            </select> : <p className="muted small">{access ? 'No apps seen yet. Open the Insights tab once to load them.' : 'Apps appear here after you grant access.'}</p>}
+            <div className="auto-step"><span className="muted small">{f.auto === 'limit' ? 'At most, minutes a day' : 'Minutes a day'}</span><div className="stepper">
+              <button type="button" className="icon-btn" disabled={f.autoMin <= 5} onClick={() => set('autoMin', m => Math.max(5, m - 5))} aria-label="Fewer minutes">−</button>
+              <b aria-live="polite">{f.autoMin}</b>
+              <button type="button" className="icon-btn" disabled={f.autoMin >= 240} onClick={() => set('autoMin', m => Math.min(240, m + 5))} aria-label="More minutes"><Icon name="plus" size={18} stroke={2.4} /></button>
+            </div></div>
+          </div>}
+          {f.auto === 'sleep' && <div className="auto-cfg"><div className="auto-step"><span className="muted small">Hours of sleep</span><div className="stepper">
+            <button type="button" className="icon-btn" disabled={f.autoHours <= 4} onClick={() => set('autoHours', h => Math.max(4, h - 0.5))} aria-label="Fewer hours">−</button>
+            <b aria-live="polite">{f.autoHours}</b>
+            <button type="button" className="icon-btn" disabled={f.autoHours >= 12} onClick={() => set('autoHours', h => Math.min(12, h + 0.5))} aria-label="More hours"><Icon name="plus" size={18} stroke={2.4} /></button>
+          </div></div></div>}
+          {(f.auto === 'wake' || f.auto === 'off') && <div className="auto-cfg"><div className="auto-step"><span className="muted small">{f.auto === 'off' ? 'Phone down from' : 'Up by'}</span>
+            <input type="time" value={f.autoTime} onChange={e => set('autoTime', e.target.value)} aria-label={f.auto === 'off' ? 'Phone down from time' : 'Up by time'} /></div></div>}
         </>}
-        {isNative && <>
-          <h3 className="label">Reminder</h3>
-          <div className="remind-row">
-            <span className="grow">{remind ? 'Remind me at' : 'No reminder'}</span>
-            {remind && <input type="time" value={remind} onChange={e => setRemind(e.target.value)} aria-label="Reminder time" />}
-            <Toggle on={!!remind} onChange={on => setRemind(on ? habit?.remind || '20:00' : '')} label="Reminder" />
-          </div>
-          {remind && <p className="muted small">{type === 'days' ? 'On your chosen days' : 'Every day'}, with a Done button right in the notification.</p>}
-        </>}
-        <h3 className="label">Tracking</h3>
-        <Chips options={['', ...Object.keys(AUTO_TYPES).filter(k => isNative || !APPY(k))]} value={auto} onChange={k => { setAuto(k); if (k === 'off' && !habit?.autoTime) setAutoTime('22:00') }} render={k => (k ? AUTO_TYPES[k].label : 'Manual')} />
-        <p className="muted small">{auto ? AUTO_TYPES[auto].hint + '. You can still tick it by hand.' : 'You tick it off yourself.'}</p>
-        {APPY(auto) && <div className="auto-cfg">
-          {!access && <div className="auto-need"><span className="grow">Needs phone usage access</span><button type="button" className="ghost small-btn" onClick={() => nativePhone.openSettings()}>Grant access</button></div>}
-          {appList.length ? <select value={autoApp} onChange={e => setAutoApp(e.target.value)} aria-label="App">
-            <option value="">Choose an app</option>
-            {appList.map(a => <option key={a.pkg} value={a.pkg}>{a.label}</option>)}
-          </select> : <p className="muted small">{access ? 'No apps seen yet. Open the Insights tab once to load them.' : 'Apps appear here after you grant access.'}</p>}
-          <div className="auto-step"><span className="muted small">{auto === 'limit' ? 'At most, minutes a day' : 'Minutes a day'}</span><div className="stepper">
-            <button type="button" className="icon-btn" disabled={autoMin <= 5} onClick={() => setAutoMin(m => Math.max(5, m - 5))} aria-label="Fewer minutes">−</button>
-            <b aria-live="polite">{autoMin}</b>
-            <button type="button" className="icon-btn" disabled={autoMin >= 240} onClick={() => setAutoMin(m => Math.min(240, m + 5))} aria-label="More minutes"><Icon name="plus" size={18} stroke={2.4} /></button>
-          </div></div>
-        </div>}
-        {auto === 'sleep' && <div className="auto-cfg"><div className="auto-step"><span className="muted small">Hours of sleep</span><div className="stepper">
-          <button type="button" className="icon-btn" disabled={autoHours <= 4} onClick={() => setAutoHours(h => Math.max(4, h - 0.5))} aria-label="Fewer hours">−</button>
-          <b aria-live="polite">{autoHours}</b>
-          <button type="button" className="icon-btn" disabled={autoHours >= 12} onClick={() => setAutoHours(h => Math.min(12, h + 0.5))} aria-label="More hours"><Icon name="plus" size={18} stroke={2.4} /></button>
-        </div></div></div>}
-        {(auto === 'wake' || auto === 'off') && <div className="auto-cfg"><div className="auto-step"><span className="muted small">{auto === 'off' ? 'Phone down from' : 'Up by'}</span>
-          <input type="time" value={autoTime} onChange={e => setAutoTime(e.target.value)} aria-label={auto === 'off' ? 'Phone down from time' : 'Up by time'} /></div></div>}
         <div className="btn-row">
           {habit && <button type="button" className="danger" onClick={() => { const at = habits.findIndex(x => x.id === habit.id); removeHabit(habit.id); onClose(); toast(`Deleted ${habit.name}`, { action: { label: 'Undo', onClick: () => restoreHabit(habit, at) } }) }}><Icon name="trash" size={18} /> Delete</button>}
-          <button className="primary grow" type="submit">{habit ? 'Save' : 'Add habit'}</button>
+          <button className="primary grow" type="submit" disabled={!ok}>{habit ? 'Save' : 'Add habit'}</button>
         </div>
       </form>
     </Sheet>
@@ -259,7 +287,7 @@ export default function Habits({ initial = 'Habits' }) {
   const [view, setView] = useState(initial === 'Journal' ? 'Journal' : 'Habits')
   return (
     <section>
-      <header className="page-head"><h1 className="serif">Habits</h1><p className="muted">{({ Habits: 'Small things, done consistently.', Journal: 'Reflect, a few lines at a time.' })[view]}</p></header>
+      <header className="page-head"><h1 className="serif">{view}</h1><p className="muted">{({ Habits: 'Small things, done consistently.', Journal: 'Reflect, a few lines at a time.' })[view]}</p></header>
       <Segmented options={['Habits', 'Journal']} value={view} onChange={setView} />
       {view === 'Habits' && <HabitBoard />}
       {view === 'Journal' && <Journal />}

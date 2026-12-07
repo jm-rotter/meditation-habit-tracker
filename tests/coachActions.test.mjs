@@ -1,4 +1,5 @@
 import { classify, parseActions, stripActions, labelOf, freshEdit, ACTION_RULES } from '../src/coachActions.js'
+import { habitFrom, habitParse } from '../src/habitParse.js'
 
 let pass = 0, fail = 0
 function eq(name, got, want) {
@@ -43,18 +44,27 @@ eq('less sugar is not a goal', one('less sugar')?.type === 'goal', false)
 // habits
 const med = one('meditate every morning')
 eq('habit type', med?.type, 'habit')
-eq('habit label', med?.label, 'Add habit: Meditate in the morning · Daily')
-eq('habit name keeps the part of day', med?.payload.name, 'Meditate in the morning')
+eq('habit label', med?.label, 'Add habit: Meditate · Every day · Morning')
+eq('habit name without the part of day', med?.payload.name, 'Meditate')
+eq('habit part of day', med?.payload.part, 'morning')
 eq('habit daily schedule', med?.payload.schedule, { type: 'daily' })
 eq('habit icon', med?.payload.icon, '🧘')
 eq('want to more', one('I want to read more')?.payload.name, 'Read')
-eq('want to more label', one('I want to read more')?.label, 'Add habit: Read · Daily')
+eq('want to more label', one('I want to read more')?.label, 'Add habit: Read · Every day')
 eq('daily', one('walk daily')?.payload.name, 'Walk')
-eq('every day', one('drink water every day')?.label, 'Add habit: Drink water · Daily')
+eq('every day', one('drink water every day')?.label, 'Add habit: Drink water · Every day')
 eq('every day with a time drops the time', one('stretch every day at 7am')?.payload.name, 'Stretch')
-eq('every evening', one('journal every evening')?.label, 'Add habit: Journal in the evening · Daily')
+eq('the time becomes the reminder', one('stretch every day at 7am')?.payload.remind, '07:00')
+eq('time in the label', one('stretch every day at 7am')?.label, 'Add habit: Stretch · Every day · 7:00am')
+eq('every evening', one('journal every evening')?.label, 'Add habit: Journal · Every day · Evening')
 eq('id like to more often', one("I'd like to run more often")?.payload.name, 'Run')
-eq('habit has no auto', med?.payload.auto, null)
+eq('meditation tracks itself', med?.payload.auto, 'meditate')
+eq('want to: same habit as the sheet', one('I want to read 20 pages every evening')?.payload, habitFrom(habitParse('Read 20 pages every evening'), []))
+eq('want to label', one('I want to read 20 pages every evening')?.label, 'Add habit: Read · Every day · 20 pages · Evening')
+eq('next free colour', one('walk daily', { habits: [{ id: 'x', name: 'Yoga', color: '#7ee0c3', done: {} }] })?.payload.color, '#8ab4ff')
+eq('twice a week is a habit', one('call mum twice a week')?.payload.schedule, { type: 'weekly', count: 2 })
+eq('twice a week label', one('call mum twice a week')?.label, 'Add habit: Call mum · 2× a week')
+eq('model habit days', parseActions('ACTION {"type":"habit","text":"gym mon wed fri 7am"}', { now })[0]?.label, 'Add habit: Gym · Mon · Wed · Fri · 7:00am')
 eq('daily habit wins over recurring task', one('read every day')?.type, 'habit')
 
 // brain dump: every line a task
@@ -86,7 +96,7 @@ eq('long text capped', (one('a'.repeat(400))?.payload.title || '').length <= 140
 
 // labelOf re-derives a label from the stored payload, relative to a new day
 eq('labelOf next day', labelOf(call, new Date(2026, 11, 7, 9)), 'Add task: Call mum · Today 6:00pm')
-eq('labelOf habit', labelOf(med, now), 'Add habit: Meditate in the morning · Daily')
+eq('labelOf habit', labelOf(med, now), 'Add habit: Meditate · Every day · Morning')
 eq('labelOf goal', labelOf(yt, now), 'Add goal: At most 1h of YouTube a day')
 eq('labelOf junk', labelOf(null, now), '')
 
@@ -98,7 +108,7 @@ Good luck!`
 const acts = parseActions(reply, { apps, now })
 eq('parse count', acts.length, 2)
 eq('parse task label', acts[0]?.label, 'Add task: Call mum · Tomorrow 6:00pm')
-eq('parse habit label', acts[1]?.label, 'Add habit: Meditate in the morning · Daily')
+eq('parse habit label', acts[1]?.label, 'Add habit: Meditate · Every day · Morning')
 eq('parse goal', parseActions('ACTION {"type":"goal","text":"under 1h of YouTube a day"}', { apps, now })[0]?.payload.rule.kind, 'appLimit')
 eq('goal that is not trackable is dropped', parseActions('ACTION {"type":"goal","text":"be happier"}', { now }), [])
 eq('model type is trusted over rules', parseActions('ACTION {"type":"task","text":"meditate every morning"}', { now })[0]?.type, 'task')
