@@ -36,8 +36,8 @@ import java.util.Calendar;
 /**
  * Step counter readings for habits that tick themselves (src/steps.js turns them into daily steps).
  * Only the cumulative TYPE_STEP_COUNTER value is read, on app resume, after a reboot (BootReceiver) and by one
- * inexact alarm shortly before midnight. No foreground service, no Google Fit or Health Connect, no network:
- * readings stay in SharedPreferences (the newest 500) and go to the web app on request.
+ * alarm at 23:50 (exact when the app may set exact alarms, as for the focus timer). No foreground service, no
+ * Google Fit or Health Connect, no network: readings stay in SharedPreferences (the newest 500) and go to the web app on request.
  * JS: isAvailable() -> { available }, hasPermission() -> { granted }, requestPermission({ settings? }) -> { granted },
  * getSamples() -> { samples: [{ ts, total }] } oldest first.
  */
@@ -49,7 +49,8 @@ public class StepsPlugin extends Plugin {
     static final String ACTION_TICK = "com.jmrotter.calmhabits.STEPS_TICK";
     private static final String PREFS = "steps";
     private static final int MAX = 500;
-    private static final long MERGE_MS = 2 * 60000L; // a reading this soon after the last one on the same day replaces it
+    // a reading this soon after the last one on the same day replaces it, unless the counter dropped (a reboot)
+    private static final long MERGE_MS = 2 * 60000L;
     private static final long TIMEOUT_MS = 4000L;
 
     @Override
@@ -183,7 +184,7 @@ public class StepsPlugin extends Plugin {
         JSONArray a = stored(c);
         int n = a.length();
         JSONArray last = n > 0 ? a.optJSONArray(n - 1) : null;
-        if (last != null && now - last.optLong(0) < MERGE_MS && sameDay(last.optLong(0), now)) a.remove(n - 1);
+        if (last != null && now - last.optLong(0) < MERGE_MS && sameDay(last.optLong(0), now) && total >= last.optLong(1)) a.remove(n - 1);
         JSONArray s = new JSONArray();
         s.put(now);
         s.put(total);
@@ -192,7 +193,10 @@ public class StepsPlugin extends Plugin {
         prefs(c).edit().putString("samples", a.toString()).apply();
     }
 
-    /** one inexact alarm at about 23:50 so each day ends with a reading, even when the app isn't opened */
+    /**
+     * One alarm at 23:50 so each day ends with a reading, even when the app isn't opened. Exact when allowed (an
+     * inexact one can come hours late, after midnight); it moves to tomorrow only once 23:50 has passed.
+     */
     static void schedule(Context ctx) {
         Context c = ctx.getApplicationContext();
         if (sensor(c) == null) return;
@@ -203,10 +207,13 @@ public class StepsPlugin extends Plugin {
         at.set(Calendar.MINUTE, 50);
         at.set(Calendar.SECOND, 0);
         at.set(Calendar.MILLISECOND, 0);
-        if (at.getTimeInMillis() - System.currentTimeMillis() < 3600000L) at.add(Calendar.DAY_OF_YEAR, 1);
+        if (at.getTimeInMillis() <= System.currentTimeMillis()) at.add(Calendar.DAY_OF_YEAR, 1);
         Intent i = new Intent(c, BootReceiver.class).setAction(ACTION_TICK);
         PendingIntent pi = PendingIntent.getBroadcast(c, 7450, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        try { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.getTimeInMillis(), pi); } catch (Exception ignored) {}
+        try {
+            if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.getTimeInMillis(), pi);
+            else am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.getTimeInMillis(), pi);
+        } catch (Exception ignored) {}
     }
 
     private static SharedPreferences prefs(Context c) {

@@ -27,12 +27,27 @@ export function dailySteps(samples) {
   return Object.fromEntries(Object.keys(ok).map(k => [k, ok[k] ? Math.round(sum[k] || 0) : null]))
 }
 
-/** new readings merged in by time (at most `max`, newest kept); returns `a` itself when nothing is new */
-export function mergeSamples(a, b, max = 1000) {
+/** new readings merged in by time; returns `a` itself when nothing is new */
+export function mergeSamples(a, b) {
   const have = new Set((a || []).map(s => s.ts))
   const add = (Array.isArray(b) ? b : []).filter(s => valid(s) && !have.has(s.ts))
   if (!add.length) return a || []
-  return [...(a || []), ...add.map(({ ts, total }) => ({ ts, total }))].sort((x, y) => x.ts - y.ts).slice(-max)
+  return [...(a || []), ...add.map(({ ts, total }) => ({ ts, total }))].sort((x, y) => x.ts - y.ts)
 }
+
+/**
+ * Keeps the newest `max` readings. Before older ones go, every finished day they cover is saved in `saved`
+ * ({ [dayKey]: steps }), so walking history outlives the readings. A saved day is final and never overwritten
+ * (later it would be counted from fewer readings). -> { steps, stepDays }, the inputs themselves when nothing goes.
+ */
+export function keepSteps(samples, saved = {}, max = 1000) {
+  if (samples.length <= max) return { steps: samples, stepDays: saved }
+  const steps = samples.slice(-max), upto = keyOf(steps[0].ts), last = keyOf(steps[steps.length - 1].ts), stepDays = { ...saved }
+  for (const [k, v] of Object.entries(dailySteps(samples))) if (v != null && k <= upto && k < last) stepDays[k] ??= v
+  return { steps, stepDays }
+}
+
+/** phone store -> { [dayKey]: steps | null }: saved days, then days still worked out from the readings */
+export const stepHistory = phone => ({ ...dailySteps(phone?.steps), ...phone?.stepDays })
 
 export const fmtSteps = n => Math.round(n).toLocaleString('en-US')

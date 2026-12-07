@@ -160,5 +160,15 @@ t('a manual walking habit is linked to steps, with the target from its name', ()
 t('a walking habit is not linked to steps without 3 days of step data', () => {
   assert.deepEqual(run([H('Walk')], walker([0, 3000, 2000])), [])
 })
+t('without usage access only step ideas are offered, from stale usage too', () => {
+  const phone = { ...phoneOf({ 'com.strava': [20, 20, 20, 20, 20, 20, 20, 20] }), steps: stepsOf([0, 9000, 9000, 9000, 9000, 9000, 9000, 9000]) }
+  assert.deepEqual(run([], phone).map(s => s.key).sort(), ['infer:new:com.strava', 'infer:new:steps'])
+  assert.deepEqual(run([], phone, { access: false }).map(s => s.key), ['infer:new:steps'])
+})
+t('saved step days count when the readings are gone', () => {
+  const stepDays = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map(i => [day(i), 8000]))
+  assert.equal(run([], { days: {}, apps: {}, steps: [], stepDays })[0].key, 'infer:new:steps')
+})
+t('walking the dog is not linked to steps', () => assert.deepEqual(run([H('Walk the dog')], walker([0, 3000, 2000, 4000])).map(s => s.habitId), []))
 t('autoLabel for steps', () => { assert.equal(autoLabel({ auto: 'steps', autoSteps: 8000 }), '8,000 steps'); assert.equal(autoLabel({ auto: 'steps' }), '6,000 steps') })
 console.log(`${n} passed`)

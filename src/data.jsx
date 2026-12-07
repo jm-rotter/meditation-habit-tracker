@@ -6,7 +6,7 @@ import { resolveVoice } from './audio.js'
 import { rollForward, snoozePatch } from './taskDates.js'
 import { matchEntry } from './focusLog.js'
 import { addEntry, markUndone } from './autoLog.js'
-import { dailySteps, mergeSamples } from './steps.js' // feature: q-steps-auto
+import { keepSteps, mergeSamples, stepHistory } from './steps.js' // feature: q-steps-auto
 
 const Ctx = createContext(null)
 export const useData = () => useContext(Ctx)
@@ -35,7 +35,7 @@ const STORES = {
   habits: ['ch.habits', []],
   tasks: ['ch.tasks', []],
   time: ['ch.time', []],
-  phone: ['ch.phone', { days: {}, apps: {}, overrides: {}, syncedAt: 0, steps: [] }], // steps: step counter readings [{ ts, total }] (steps.js)
+  phone: ['ch.phone', { days: {}, apps: {}, overrides: {}, syncedAt: 0, steps: [], stepDays: {} }], // steps: step counter readings [{ ts, total }], stepDays: saved day totals (steps.js)
   focus: ['ch.focus', []],
   plans: ['ch.plans', []],
   journal: ['ch.journal', []],
@@ -73,7 +73,7 @@ export function DataProvider({ children }) {
     for (const f of focus) focusByDay[f.date] = (focusByDay[f.date] || 0) + f.minutes
     const today = dayKey()
     const doneTaskDays = new Set(tasks.filter(t => t.doneAt).map(t => dayKey(new Date(t.doneAt))))
-    const stepDays = dailySteps(phone.steps) // feature: q-steps-auto
+    const stepDays = stepHistory(phone) // feature: q-steps-auto
     return {
       settings: { ...DEFAULT_SETTINGS, ...settings, voiceName: resolveVoice(settings.voiceName) },
       blocker: { ...DEFAULT_BLOCKER, ...blocker },
@@ -199,13 +199,13 @@ export function DataProvider({ children }) {
       // merge fresh OS usage into stored history so it outlives Android's short retention window
       // r.steps (step counter readings) may come alone: then only they are merged (feature: q-steps-auto)
       mergePhone: r => setPhone(p => {
-        const steps = mergeSamples(p.steps, r.steps)
-        if (!r.days) return steps === p.steps ? p : { ...p, steps }
+        const { steps, stepDays } = keepSteps(mergeSamples(p.steps, r.steps), p.stepDays)
+        if (!r.days) return steps === p.steps ? p : { ...p, steps, stepDays }
         const days = { ...p.days }
         for (const d of r.days) if (d.available || !days[d.date]) days[d.date] = d
         const apps = { ...p.apps }
         for (const [k, v] of Object.entries(r.apps)) apps[k] = { ...apps[k], ...v, icon: v.icon || apps[k]?.icon }
-        return { ...p, days, apps, steps, syncedAt: r.generatedAt }
+        return { ...p, days, apps, steps, stepDays, syncedAt: r.generatedAt }
       }),
       // feature: q-goals. removeGoal returns { goal, index } for Undo via restoreGoal
       addGoal: g => { const item = { id: uid(), created: Date.now(), ...g }; setGoals(l => [...(l || []), item]); return item },

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { dailySteps, mergeSamples } from '../src/steps.js'
+import { dailySteps, keepSteps, mergeSamples, stepHistory } from '../src/steps.js'
 
 let n = 0
 const t = (name, fn) => { fn(); n++; console.log('ok -', name) }
@@ -37,6 +37,32 @@ t('mergeSamples adds new readings in order, keeps identity when nothing is new',
   assert.equal(mergeSamples(a, undefined), a)
   assert.deepEqual(mergeSamples(a, [S(5, 10, 3), S(5, 7, 0)]).map(s => s.total), [0, 1, 2, 3])
   assert.deepEqual(mergeSamples(undefined, [S(5, 8, 1)]), [S(5, 8, 1)])
-  assert.equal(mergeSamples(a, [S(5, 10, 3), S(5, 11, 4)], 3).length, 3)
+})
+t('keepSteps trims to the newest readings and saves the finished days they covered', () => {
+  const a = [S(1, 8, 0), S(1, 20, 5000), S(2, 8, 5000), S(2, 20, 9000), S(3, 8, 9000), S(3, 20, 9500)]
+  const same = keepSteps(a, {}, 10)
+  assert.equal(same.steps, a)
+  const r = keepSteps(a, { '2026-11-30': 7000 }, 3)
+  assert.deepEqual(r.steps, a.slice(-3))
+  assert.deepEqual(r.stepDays, { '2026-11-30': 7000, '2026-12-01': 5000, '2026-12-02': 4000 })
+  assert.deepEqual(stepHistory({ steps: r.steps, stepDays: r.stepDays }), { '2026-11-30': 7000, '2026-12-01': 5000, '2026-12-02': 4000, '2026-12-03': 500 })
+  // a saved day is final: trimming again (fewer readings left for that day) does not change it
+  assert.equal(keepSteps(r.steps, r.stepDays, 1).stepDays['2026-12-02'], 4000)
+})
+t('45 days of 30 opens plus the 23:50 alarm: no walking day is lost or shrinks', () => {
+  let phone = { steps: [], stepDays: {} }
+  const total = (d, h) => 8000 * (d - 1) + Math.round(8000 * Math.min(1, Math.max(0, (h - 8) / 14)))
+  for (let d = 1; d <= 45; d++) {
+    const day = []
+    for (let i = 0; i < 30; i++) { const h = 7 + i * 0.5; day.push({ ts: new Date(2026, 9, d, 0, h * 60).getTime(), total: total(d, h) }) }
+    day.push({ ts: new Date(2026, 9, d, 23, 50).getTime(), total: total(d, 24) })
+    for (const s of day) {
+      const k = keepSteps(mergeSamples(phone.steps, [s]), phone.stepDays)
+      phone = { steps: k.steps, stepDays: k.stepDays }
+    }
+  }
+  assert.equal(phone.steps.length, 1000)
+  const h = stepHistory(phone)
+  for (let d = 1; d <= 45; d++) assert.equal(h[`2026-${d > 31 ? 11 : 10}-${String(d > 31 ? d - 31 : d).padStart(2, '0')}`], 8000, `day ${d}`)
 })
 console.log(`${n} passed`)
