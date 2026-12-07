@@ -123,6 +123,29 @@ t('a row with old data but nothing due in the range is not new', () => {
   assert.equal(s.fresh, false)
 })
 
+t('one sleep night 10 days ago is new, not 100%, and sorts after a mood row at 50%', () => {
+  const night = keys(10, 1)[0]
+  const moods = Object.fromEntries(keys(0, 30).filter((_, i) => i % 2).map(k => [k, 3]))
+  const rows = run({ sleep: { [night]: { ms: 9 * 36e5 } }, moods })
+  const sleep = rows.find(r => r.id === 'sleep-hours'), mood = rows.find(r => r.id === 'mood')
+  assert.deepEqual([summarize(sleep, 30).pct, summarize(sleep, 30).fresh], [null, true])
+  assert.ok(summarize(mood, 30).pct > 40 && summarize(mood, 30).pct < 60)
+  assert.deepEqual(sortRows(rows, 30).map(r => r.id), ['mood', 'sleep-hours'])
+})
+
+t('a Mon-only habit created 14 days ago has too few due days in 30: new, no pct', () => {
+  const h = mk({ schedule: { type: 'days', days: [1] } }, keys(0, 14), keys(13, 1)[0])
+  const s = summarize(run({ habits: [h] })[0], 30)
+  assert.deepEqual([s.pct, s.fresh], [null, true])
+})
+
+t('an old Mon-only habit in a 7-day range has no pct but is not new', () => {
+  const h = mk({ schedule: { type: 'days', days: [1] } }, keys(0, 120), '2026-06-01')
+  const s = summarize(run({ habits: [h] })[0], 7)
+  assert.deepEqual([s.pct, s.fresh], [null, false])
+  assert.equal(Math.round(summarize(run({ habits: [h] })[0], 90).pct), 100)
+})
+
 // --- year grid ---
 const two = [mk({ id: 'a', name: 'A' }, ['2026-12-01', '2026-12-02']), mk({ id: 'b', name: 'B' }, ['2026-12-01'])]
 const done = (h, k) => !!h.done[k]

@@ -9,7 +9,7 @@ import { bedMinutes } from './sleepLog.js'
 export const DAYS = 180
 const H = 36e5
 const FLAT = 3 // percentage points
-const MIN_DAYS = 7 // fewer tracked days than this in a range: 'New', no percentage
+const MIN_DAYS = 7 // fewer applicable days than this in a range: no percentage
 const STEADY = 0.8 // a steady week: at least 80% of due habits done
 
 const daysTo = today => Array.from({ length: DAYS }, (_, i) => dayKey(addDays(parseKey(today), i - (DAYS - 1))))
@@ -84,17 +84,17 @@ export function consistencyRows({ today, habits = [], habitDone, sleep = {}, moo
 
 const share = cells => { const d = cells.reduce((a, c) => a + c.d, 0); return d > 0 ? cells.reduce((a, c) => a + c.h, 0) / d : null }
 
-/** share of a window, null when it has fewer than MIN_DAYS tracked days (on or after the row's start) */
-const windowShare = (r, cells) => cells.filter(c => c.k >= r.start).length < MIN_DAYS ? null : share(cells)
+/** share of a window, null when fewer than MIN_DAYS of its days were applicable */
+const windowShare = cells => cells.filter(c => c.d > 0).length < MIN_DAYS ? null : share(cells)
 
 /** pct (0-100) over the last `range` days, vs the `range` days before: trend 'up' | 'down' | 'flat' | null.
- *  fresh: too few tracked days in the range to judge yet ('New') */
+ *  fresh: no pct yet and the row started inside the range ('New') */
 export function summarize(r, range) {
   const n = r.cells.length, now = r.cells.slice(n - range)
-  const cur = windowShare(r, now), prev = windowShare(r, r.cells.slice(Math.max(0, n - 2 * range), n - range))
+  const cur = windowShare(now), prev = windowShare(r.cells.slice(Math.max(0, n - 2 * range), n - range))
   const pct = cur == null ? null : cur * 100
   const diff = pct != null && prev != null ? pct - prev * 100 : null
-  return { pct, prev: prev == null ? null : prev * 100, fresh: now.filter(c => c.k >= r.start).length < MIN_DAYS, trend: diff == null ? null : Math.abs(diff) < FLAT ? 'flat' : diff > 0 ? 'up' : 'down' }
+  return { pct, prev: prev == null ? null : prev * 100, fresh: pct == null && r.start >= now[0].k, trend: diff == null ? null : Math.abs(diff) < FLAT ? 'flat' : diff > 0 ? 'up' : 'down' }
 }
 
 /** 12 trailing weeks (oldest first): share of days hit, null where nothing was due */
