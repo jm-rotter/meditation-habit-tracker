@@ -4,7 +4,8 @@ import { Sheet } from './ui.jsx'
 import { haptic, useUX } from './ux.jsx'
 import { buildTask } from './taskParse.js'
 import { quickSuggest, quickTags, titleRest } from './quickSuggest.js'
-import { splitPlan, parseItem } from './dayPlanParse.js'
+import { splitPlan, planThings, parseItem, parseDayPlan } from './dayPlanParse.js'
+import { morningPlan } from './planWords.js'
 import DayPlanSheet from './DayPlanSheet.jsx'
 import { parseCommand } from './command.js'
 import { ensureReminderPermission } from './habitReminders.js'
@@ -49,6 +50,8 @@ const HINTS = ['Pay rent friday 9am every month !', 'Call mom tomorrow 6pm #fami
  */
 export function QuickAddInput({ initialText = '', defaults, autoFocus, onAdded, placeholder = 'Add a task…', big }) {
   const { addTask, tasks, habits, goals } = useData()
+  // the Today field in the morning, before anything is timed: invite the whole day in one sentence
+  const hintText = defaults?.today && morningPlan(tasks) ? 'Gym at 7, report till lunch…' : placeholder
   const run = useRunCommand()
   const isList = x => /\n/.test(x.trim()) && splitPlan(x).length >= 2 && splitPlan(x).some(l => { const i = parseItem(l); return i.at || i.part }) // a pasted list with times or parts of the day plans it; a plain list stays untimed
   const [text, setText] = useState(isList(initialText) ? '' : initialText)
@@ -65,7 +68,9 @@ export function QuickAddInput({ initialText = '', defaults, autoFocus, onAdded, 
   const has = text.trim().length > 0
   // words that change something that exists ("move gym to 6pm", "done dentist") instead of adding a task
   const cmd = useMemo(() => skip.includes('command') ? null : parseCommand(text, { tasks, habits, goals }), [text, skip, tasks, habits, goals])
-  const many = has && !cmd ? splitPlan(parsed.title).length : 0 // counted on the title: "every mon, wed and fri" is one thing
+  // 2+ things in one go ("report till lunch and maybe run after work") plan the day. Split on the title, so
+  // "every mon, wed and fri" stays one thing; counted on the whole text, as the day plan will show it
+  const many = useMemo(() => (has && !cmd && planThings(parsed.title).length >= 2 ? parseDayPlan(text, { tasks }).length : 0), [has, cmd, parsed.title, text, tasks])
   useEffect(() => { if (!added) return; const id = setTimeout(() => setAdded(null), 1800); return () => clearTimeout(id) }, [added])
 
   const submit = e => {
@@ -110,7 +115,7 @@ export function QuickAddInput({ initialText = '', defaults, autoFocus, onAdded, 
     <form className={`qa ${big ? 'big' : ''}`} onSubmit={submit}>
       <div className="qa-field">
         <Icon name="plus" size={big ? 22 : 18} stroke={2.4} />
-        <input ref={input} value={text} onChange={e => { setText(e.target.value); if (!e.target.value) setPicked(null) }} placeholder={placeholder} aria-label="New task" onPaste={onPaste}
+        <input ref={input} value={text} onChange={e => { setText(e.target.value); if (!e.target.value) setPicked(null) }} placeholder={hintText} aria-label="New task" onPaste={onPaste}
           autoFocus={autoFocus} enterKeyHint="done" autoComplete="off" maxLength={500} />
         {has && <button type="submit" className="qa-go" aria-label={cmd ? cmd.label : many >= 2 ? `Plan ${many} things as my day` : 'Add task'}><Icon name="check" size={18} stroke={2.8} /></button>}
       </div>
@@ -143,7 +148,7 @@ export default function QuickAdd({ initialText = '', onClose, defaults }) {
   return (
     <Sheet title={n ? `Added ${n} task${n > 1 ? 's' : ''}` : 'Add tasks'} onClose={onClose}>
       <QuickAddInput big autoFocus initialText={initialText} defaults={defaults} onAdded={() => setN(x => x + 1)} placeholder="What’s on your mind?" />
-      <p className="muted small qa-help">Type dates, times and repeats naturally: <b>tomorrow 5pm</b>, <b>fri</b>, <b>every monday</b>. <b>!</b> important, <b>!!</b> urgent too, <b>#tag</b>. Enter adds and keeps going.<br />Write several things (“gym at 7, report, call mum”) to plan your day.<br />Change things the same way: <b>move gym to 6pm</b>, <b>done dentist</b>, <b>pause reading for 3 days</b>.</p>
+      <p className="muted small qa-help">Type dates, times and repeats naturally: <b>tomorrow 5pm</b>, <b>fri</b>, <b>every monday</b>. <b>!</b> important, <b>!!</b> urgent too, <b>#tag</b>. Enter adds and keeps going.<br />Say your day in a sentence (“gym at 7, report till lunch and maybe a run after work”) to plan it.<br />Change things the same way: <b>move gym to 6pm</b>, <b>done dentist</b>, <b>pause reading for 3 days</b>.</p>
       <div className="btn-row"><button className="ghost grow" onClick={onClose}>Done</button></div>
     </Sheet>
   )

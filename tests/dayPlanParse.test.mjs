@@ -1,4 +1,4 @@
-import { splitPlan, parseItem, parseDayPlan, matchTask } from '../src/dayPlanParse.js'
+import { splitPlan, planThings, parseItem, parseDayPlan, matchTask } from '../src/dayPlanParse.js'
 
 const now = new Date(2026, 11, 6, 8, 0) // Sun 6 Dec 2026, 08:00 local
 let pass = 0, fail = 0
@@ -82,6 +82,74 @@ eq('full plan task ids', plan.map(i => i.taskId ?? null), [null, 'r', null, 'g',
 eq('full plan keys stable', plan.map(i => i.key), ['p0', 'p1', 'p2', 'p3', 'p4'])
 eq('a task is matched once', parseDayPlan('groceries\nbuy groceries', { tasks, now }).map(i => i.taskId ?? null), ['g', null])
 eq('lines without a title dropped', parseDayPlan('at 7, 2h, read', { tasks: [], now }).map(i => i.title), ['Read'])
+
+
+// filler is stripped: each title is the thing itself
+const FILLER = [
+  ['I need to finish the report before lunch', { title: 'Finish the report', at: null, part: 'morning' }],
+  ['maybe go for a run after work', { title: 'Go for a run', at: null, part: 'evening' }],
+  ['sometime today call mum', { title: 'Call mum', at: null, part: null }],
+  ['I have a dentist appointment at 3', { title: 'Dentist appointment', at: '15:00', part: null }],
+  ["I'd like to read a chapter tonight", { title: 'Read a chapter', at: null, part: 'evening' }],
+  ['I should water the plants', { title: 'Water the plants', at: null, part: null }],
+  ['try to stretch for 10 minutes', { title: 'Stretch', at: null, part: null }],
+  ['remember to take out the bins', { title: 'Take out the bins', at: null, part: null }],
+  ['gotta pay rent', { title: 'Pay rent', at: null, part: null }],
+  ['at some point email Sam', { title: 'Email Sam', at: null, part: null }],
+  ['I want to try to go to the gym at 7', { title: 'Go to the gym', at: '07:00', part: null }],
+  ['I have to call the bank, maybe', { title: 'Call the bank', at: null, part: null }],
+  ['pick up the kids after school', { title: 'Pick up the kids', at: null, part: 'afternoon' }],
+]
+for (const [text, want] of FILLER) eq('filler ' + JSON.stringify(text), pick(parseItem(text, now), Object.keys(want)), want)
+eq('till lunch is the morning, ending at 12', pick(parseItem('report till lunch', now), ['title', 'part', 'till']), { title: 'Report', part: 'morning', till: '12:00' })
+eq('until 3 ends at 15:00', pick(parseItem('slides until 3', now), ['title', 'at', 'till']), { title: 'Slides', at: null, till: '15:00' })
+
+// one sentence, several things: and, then, before/after another thing
+const THINGS = [
+  ['I need to finish the report before lunch and maybe run after work', ['I need to finish the report before lunch', 'maybe run after work']],
+  ['finish the report and run', ['finish the report', 'run']],
+  ['buy salt and pepper', ['buy salt and pepper']],
+  ['meeting with Sam and Alex at 2', ['meeting with Sam and Alex at 2']],
+  ['read and reply to emails', ['read and reply to emails']],
+  ['take out the bins and then do the dishes', ['take out the bins', 'do the dishes']],
+  ['answer emails before the meeting', ['answer emails', 'the meeting']],
+  ['call mum after the gym', ['the gym', 'call mum']],
+  ['call mum after I finish the report', ['I finish the report', 'call mum']],
+  ['finish the report before friday', ['finish the report before friday']],
+  ['pay rent before 5pm', ['pay rent before 5pm']],
+  ['water the plants before it rains', ['water the plants before it rains']],
+  ['read before bed', ['read before bed']],
+  ['gym before work', ['gym before work']],
+  ['meet Sam and Alex for lunch', ['meet Sam and Alex for lunch']],
+  ['clean before the guests arrive', ['clean before the guests arrive']],
+  ['answer emails before the meeting starts', ['answer emails before the meeting starts']],
+  ['walk the dog after dinner', ['walk the dog after dinner']],
+  // before/after a bare time is a time, not a second thing
+  ['Call mum before 9', ['Call mum before 9']],
+  ['Call the plumber after 5', ['Call the plumber after 5']],
+  ['call mum before 9:30am', ['call mum before 9:30am']],
+  ['Gym after 7 then dinner', ['Gym after 7', 'dinner']],
+  // "and" a one-word activity is its own thing
+  ['call mum and groceries', ['call mum', 'groceries']],
+  ['finish the slides and laundry', ['finish the slides', 'laundry']],
+  ['report till lunch and gym', ['report till lunch', 'gym']],
+  ['email Sam at 10 and yoga', ['email Sam at 10', 'yoga']],
+  ['buy bread and milk', ['buy bread and milk']],
+]
+for (const [text, want] of THINGS) eq('things ' + JSON.stringify(text), planThings(text), want)
+
+const day = parseDayPlan('I have a dentist appointment at 3 and I need to pick up the kids after school, then maybe go for a run after work', { now })
+eq('sentence plan', day.map(i => pick(i, ['title', 'at', 'part'])), [
+  { title: 'Dentist appointment', at: '15:00', part: null },
+  { title: 'Pick up the kids', at: null, part: 'afternoon' },
+  { title: 'Go for a run', at: null, part: 'evening' },
+])
+eq('after puts the other thing first', parseDayPlan('call mum after I finish the report', { now }).map(i => i.title), ['Finish the report', 'Call mum'])
+eq('one task with a bare time stays one thing', parseDayPlan('Call mum before 9', { now }).length, 1)
+eq('till lunch and gym', parseDayPlan('report till lunch and gym', { now }).map(i => pick(i, ['title', 'part', 'till'])), [
+  { title: 'Report', part: 'morning', till: '12:00' }, { title: 'Gym', part: null, till: null },
+])
+eq('before keeps a time on its thing', parseDayPlan('answer emails before the meeting at 10', { now }).map(i => [i.title, i.at ?? null]), [['Answer emails', null], ['Meeting', '10:00']])
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

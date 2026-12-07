@@ -934,7 +934,9 @@ button.pill { border: 0; font: inherit; font-size: .9rem; }
 .dp-rm { color: var(--danger); }
 .dp-note { margin: .3rem .2rem; overflow-wrap: anywhere; }
 .dp-foot { margin-top: .8rem; }
-.dp-foot .ghost { display: inline-flex; align-items: center; gap: .35rem; }
+/* feature: q-plan-in-words */
+.qa-field input { text-overflow: ellipsis; }
+.dp-refined { display: flex; align-items: center; justify-content: flex-end; gap: .3rem; margin: .5rem .2rem -.4rem; }
 .qa-plan { cursor: pointer; }
 
 /* feature: q-stuck-tasks */

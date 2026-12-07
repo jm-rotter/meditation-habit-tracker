@@ -1,7 +1,7 @@
 // "Plan my day in words", placement (pure, no React): parsed items (dayPlanParse.js) + what's already on the
 // day (timed tasks, focus and meditation sessions via agendaFor) -> timed blocks that never overlap, and the
 // task patches that apply them. Exact times are kept (and flagged if they clash); everything else goes, in typed
-// order, into the first free quarter hour of its part of the day. The on-device model may only re-time blocks.
+// order, into the first free quarter hour of its part of the day ("till lunch" stretches to its end time).
 import { agendaFor, hmOf, schedulePatch, taskMinutes, unscheduled } from './agenda.js'
 import { dateOf, todayOrder } from './taskDates.js'
 
@@ -59,7 +59,9 @@ export function placeDay(items = [], { tasks = [], focus = [], sessions = [], da
   let cursor = floor
   for (const i of today) {
     if (i.at) { cursor = Math.max(cursor, blocks.get(i.key).end); continue }
-    const dur = defaultDur(i, tasks, focusLen), d = dur * MIN
+    // "till lunch": from the first free quarter hour up to the end time (or the next busy thing)
+    const till = HM.test(i.till || '') && ds + toMin(i.till) * MIN > floor + Q ? ds + toMin(i.till) * MIN : null
+    let dur = defaultDur(i, tasks, focusLen), d = till ? Q : dur * MIN
     const w = PARTS[i.part], cutoff = at(Math.max(endHour, w ? w[1] : 0))
     let s = null
     if (w) {
@@ -67,6 +69,10 @@ export function placeDay(items = [], { tasks = [], focus = [], sessions = [], da
       s = fit(s0, d, at(w[1]), at(w[1])) ?? fit(s0, d, at(w[1]), cutoff) ?? fit(s0, d, cutoff, cutoff)
     } else s = fit(cursor, d, cutoff, cutoff) ?? fit(floor, d, cutoff, cutoff)
     if (s == null) { unplaced.push(i); continue }
+    if (till) {
+      const end = Math.min(till, ...[...busy, ...blocks.values()].map(b => b.start).filter(x => x > s))
+      d = Math.max(Q, end - s); dur = d / MIN
+    }
     block(i, s, dur, false)
     cursor = s + d
   }
@@ -102,27 +108,4 @@ export function nudgeItems(items, blocks, key, delta) {
   if (!b) return items
   const m = Math.min(23 * 60 + 45, Math.max(0, toMin(b.at) + delta))
   return items.map(i => (i.key === key ? { ...i, at: `${pad(Math.floor(m / 60))}:${pad(m % 60)}` } : i))
-}
-
-/** prompt for the on-device model: it may only move the listed blocks (never add, drop or rename) */
-export function tidyPrompt(blocks) {
-  const lines = blocks.map(b => `${b.key} ${b.at} ${b.title} (${b.dur} min)`).join('\n')
-  return {
-    system: 'You arrange a day plan. Reply with JSON only.',
-    prompt: `Here is my plan for today, one block per line: key, start time, title, length.\nReorder or re-time the blocks so the day flows well: demanding work earlier, errands together, calm things in the evening. Keep every block and its length, do not add or remove any, and do not let blocks overlap.\nReply with a JSON array like [{"key":"p0","at":"09:00"}], nothing else.\n\n${lines}`,
-    temperature: 0.2, maxChars: 800,
-  }
-}
-
-/** { key: 'HH:MM' } new start times from the model for known blocks, or null if the reply is unusable or overlaps */
-export function mergeTidy(blocks, text) {
-  let list
-  try { const s = String(text ?? ''); list = JSON.parse(s.slice(s.indexOf('['), s.lastIndexOf(']') + 1)) } catch { return null }
-  if (!Array.isArray(list)) return null
-  const keys = new Set(blocks.map(b => b.key)), out = {}
-  for (const e of list) if (e && keys.has(e.key) && HM.test(e.at || '')) out[e.key] = e.at
-  if (!Object.keys(out).length) return null
-  const span = blocks.map(b => { const s = out[b.key] ? toMin(out[b.key]) : toMin(b.at); return [s, s + b.dur] })
-  const clash = span.some(([a, b], i) => span.some(([c, d], j) => i < j && a < d && c < b))
-  return clash ? null : out
 }
