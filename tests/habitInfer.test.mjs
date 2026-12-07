@@ -134,4 +134,31 @@ t('autoLabel says what each auto habit watches', () => {
   assert.equal(autoLabel({ auto: 'app', autoApp: 'com.x.unknown', autoMin: 5 }, {}), 'unknown 5m')
   assert.equal(autoLabel({}), '')
 })
+// ---- steps (feature: q-steps-auto): readings at 08:00 and 21:00, `per` = steps for today, yesterday, ... ----
+const stepsOf = per => per.flatMap((v, i) => { const d = new Date(2026, 11, 5 - i); return v == null ? [] : [{ ts: d.setHours(8), total: 0 }, { ts: d.setHours(21), total: v }] })
+const walker = per => ({ days: {}, apps: {}, steps: stepsOf(per) })
+t('walking 5+ of the last 7 days suggests a steps habit', () => {
+  const l = run([], walker([1200, 7200, 6900, 7400, 3000, 7100, 8000, 6800]))
+  assert.equal(l.length, 1)
+  assert.equal(l[0].title, 'You walk about 7,000 steps most days. Track it?')
+  assert.equal(l[0].key, 'infer:new:steps')
+  assert.deepEqual({ ...l[0].add, created: undefined }, { name: 'Walk', icon: '🚶', color: '#ffcf7a', auto: 'steps', autoSteps: 6000, created: undefined })
+  assert.equal(l[0].add.created, day(7))
+  assert.equal(l[0].text, 'It ticks itself on days you walk 6,000 steps.')
+})
+t('no steps idea under 5 walking days, with a steps habit, or once hidden', () => {
+  assert.deepEqual(run([], walker([0, 7200, 6900, 7400, 3000, 7100, 4000, 2000])), [])
+  assert.deepEqual(run([H('Walk', { auto: 'steps', autoSteps: 8000 })], walker([0, 7200, 6900, 7400, 6000, 7100, 8000, 6800])), [])
+  assert.deepEqual(run([], walker([0, 7200, 6900, 7400, 6000, 7100, 8000, 6800]), { hidden: { 'infer:new:steps': 1 } }), [])
+})
+t('steps ideas work without phone usage data', () => assert.equal(run([], walker([0, 9000, 9000, 9000, 9000, 9000, 9000, 9000]))[0].add.autoSteps, 9000))
+t('a manual walking habit is linked to steps, with the target from its name', () => {
+  const l = run([H('Walk 10k steps'), H('Morning walk')], walker([0, 3000, 2000, 4000, null, null, null, null]))
+  assert.deepEqual(l.map(s => [s.habitId, s.patch]), [['walk10ksteps', { auto: 'steps', autoSteps: 10000 }]])
+  assert.equal(l[0].text, 'It ticks itself on days you walk 10,000 steps.')
+})
+t('a walking habit is not linked to steps without 3 days of step data', () => {
+  assert.deepEqual(run([H('Walk')], walker([0, 3000, 2000])), [])
+})
+t('autoLabel for steps', () => { assert.equal(autoLabel({ auto: 'steps', autoSteps: 8000 }), '8,000 steps'); assert.equal(autoLabel({ auto: 'steps' }), '6,000 steps') })
 console.log(`${n} passed`)

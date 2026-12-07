@@ -141,6 +141,23 @@ export const localAI = {
   },
 }
 
+// ---- step counter (StepsPlugin.java): cumulative TYPE_STEP_COUNTER readings kept on the device, nothing else ----
+// Readings are taken on app resume, after a reboot and shortly before midnight; steps.js turns them into daily steps.
+// On web, and on phones without a step sensor, every call resolves to "no".
+const StepsP = isNative ? registerPlugin('Steps') : null
+/** sync flag for render guards: last known sensor answer (cached across launches), refreshed once at startup */
+export let stepSensor = isNative && ls('ch.stepSensor') === '1'
+if (isNative) safe(StepsP.isAvailable()).then(r => { stepSensor = !!r?.available; ls('ch.stepSensor', stepSensor ? '1' : '0') })
+export const steps = {
+  isAvailable: async () => (StepsP ? !!(await safe(StepsP.isAvailable()))?.available : false),
+  /** ACTIVITY_RECOGNITION (Android 10+; always true below) */
+  hasPermission: async () => (StepsP ? !!(await safe(StepsP.hasPermission()))?.granted : false),
+  /** asks for the permission; with settings: true and the system dialog blocked ("don't ask again") it opens app settings */
+  requestPermission: async (settings = false) => (StepsP ? !!(await safe(StepsP.requestPermission({ settings })))?.granted : false),
+  /** takes a fresh reading, then -> [{ ts, total }] oldest first (at most 500); [] without sensor or permission */
+  getSamples: async () => (StepsP ? (await safe(StepsP.getSamples()))?.samples || [] : []),
+}
+
 // ---- calendar, read-only (CalendarPlugin.java: CalendarContract.Instances, visible calendars, max 100) ----
 // Events are never stored or sent anywhere; see calendar.js. On web every call resolves to "no access".
 const CalendarP = isNative ? registerPlugin('Calendar') : null

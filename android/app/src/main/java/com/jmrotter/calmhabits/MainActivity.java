@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LocalAIPlugin.class);
         registerPlugin(AppInfoPlugin.class);
         registerPlugin(CalendarPlugin.class);
+        registerPlugin(StepsPlugin.class);
         setIntent(dropReplay(shareToLink(getIntent())));
         super.onCreate(savedInstanceState);
     }

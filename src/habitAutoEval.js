@@ -5,7 +5,8 @@ const toMin = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ''); return m && 
 
 const keyOf = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
-/** true when habit `h` (auto: 'app' | 'limit' | 'off' | 'sleep' | 'wake') is satisfied on `date`; anything else/missing data -> false.
+/** true when habit `h` (auto: 'app' | 'limit' | 'off' | 'sleep' | 'wake' | 'steps') is satisfied on `date`; anything else/missing data -> false.
+ *  ctx: { phoneDays, sleep, steps ({ [dayKey]: steps | null }, steps.js dailySteps), now? }.
  *  'limit' and 'off' judge a whole day, so today only counts from 9 pm ('limit') or not until tomorrow ('off'). `ctx.now` defaults to the clock. */
 export function autoDone(h, ctx, date) {
   try {
@@ -34,6 +35,10 @@ export function autoDone(h, ctx, date) {
         if (!(on > 0) || lim == null) return false
         const d = new Date(on)
         return d.getHours() * 60 + d.getMinutes() < lim
+      }
+      case 'steps': {
+        const n = ctx?.steps?.[date]
+        return n != null && n >= (h.autoSteps > 0 ? h.autoSteps : 6000)
       }
       default: return false
     }

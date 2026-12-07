@@ -16,7 +16,8 @@ import { ensureReminderPermission } from './habitReminders.js'
 import { REST_CAP, restsIn30 } from './habitReminderPlan.js'
 import { useHabitStep, useHabitToggle } from './habitToggle.js'
 import { COUNT_MAX, GOAL_MAX, GOAL_MIN, UNIT_MAX, countOn, goalOf } from './habitAmount.js'
-import { isNative, phone as nativePhone } from './native.js'
+import { isNative, phone as nativePhone, stepSensor } from './native.js'
+import StepsField from './StepsField.jsx' // feature: q-steps-auto
 import { autoApps } from './habitAutoApps.js'
 import { autoLabel } from './habitInfer.js'
 import IdeaCard from './InferCard.jsx'
@@ -34,6 +35,7 @@ export function HabitSheet({ habit, onClose }) {
   const [autoMin, setAutoMin] = useState(habit?.autoMin || 20)
   const [autoHours, setAutoHours] = useState(habit?.autoHours || 7)
   const [autoTime, setAutoTime] = useState(habit?.autoTime || '07:00')
+  const [autoSteps, setAutoSteps] = useState(habit?.autoSteps || 6000)
   const [access, setAccess] = useState(true)
   const appList = useMemo(() => autoApps(phone), [phone])
   useEffect(() => { if (isNative && APPY(auto)) nativePhone.hasAccess().then(setAccess, () => {}) }, [auto])
@@ -54,7 +56,7 @@ export function HabitSheet({ habit, onClose }) {
     if (!name.trim() || (APPY(auto) && !autoApp)) return
     const schedule = type === 'days' ? { type, days } : type === 'weekly' ? { type, count } : { type: 'daily' }
     const goal = amt && !auto ? { n: goalN, unit: unit.trim() || 'times' } : null // counts are kept either way
-    const data = { name: name.trim(), icon, color, auto: auto || null, autoApp: APPY(auto) ? autoApp || null : null, autoMin: APPY(auto) ? autoMin : null, autoHours: auto === 'sleep' ? autoHours : null, autoTime: auto === 'wake' || auto === 'off' ? autoTime : null, schedule, remind: remind || null, part, ...(goal || habit?.goal ? { goal } : {}) }
+    const data = { name: name.trim(), icon, color, auto: auto || null, autoApp: APPY(auto) ? autoApp || null : null, autoMin: APPY(auto) ? autoMin : null, autoHours: auto === 'sleep' ? autoHours : null, autoTime: auto === 'wake' || auto === 'off' ? autoTime : null, autoSteps: auto === 'steps' ? autoSteps : null, schedule, remind: remind || null, part, ...(goal || habit?.goal ? { goal } : {}) }
     habit ? updateHabit(habit.id, data) : addHabit(data)
     onClose()
     if (remind && remind !== habit?.remind && !(await ensureReminderPermission())) toast('Notifications are off. Allow them in system settings to get reminders.', { icon: '🔕', ms: 4500 })
@@ -105,7 +107,7 @@ export function HabitSheet({ habit, onClose }) {
           {remind && <p className="muted small">{type === 'days' ? 'On your chosen days' : 'Every day'}, with a Done button right in the notification.</p>}
         </>}
         <h3 className="label">Tracking</h3>
-        <Chips options={['', ...Object.keys(AUTO_TYPES).filter(k => isNative || !APPY(k))]} value={auto} onChange={k => { setAuto(k); if (k === 'off' && !habit?.autoTime) setAutoTime('22:00') }} render={k => (k ? AUTO_TYPES[k].label : 'Manual')} />
+        <Chips options={['', ...Object.keys(AUTO_TYPES).filter(k => (k === 'steps' ? stepSensor || auto === 'steps' : isNative || !APPY(k)))]} value={auto} onChange={k => { setAuto(k); if (k === 'off' && !habit?.autoTime) setAutoTime('22:00') }} render={k => (k ? AUTO_TYPES[k].label : 'Manual')} />
         <p className="muted small">{auto ? AUTO_TYPES[auto].hint + '. You can still tick it by hand.' : 'You tick it off yourself.'}</p>
         {APPY(auto) && <div className="auto-cfg">
           {!access && <div className="auto-need"><span className="grow">Needs phone usage access</span><button type="button" className="ghost small-btn" onClick={() => nativePhone.openSettings()}>Grant access</button></div>}
@@ -124,6 +126,7 @@ export function HabitSheet({ habit, onClose }) {
           <b aria-live="polite">{autoHours}</b>
           <button type="button" className="icon-btn" disabled={autoHours >= 12} onClick={() => setAutoHours(h => Math.min(12, h + 0.5))} aria-label="More hours"><Icon name="plus" size={18} stroke={2.4} /></button>
         </div></div></div>}
+        {auto === 'steps' && <StepsField value={autoSteps} onChange={setAutoSteps} />}
         {(auto === 'wake' || auto === 'off') && <div className="auto-cfg"><div className="auto-step"><span className="muted small">{auto === 'off' ? 'Phone down from' : 'Up by'}</span>
           <input type="time" value={autoTime} onChange={e => setAutoTime(e.target.value)} aria-label={auto === 'off' ? 'Phone down from time' : 'Up by time'} /></div></div>}
         <div className="btn-row">
