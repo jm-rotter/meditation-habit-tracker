@@ -12,7 +12,7 @@ import { useSlipIdea } from './HabitSlipCard.jsx'
 import { useAIIdeas } from './AIIdeas.jsx'
 import Icon from './Icon.jsx'
 
-const FIELDS = ['auto', 'autoApp', 'autoMin', 'autoHours', 'autoTime']
+const FIELDS = ['auto', 'autoApp', 'autoMin', 'autoHours', 'autoTime', 'autoSteps']
 const PICKS = 3
 
 /** Link a habit to what the phone already knows, or start tracking an app you already use: the Idea card view. */
@@ -50,7 +50,7 @@ export default function IdeaCard({ onEdit }) {
   useEffect(() => { if (isNative) nativePhone.hasAccess().then(setAccess, () => {}) }, [])
   const today = dayKey()
   const hidden = useMemo(() => liveHidden(d.suggest?.hidden), [d.suggest])
-  const infer = useMemo(() => (access ? inferSuggestions({ habits, phone: d.phone, hidden, today, settings: d.settings }) : []), [access, habits, d.phone, hidden, today, d.settings])
+  const infer = useMemo(() => inferSuggestions({ habits, phone: d.phone, hidden, today, settings: d.settings, access }), [access, habits, d.phone, hidden, today, d.settings])
   const A = useMemo(() => analyze({ phoneDays: d.phone.days, apps: d.phone.apps, overrides: d.phone.overrides, n: 7, sessionMinutes: d.minutesByDay, moods: d.moods, screenGoalMin: d.settings.screenGoal }), [d.phone, d.minutesByDay, d.moods, d.settings.screenGoal])
   const picks = useMemo(() => suggestHabits({ habits, habitDone, A, sessions: d.sessions, moods: d.moods, moodTags: d.moodTags, tasks: d.tasks, focus: d.focus, journal: d.journal,
     timeWeek: weekTotals([...d.time, ...autoBlocks(d.sessions)]), settings: d.settings, learn: { ...d.suggest, hidden }, seed: today }).slice(0, PICKS),

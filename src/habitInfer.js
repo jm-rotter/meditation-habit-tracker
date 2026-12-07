@@ -1,6 +1,7 @@
 // The app notices: link habits to what the phone already knows, and spot new ones. Pure, on-device.
 import { AUTO_TYPES } from './habitAuto.js'
 import { APP_CATS, catOf } from './habitAutoApps.js'
+import { fmtSteps, stepHistory } from './steps.js'
 
 const M = 60000
 const pad = n => String(n).padStart(2, '0')
@@ -50,6 +51,7 @@ export function autoLabel(h, apps) {
     case 'sleep': return `Sleep ${h.autoHours}h`
     case 'wake': return `Up by ${String(h.autoTime).replace(/^0/, '')}`
     case 'off': return `Phone down ${clock(h.autoTime)}`
+    case 'steps': return `${fmtSteps(h.autoSteps || 6000)} steps`
     default: return AUTO_TYPES[h?.auto]?.label || ''
   }
 }
@@ -62,18 +64,22 @@ const TEXT = {
   wake: p => `It ticks itself when you first pick up your phone before ${p.autoTime.replace(/^0/, '')}.`,
   off: p => `It ticks itself when your phone stays down after ${clock(p.autoTime)}.`,
   night: () => 'It ticks itself when your phone stays down from midnight to 5 am.',
+  steps: p => `It ticks itself on days you walk ${fmtSteps(p.autoSteps)} steps.`,
   screen: (p, apps, goal) => `It ticks itself on days you stay under ${Math.floor(goal / 60)}h ${pad(goal % 60)}m on your phone.`,
 }
 
 /**
  * Suggestions to track habits automatically, most useful first. Links for existing habits come before new ones.
- * Only apps seen in the last 14 days of usage are offered; with no usage data at all, nothing is offered.
- * -> [{ key, title, text, habitId?, patch? (for updateHabit), add? (for addHabit), setGoal? (screen minutes) }]
+ * Only apps seen in the last 14 days of usage are offered; without usage access (access: false) or usage data only
+ * step ideas are. -> [{ key, title, text, habitId?, patch? (for updateHabit), add? (for addHabit), setGoal? (screen minutes) }]
  */
-export function inferSuggestions({ habits = [], phone, hidden = {}, today, settings = {} }) {
+export function inferSuggestions({ habits = [], phone, hidden = {}, today, settings = {}, access = true }) {
   const days = Array.from({ length: 14 }, (_, i) => phone?.days?.[keyBack(today, i)])
-  if (!days.some(d => d?.available)) return []
-  const apps = phone.apps || {}
+  const usage = access && days.some(d => d?.available)
+  const apps = phone?.apps || {}
+  // feature: q-steps-auto: the last 7 whole days of steps; a walking habit links once 3 have data, a new one is offered after 5 days of 5,000+
+  const steps = walkWeek(stepHistory(phone), today)
+  let walkFree = !habits.some(h => h.auto === 'steps')
   const msOn = (d, pkg) => d?.apps?.[pkg]?.ms || 0
   const total = pkg => days.reduce((t, d) => t + msOn(d, pkg), 0)
   const watched = new Set(habits.filter(h => h.autoApp).map(h => h.autoApp))
@@ -83,6 +89,13 @@ export function inferSuggestions({ habits = [], phone, hidden = {}, today, setti
 
   for (const h of habits) {
     if (h.auto) continue
+    if (walkFree && steps.known >= 3 && WALK.test(h.name.toLowerCase()) && !DOG.test(h.name.toLowerCase())) {
+      walkFree = false
+      const patch = { auto: 'steps', autoSteps: stepsIn(h.name) || steps.target || 6000 }, key = `infer:${h.id}:steps:`
+      if (!hidden[key]) out.push({ key, habitId: h.id, title: `Track “${h.name}” automatically?`, text: TEXT.steps(patch), patch })
+      continue
+    }
+    if (!usage) continue
     const r = ruleFor(h.name)
     let patch = null, setGoal
     if (r?.kind === 'app') { const p = top(r.cat); if (p) patch = { auto: 'app', autoApp: p, autoMin: APP_CATS[r.cat].min } }
@@ -111,7 +124,11 @@ export function inferSuggestions({ habits = [], phone, hidden = {}, today, setti
   }
 
   const spots = []
-  for (const p of seen) {
+  if (walkFree && steps.target && !hidden['infer:new:steps']) {
+    const add = { name: 'Walk', icon: '🚶', color: APP_CATS.fitness.color, auto: 'steps', autoSteps: steps.target, created: steps.from }
+    spots.push({ n: steps.walked, s: { key: 'infer:new:steps', title: `You walk about ${fmtSteps(steps.usual)} steps most days. Track it?`, text: TEXT.steps(add), add } })
+  }
+  for (const p of usage ? seen : []) {
     const cat = catOf(p, apps[p]?.label)
     if (!cat || cat === 'social' || used.has(p) || hidden[`infer:new:${p}`]) continue
     const n = days.slice(0, 7).filter(d => msOn(d, p) >= 10 * M).length
@@ -122,4 +139,21 @@ export function inferSuggestions({ habits = [], phone, hidden = {}, today, setti
     spots.push({ n, s: { key: `infer:new:${p}`, title: `You used ${label} ${n} of 7 days. Track it?`, text: TEXT.app(add, apps), add } })
   }
   return [...out, ...spots.sort((a, b) => b.n - a.n).map(x => x.s)]
+}
+
+const WALK = /\b(walk|walks|walking|steps?)\b/, DOG = /\bdogs?\b/ // walking the dog is about the dog, not a step count
+/** a steps target written in a habit name ("10k steps", "8,000 steps"), rounded to 1,000 */
+const stepsIn = name => {
+  const m = /(\d+(?:[.,]\d+)?)\s*(k)?\s*steps?\b/i.exec(name || '')
+  if (!m) return null
+  const n = m[2] ? parseFloat(m[1].replace(',', '.')) * 1000 : +m[1].replace(/[.,]/g, '')
+  return n >= 500 ? Math.min(20000, Math.max(1000, Math.round(n / 1000) * 1000)) : null
+}
+/** the last 7 whole days of steps: { known (days with data), walked (days of 5,000+), usual (median, nearest 1,000), target, from } */
+function walkWeek(sd, today) {
+  const keys = Array.from({ length: 7 }, (_, i) => keyBack(today, i + 1)).filter(k => sd[k] != null)
+  const vals = keys.map(k => sd[k]).sort((a, b) => a - b), walk = vals.filter(v => v >= 5000).sort((a, b) => b - a)
+  // the target was met on 5 of the 7 days, so it starts out reachable
+  const target = walk.length >= 5 ? Math.min(20000, Math.floor(walk[4] / 1000) * 1000) : null
+  return { known: vals.length, walked: walk.length, usual: Math.round(vals[vals.length >> 1] / 1000) * 1000, target, from: keys[keys.length - 1] }
 }

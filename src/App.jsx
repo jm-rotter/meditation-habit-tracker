@@ -22,7 +22,7 @@ import { FocusRunner, loadFocusRun } from './Focus.jsx'
 import { ProgramSheet } from './Programs.jsx'
 import { BREATHING, sessionById } from './content.js'
 import { evaluateBadges } from './badges.js'
-import { blocker as nativeBlocker, calendar, initNative, isNative, phone as nativePhone, setStatusBar, updateWidget } from './native.js'
+import { blocker as nativeBlocker, calendar, initNative, isNative, phone as nativePhone, setStatusBar, steps as nativeSteps, updateWidget } from './native.js'
 import { dayKey } from './store.js'
 import { tickText, widgetHabit, widgetPayload } from './widgetData.js'
 import { goalOf } from './habitAmount.js'
@@ -183,6 +183,14 @@ function Shell() {
     document.addEventListener('visibilitychange', vis)
     return () => document.removeEventListener('visibilitychange', vis)
   }, [])
+  // feature: q-steps-auto: a fresh step reading every time the app comes to the front, so walking habits tick themselves
+  useEffect(() => {
+    if (!isNative) return
+    const sync = () => { if (!document.hidden) nativeSteps.getSamples().then(s => { if (s.length) data.mergePhone({ steps: s }) }) }
+    sync()
+    document.addEventListener('visibilitychange', sync)
+    return () => document.removeEventListener('visibilitychange', sync)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // feature: q-focus-detect: usage syncs on open (at most every 15 min); after each sync, phone-down time during a
   // planned task today or yesterday logs itself as focus, recorded in Done for you (AutoChanges.jsx) with Undo. Logged keys stay in settings.focusSeen.
   const detectRef = useRef(null)

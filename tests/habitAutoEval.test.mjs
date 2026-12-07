@@ -76,4 +76,13 @@ t('off is only judged once the day is over', () => {
   assert.equal(autoDone({ auto: 'off', autoTime: 'x' }, c2, PREV), false)
   assert.equal(autoDone({ auto: 'off', autoTime: '22:00' }, { phoneDays: { [PREV]: { available: true } }, now: NOW }, PREV), false)
 })
+// ---- steps (feature: q-steps-auto) ----
+const walk = (o = {}) => ({ auto: 'steps', autoSteps: 6000, ...o })
+t('steps type is labelled Walk', () => assert.deepEqual(AUTO_TYPES.steps, { label: 'Walk', hint: 'Done when you walk your target steps' }))
+t('steps met at or over the target', () => { assert.equal(autoDone(walk(), { steps: { [D]: 6000 } }, D), true); assert.equal(autoDone(walk(), { steps: { [D]: 9100 } }, D), true) })
+t('steps not met under the target', () => assert.equal(autoDone(walk({ autoSteps: 8000 }), { steps: { [D]: 7999 } }, D), false))
+t('steps with no data or a null day is not done', () => {
+  assert.equal(autoDone(walk(), { steps: {} }, D), false); assert.equal(autoDone(walk(), { steps: { [D]: null } }, D), false); assert.equal(autoDone(walk(), {}, D), false)
+})
+t('steps target defaults to 6000', () => { assert.equal(autoDone(walk({ autoSteps: null }), { steps: { [D]: 5999 } }, D), false); assert.equal(autoDone(walk({ autoSteps: null }), { steps: { [D]: 6000 } }, D), true) })
 console.log(`${n} passed`)

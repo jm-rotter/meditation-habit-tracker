@@ -12,4 +12,5 @@ export const AUTO_TYPES = {
   off: { label: 'Phone down by', hint: 'Done when your phone stays down from this time until midnight' },
   sleep: { label: 'Sleep', hint: 'Done when you sleep at least your target hours' },
   wake: { label: 'Up by', hint: 'Done when your phone first wakes before this time' },
+  steps: { label: 'Walk', hint: 'Done when you walk your target steps' }, // Android with a step sensor only (StepsField.jsx)
 }

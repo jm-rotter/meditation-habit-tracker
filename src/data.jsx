@@ -6,6 +6,7 @@ import { resolveVoice } from './audio.js'
 import { rollForward, snoozePatch } from './taskDates.js'
 import { matchEntry } from './focusLog.js'
 import { addEntry, markUndone } from './autoLog.js'
+import { keepSteps, mergeSamples, stepHistory } from './steps.js' // feature: q-steps-auto
 
 const Ctx = createContext(null)
 export const useData = () => useContext(Ctx)
@@ -34,7 +35,7 @@ const STORES = {
   habits: ['ch.habits', []],
   tasks: ['ch.tasks', []],
   time: ['ch.time', []],
-  phone: ['ch.phone', { days: {}, apps: {}, overrides: {}, syncedAt: 0 }],
+  phone: ['ch.phone', { days: {}, apps: {}, overrides: {}, syncedAt: 0, steps: [], stepDays: {} }], // steps: step counter readings [{ ts, total }], stepDays: saved day totals (steps.js)
   focus: ['ch.focus', []],
   plans: ['ch.plans', []],
   journal: ['ch.journal', []],
@@ -72,11 +73,12 @@ export function DataProvider({ children }) {
     for (const f of focus) focusByDay[f.date] = (focusByDay[f.date] || 0) + f.minutes
     const today = dayKey()
     const doneTaskDays = new Set(tasks.filter(t => t.doneAt).map(t => dayKey(new Date(t.doneAt))))
+    const stepDays = stepHistory(phone) // feature: q-steps-auto
     return {
       settings: { ...DEFAULT_SETTINGS, ...settings, voiceName: resolveVoice(settings.voiceName) },
       blocker: { ...DEFAULT_BLOCKER, ...blocker },
       sessions, moods, moodTags, habits, tasks, minutesByDay, focusByDay, phone, time, focus, plans, journal, programs, badges, mix, suggest, adapt,
-      sleep, autoLog,
+      sleep, autoLog, stepDays,
       goals: Array.isArray(goals) ? goals : [],
       habitDone: (h, date) => {
         if (h.done[date]) return true
@@ -89,7 +91,7 @@ export function DataProvider({ children }) {
           case 'night': return !!(d?.available && d.nightMs < 5 * 60000 && (date !== today || new Date().getHours() >= 5))
           case 'focus': return (focusByDay[date] || 0) >= 25
           case 'journal': return journal.some(j => j.date === date)
-          default: return autoDone(h, { phoneDays: phone.days, sleep }, date) // feature: q-app-habits
+          default: return autoDone(h, { phoneDays: phone.days, sleep, steps: stepDays }, date) // feature: q-app-habits
         }
       },
       todayMinutes: minutesByDay[today] || 0,
@@ -195,12 +197,15 @@ export function DataProvider({ children }) {
       resetProgram: pid => setPrograms(p => { const n = { ...p }; delete n[pid]; return n }),
       unlockBadges: ids => setBadges(b => { const n = { ...b }; ids.forEach(id => { n[id] ??= dayKey() }); return n }),
       // merge fresh OS usage into stored history so it outlives Android's short retention window
+      // r.steps (step counter readings) may come alone: then only they are merged (feature: q-steps-auto)
       mergePhone: r => setPhone(p => {
+        const { steps, stepDays } = keepSteps(mergeSamples(p.steps, r.steps), p.stepDays)
+        if (!r.days) return steps === p.steps ? p : { ...p, steps, stepDays }
         const days = { ...p.days }
         for (const d of r.days) if (d.available || !days[d.date]) days[d.date] = d
         const apps = { ...p.apps }
         for (const [k, v] of Object.entries(r.apps)) apps[k] = { ...apps[k], ...v, icon: v.icon || apps[k]?.icon }
-        return { ...p, days, apps, syncedAt: r.generatedAt }
+        return { ...p, days, apps, steps, stepDays, syncedAt: r.generatedAt }
       }),
       // feature: q-goals. removeGoal returns { goal, index } for Undo via restoreGoal
       addGoal: g => { const item = { id: uid(), created: Date.now(), ...g }; setGoals(l => [...(l || []), item]); return item },
