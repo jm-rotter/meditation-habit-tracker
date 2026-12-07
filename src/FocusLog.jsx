@@ -4,16 +4,15 @@ import { useUX } from './ux.jsx'
 import { Sheet, Empty } from './ui.jsx'
 import Icon from './Icon.jsx'
 import { addDays, dayKey, parseKey } from './store.js'
-import { weekStartOf } from './habitStats.js'
 import { fmtDay } from './taskDates.js'
 import { clock, fmtSpan, hhmm } from './timelog.js'
-import { weekRange, groupByDay, weekSummary, entryFromForm, entryTs } from './focusLog.js'
+import { lastDays, groupByDay, weekSummary, entryFromForm, entryTs } from './focusLog.js'
 
 const rangeLabel = keys => {
   const f = k => parseKey(k).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
   return `${f(keys[0])} – ${f(keys[6])}`
 }
-const deltaText = d => (d === 0 ? 'same as last week' : `${d > 0 ? '+' : '−'}${fmtSpan(Math.abs(d) * 60000)} vs last week`)
+const deltaText = d => (d === 0 ? 'same as the 7 days before' : `${d > 0 ? '+' : '−'}${fmtSpan(Math.abs(d) * 60000)} vs the 7 days before`)
 
 function SessionSheet({ entry, tasks, onClose, onSave, onDelete }) {
   const today = dayKey()
@@ -57,90 +56,82 @@ function SessionSheet({ entry, tasks, onClose, onSave, onDelete }) {
   )
 }
 
-export default function FocusLog() {
-  const { focus, tasks, time, settings, addFocus, updateFocus, removeFocus, restoreFocus, addBlock, updateBlock, removeBlock } = useData()
+/** the focus log for a rolling 7 days (older windows with ‹ ›); editing swaps to the session sheet */
+export default function FocusLogSheet({ onClose }) {
+  const { focus, tasks, addFocus, updateFocus, removeFocus, restoreFocus } = useData()
   const { toast } = useUX()
   const [off, setOff] = useState(0)
   const [sheet, setSheet] = useState(null) // null | 'new' | entry
-  const ws = weekStartOf(settings)
-  const anchor = k => dayKey(addDays(new Date(), -7 * k))
-  const keys = useMemo(() => weekRange(anchor(off), ws), [off, ws]) // eslint-disable-line react-hooks/exhaustive-deps
-  const prevKeys = useMemo(() => weekRange(anchor(off + 1), ws), [off, ws]) // eslint-disable-line react-hooks/exhaustive-deps
+  const today = dayKey()
+  const keys = useMemo(() => lastDays(dayKey(addDays(parseKey(today), -7 * off)), 7), [off, today])
+  const prevKeys = useMemo(() => lastDays(dayKey(addDays(parseKey(today), -7 * (off + 1))), 7), [off, today])
   const days = useMemo(() => groupByDay(focus, keys), [focus, keys])
   const sum = useMemo(() => weekSummary(focus, tasks, keys, prevKeys), [focus, tasks, keys, prevKeys])
   const titleOf = f => tasks.find(t => t.id === f.taskId)?.title || f.label || 'Focus'
   const close = () => setSheet(null)
 
   const save = built => {
-    const note = `Focus: ${built.label}`
     if (sheet === 'new') {
-      const blk = addBlock({ cat: 'Work / Study', start: built.ts - built.minutes * 60000, end: built.ts, note })
-      addFocus({ ...built, blockId: blk?.id })
+      addFocus(built)
       toast(`Logged ${built.minutes}m`, { icon: '⏱️' })
       setOff(0)
     } else {
       updateFocus(sheet, { minutes: built.minutes, taskId: built.taskId, label: built.label, ts: built.ts, date: built.date })
-      if (sheet.blockId) updateBlock(sheet.blockId, { start: built.ts - built.minutes * 60000, end: built.ts, note })
       toast('Session updated', { icon: '✅' })
     }
     close()
   }
   const del = f => {
-    const blk = f.blockId ? time.find(b => b.id === f.blockId) : null
     removeFocus(f)
-    if (blk) removeBlock(blk.id)
     close()
-    toast('Session deleted', { icon: '🗑️', action: { label: 'Undo', onClick: () => {
-      const { id: _drop, ...rest } = blk || {}
-      const nb = blk ? addBlock(rest) : null
-      restoreFocus(nb ? { ...f, blockId: nb.id } : f)
-    } } })
+    toast('Session deleted', { icon: '🗑️', action: { label: 'Undo', onClick: () => restoreFocus(f) } })
   }
 
+  if (sheet) return <SessionSheet key={sheet === 'new' ? 'new' : (sheet.id || 'e')} entry={sheet === 'new' ? null : sheet} tasks={tasks} onClose={close} onSave={save} onDelete={() => del(sheet)} />
   return (
-    <div className="fl">
-      <div className="fl-head">
-        <div className="fl-weeknav">
-          <button type="button" className="icon-btn" onClick={() => setOff(off + 1)} aria-label="Previous week"><span aria-hidden="true">‹</span></button>
-          <b>{off === 0 ? 'This week' : rangeLabel(keys)}</b>
-          <button type="button" className="icon-btn" onClick={() => setOff(off - 1)} disabled={off === 0} aria-label="Next week"><span aria-hidden="true">›</span></button>
+    <Sheet title="Focus log" onClose={onClose}>
+      <div className="fl">
+        <div className="fl-head">
+          <div className="fl-weeknav">
+            <button type="button" className="icon-btn" onClick={() => setOff(off + 1)} aria-label="Previous 7 days"><span aria-hidden="true">‹</span></button>
+            <b>{off === 0 ? 'Last 7 days' : rangeLabel(keys)}</b>
+            <button type="button" className="icon-btn" onClick={() => setOff(off - 1)} disabled={off === 0} aria-label="Next 7 days"><span aria-hidden="true">›</span></button>
+          </div>
+          {off === 0 && days.length > 0 && <button type="button" className="ghost small-btn" onClick={() => setSheet('new')}><Icon name="plus" size={16} /> Log a session</button>}
         </div>
-        <button type="button" className="ghost small-btn" onClick={() => setSheet('new')}><Icon name="plus" size={16} /> Log a session</button>
+
+        {sum.total > 0 && (
+          <div className="card fl-sum">
+            <div className="fl-total"><b className="serif">{fmtSpan(sum.total * 60000)}</b><span className="muted small">{deltaText(sum.delta)}</span></div>
+            <div className="fl-top">
+              {sum.top.map(t => <div key={t.taskId || t.title} className="fl-top-row"><span>{t.title}</span><span className="muted">{fmtSpan(t.minutes * 60000)}</span></div>)}
+            </div>
+          </div>
+        )}
+
+        {days.length === 0 ? <>
+          <Empty emoji="⏱️" title="No focus in these 7 days" text="Rounds you finish show up here. Did some focus away from the app?" />
+          <div className="btn-row"><button type="button" className="primary grow" onClick={() => setSheet('new')}>Log a session</button></div>
+        </> : days.map(d => (
+          <div key={d.key} className="fl-day">
+            <div className="row-between fl-day-head"><h3>{fmtDay(d.key)}</h3><span className="muted small">{fmtSpan(d.total * 60000)}</span></div>
+            <div className="card list-card">
+              {d.items.map((f, i) => {
+                const e = entryTs(f)
+                return (
+                  <button type="button" key={f.id || `${d.key}-${i}`} className="row-item fl-row" onClick={() => setSheet(f)} aria-label={`Edit session: ${titleOf(f)}, ${f.minutes} minutes`}>
+                    <div className="fl-main">
+                      <b>{titleOf(f)}</b>
+                      <span className="muted small">{f.ts ? `${clock(e - f.minutes * 60000)} – ${clock(e)}` : 'Time not recorded'}{f.completed === false ? ' · stopped early' : ''}{f.auto ? ' · auto' : ''}</span>
+                    </div>
+                    <span className="fl-min">{f.minutes}m</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ))}
       </div>
-
-      {sum.total > 0 && (
-        <div className="card fl-sum">
-          <div className="fl-total"><b className="serif">{fmtSpan(sum.total * 60000)}</b><span className="muted small">{deltaText(sum.delta)}</span></div>
-          <div className="fl-top">
-            {sum.top.map(t => <div key={t.taskId || t.title} className="fl-top-row"><span>{t.title}</span><span className="muted">{fmtSpan(t.minutes * 60000)}</span></div>)}
-          </div>
-        </div>
-      )}
-
-      {days.length === 0 ? (
-        <div className="card"><Empty emoji="⏱️" title="No focus logged this week" text="Rounds you finish show up here. Did some focus away from the app?" />
-          <button type="button" className="primary big" onClick={() => setSheet('new')}>Log a session</button></div>
-      ) : days.map(d => (
-        <div key={d.key} className="fl-day">
-          <div className="row-between fl-day-head"><h3>{fmtDay(d.key)}</h3><span className="muted small">{fmtSpan(d.total * 60000)}</span></div>
-          <div className="card list-card">
-            {d.items.map((f, i) => {
-              const e = entryTs(f)
-              return (
-                <button type="button" key={f.id || `${d.key}-${i}`} className="row-item fl-row" onClick={() => setSheet(f)} aria-label={`Edit session: ${titleOf(f)}, ${f.minutes} minutes`}>
-                  <div className="fl-main">
-                    <b>{titleOf(f)}</b>
-                    <span className="muted small">{f.ts ? `${clock(e - f.minutes * 60000)} – ${clock(e)}` : 'Time not recorded'}{f.completed === false ? ' · stopped early' : ''}</span>
-                  </div>
-                  <span className="fl-min">{f.minutes}m</span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      ))}
-
-      {sheet && <SessionSheet key={sheet === 'new' ? 'new' : (sheet.id || 'e')} entry={sheet === 'new' ? null : sheet} tasks={tasks} onClose={close} onSave={save} onDelete={() => del(sheet)} />}
-    </div>
+    </Sheet>
   )
 }

@@ -44,4 +44,8 @@ t('sorted by most missed', () => {
   const r = run([mk({ id: 'a', done: { '2026-12-02': true } }), mk({ id: 'b', done: { '2026-11-30': true } })])
   assert.deepEqual(r.map(x => x.id), ['b', 'a'])
 })
+t('a habit paused through today never slips', () => {
+  assert.deepEqual(run([mk({ pausedFrom: '2026-12-01', pausedUntil: '2026-12-06' })]), [])
+  assert.deepEqual(run([mk({ pausedFrom: '2026-12-01', pausedUntil: '2026-12-10' })]), [])
+})
 console.log(n, 'tests')

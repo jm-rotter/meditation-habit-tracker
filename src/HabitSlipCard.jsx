@@ -5,8 +5,8 @@ import { addDays, dayKey, parseKey } from './store.js'
 import { GOAL_MIN, goalOf } from './habitAmount.js'
 import { habitSlip } from './habitSlip.js'
 
-/** a kind check-in for the habit that has slipped the most: make it smaller, pause a week, or keep going */
-export default function HabitSlipCard({ onEdit }) {
+/** A kind check-in for the habit that has slipped the most, as an Idea card view. Not now snoozes it for a week. */
+export function useSlipIdea(onEdit) {
   const { habits, habitDone, updateHabit } = useData()
   const { toast } = useUX()
   const today = dayKey()
@@ -25,14 +25,9 @@ export default function HabitSlipCard({ onEdit }) {
     undo({ goal: { ...h.goal, n }, slipDismissed: today }, `${h.name} goal is now ${n} ${g.unit}`)
   }
   const pause = () => undo({ pausedFrom: today, pausedUntil: dayKey(addDays(parseKey(today), 6)) }, `${h.name} paused for a week`)
-  return (
-    <section className="card slip-card" aria-label="Habit check-in">
-      <p className="slip-text">Rough week with <b>{h.name}</b>? Make it smaller, pause it, or keep going.</p>
-      <div className="slip-actions">
-        <button type="button" className="ghost" onClick={smaller}>Make it smaller</button>
-        <button type="button" className="ghost" onClick={pause}>Pause a week</button>
-        <button type="button" className="link muted" onClick={() => undo({ slipDismissed: today }, 'Okay, keep going')}>Keep going</button>
-      </div>
-    </section>
-  )
+  return {
+    id: h.id, kicker: 'Check-in', icon: h.icon, title: `Rough week with ${h.name}?`, text: 'Keeping going is fine too.',
+    actions: [{ label: 'Make it smaller', run: smaller }, { label: 'Pause a week', run: pause }],
+    notNow: () => { const prev = h.slipDismissed ?? null; updateHabit(h.id, { slipDismissed: today }); return () => updateHabit(h.id, { slipDismissed: prev }) },
+  }
 }

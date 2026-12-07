@@ -15,6 +15,7 @@
 import { fmtDur } from './phone.js'
 import { HABIT_COLORS } from './content.js'
 import { addDays, dayKey } from './store.js'
+import { habitWeek } from './weeklyStats.js'
 
 export const TAGS = {
   mind: '🧠 Mind', body: '💪 Body', sleep: '😴 Sleep', phone: '📵 Less phone', focus: '🎯 Focus', social: '💬 People',
@@ -126,13 +127,12 @@ function rng(seed) {
 const gauss = r => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r())
 
 const DAY = 864e5
-/** keep rate of a habit over its last ≤14 days (null if too new to judge) */
+/** schedule-aware keep rate of a habit over the 14 days before today (null if due fewer than 3 times) */
 function keepRate(h, habitDone) {
-  const created = h.created || dayKey()
-  const days = []
-  for (let i = 1; i <= 14; i++) { const k = dayKey(addDays(new Date(), -i)); if (k >= created) days.push(k) }
-  if (days.length < 3) return null
-  return { rate: days.filter(k => habitDone(h, k)).length / days.length, days: days.length }
+  const keys = i => Array.from({ length: 7 }, (_, j) => dayKey(addDays(new Date(), -(i + 7 - j))))
+  const [a, b] = [keys(0), keys(7)].map(k => habitWeek([h], habitDone, k).perHabit[0])
+  const days = a.due + b.due
+  return days < 3 ? null : { rate: (a.done + b.done) / days, days }
 }
 
 /** Posterior per tag from feedback + how well current habits are kept. */
@@ -157,12 +157,6 @@ export function learnModel({ habits, habitDone, learn = {} }) {
   return { m, kept, n }
 }
 
-/** Top learned interests, for the "Tuned to you" line. */
-export function topInterests(model, max = 3) {
-  return Object.entries(model.m).filter(([, v]) => v.a + v.b > 6 && v.a / (v.a + v.b) > 0.6)
-    .sort((x, y) => y[1].a / (y[1].a + y[1].b) - x[1].a / (x[1].a + x[1].b)).slice(0, max).map(([t]) => TAGS[t])
-}
-
 /** Correlate mood tags with mood: which parts of life go with your better days. */
 export function moodLinks(moods, moodTags) {
   const days = Object.keys(moods); if (days.length < 6) return []
@@ -180,10 +174,10 @@ export function moodLinks(moods, moodTags) {
 
 /**
  * Ranked habit ideas.
- * ctx: { habits, habitDone, A (phone analysis), sessions, moods, moodTags, tasks, focus, journal, timeWeek [{key,totals}], settings, learn, seed, limit }
+ * ctx: { habits, habitDone, A (phone analysis), sessions, moods, moodTags, tasks, focus, journal, settings, learn, seed, limit }
  */
 export function suggestHabits(ctx) {
-  const { habits, habitDone, A, sessions = [], moods = {}, moodTags = {}, tasks = [], focus = [], journal = [], timeWeek = [], settings = {}, learn = {}, seed = dayKey(), limit = 24 } = ctx
+  const { habits, habitDone, A, sessions = [], moods = {}, moodTags = {}, tasks = [], focus = [], journal = [], settings = {}, learn = {}, seed = dayKey(), limit = 24 } = ctx
   const boost = {}, why = {}, extra = {}
   const sig = (key, b, text, more) => { boost[key] = (boost[key] || 0) + b; if (text && (!why[key] || b >= 1)) why[key] = text; if (more) extra[key] = { ...extra[key], ...more } }
   const tagBoost = {}, tagWhy = {}
@@ -230,16 +224,6 @@ export function suggestHabits(ctx) {
   else if (focus14.length >= 1) sig('focus', 0.7, `You've started using the focus timer. A daily round turns it into a habit.`)
   if (journal.length >= 3 && !habits.some(h => h.auto === 'journal')) sig('journal', 0.8, `You've written ${journal.length} journal entries. Make it a daily habit and it tracks itself.`)
 
-  // day log
-  const logged = timeWeek.filter(d => Object.keys(d.totals).length)
-  if (logged.length >= 3) {
-    const avg = cat => logged.reduce((s, d) => s + (d.totals[cat] || 0), 0) / logged.length
-    if (avg('Exercise') < 20 * 60000) { sig('move20', 1, `Your time log shows only ${fmtDur(avg('Exercise'))} of exercise a day.`); tsig('body', 0.3) }
-    const sleep = avg('Sleep'); if (sleep > 0 && sleep < 7 * 3600000) { sig('sleep7', 1.2, `You've logged about ${fmtDur(sleep)} of sleep a night.`); tsig('sleep', 0.4) }
-    if (avg('Work / Study') > 6 * 3600000) sig('posture', 0.6, `You log ${fmtDur(avg('Work / Study'))} of work/study a day. Short breaks keep you sharp.`)
-    if (avg('Social') < 15 * 60000) tsig('social', 0.3, 'Your time log shows little time with people.')
-  }
-
   // chronotype: when you actually do things
   const stamps = [...sessions.map(s => s.ts), ...focus.map(f => f.ts), ...journal.map(j => j.ts), ...tasks.map(t => t.doneAt)].filter(Boolean).filter(t => Date.now() - t < 30 * DAY)
   let rhythm = null
@@ -272,7 +256,7 @@ export function suggestHabits(ctx) {
     for (const t of topics) if (tagBoost[t]) { score += tagBoost[t]; if (!reason && tagWhy[t]) reason = tagWhy[t] }
     if (rhythm && c.tags.includes(rhythm)) { score += 0.3; if (!reason) reason = `You're most active in the ${rhythm}s, so this fits your rhythm.` }
     if (rhythm && c.tags.includes(rhythm === 'morning' ? 'evening' : 'morning')) score -= 0.1
-    if (overall != null && overall < 0.45 && c.size === 'tiny') { score += 0.6; if (!why[c.key]) reason = `You're keeping ${Math.round(overall * 100)}% of your habits right now. Something this small is easy to win.` }
+    if (overall != null && overall < 0.45 && c.size === 'tiny') { score += 0.6; if (!why[c.key]) reason = "Habits are slipping a little. Something this small is easy to win." }
     if (overall != null && overall < 0.45 && c.size === 'stretch') score -= 0.8
     if (overall != null && overall > 0.8 && c.size === 'stretch') { score += 0.5; if (!why[c.key]) reason = `You keep ${Math.round(overall * 100)}% of your habits. Ready for a bigger one?` }
     if (anchor && !why[c.key] && topics.some(t => tagsOf(anchor.h).includes(t)) && (c.size === 'tiny' || c.tags.some(t => TIME_TAGS.includes(t)))) {

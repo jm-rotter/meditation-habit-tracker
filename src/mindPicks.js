@@ -1,7 +1,6 @@
-// Personal picks for the Mind tab: continue a program, replay recent sessions, favourites, time filter. Pure, no React.
-import { BREATHING, MEDITATIONS, SILENT } from './content.js'
-
-export const TIME_BUCKETS = ['any', '5', '10', '15+']
+// Personal picks for the Mind tab: one For you pick, browse filters, favourites. Pure, no React.
+import { BREATHING, MEDITATIONS, PROGRAMS, SILENT } from './content.js'
+import { windDown } from './windDown.js'
 
 export const itemKey = it => (it?.kind && it.id != null ? `${it.kind}:${it.id}` : null)
 
@@ -42,19 +41,38 @@ export function continueProgram(programs = {}, list = [], today) {
   return best && { program: best.program, next: best.next, last: best.last }
 }
 
-/** 'any' | '5' (shortest <= 5) | '10' (shortest <= 10) | '15+' (longest >= 15) */
-export function fitsTime(item, bucket = 'any') {
-  if (bucket === 'any') return true
-  const d = item?.durations || []
-  if (!d.length) return false
-  if (bucket === '15+') return Math.max(...d) >= 15
-  return Math.min(...d) <= Number(bucket)
-}
-
 export const toggleFav = (list = [], id) => ((list || []).includes(id) ? list.filter(x => x !== id) : [...(list || []), id])
-
-/** Favourite items, most recently starred first; drops keys no longer in the catalog. */
-export const favItems = (list = [], catalog = CATALOG) => (list || []).map(k => catalog.find(c => c.key === k)).filter(Boolean).reverse()
 
 /** Sheet's starting duration: the last minutes used if offered, else the second option. */
 export const defaultMinutes = (item, last) => (last != null && item.durations.includes(last) ? last : item.durations[Math.min(1, item.durations.length - 1)])
+
+// Time-of-day picks, first one you didn't just do wins. Night (20-4) uses the wind-down pick.
+const BY_HOUR = [[4, ['guided:morning', 'breath:coherent']], [11, ['guided:focus-reset', 'breath:box']], [17, ['guided:stress', 'breath:calm']]]
+
+/** The one For you item: continue the active program, else a pick for the hour. { kind: 'program', program, next, minutes } | { ...item, minutes } | null */
+export function forYou({ programs = {}, sessions = [], hour = 12, catalog = CATALOG, list = PROGRAMS, today, mood } = {}) {
+  const cont = continueProgram(programs, list, today)
+  if (cont) return { kind: 'program', key: `program:${cont.program.id}`, program: cont.program, next: cont.next, minutes: cont.program.days[cont.next].minutes }
+  if (hour >= 20 || hour < 4) return windDown({ now: new Date(2000, 0, 1, hour), mood, sessions, catalog })
+  const keys = BY_HOUR.findLast(([from]) => hour >= from)[1]
+  const last = recentItems(sessions, catalog, 1)[0]
+  const pool = keys.map(k => catalog.find(c => c.key === k)).filter(Boolean)
+  const it = pool.find(c => c.key !== last?.key) || pool[0]
+  return it ? { ...it, minutes: defaultMinutes(it) } : null
+}
+
+export const BROWSE = ['All', 'Breathing', 'Morning', 'Focus', 'Sleep', 'Stress']
+const FILTER = {
+  Breathing: c => c.kind === 'breath',
+  Morning: c => ['Morning', 'Gratitude'].includes(c.category) || c.key === 'breath:coherent',
+  Focus: c => c.category === 'Focus' || c.key === 'breath:box' || c.kind === 'silent',
+  Sleep: c => ['Sleep', 'Stories'].includes(c.category) || c.key === 'breath:478',
+  Stress: c => ['Stress', 'Anxiety', 'Kindness'].includes(c.category) || c.key === 'breath:calm',
+}
+
+/** Browse rows for one filter, favourites first (marked fav). All leaves out the long sleep stories. */
+export function browse(filter, catalog = CATALOG, favs = []) {
+  const keep = FILTER[filter] || (c => c.category !== 'Stories')
+  const rows = catalog.filter(keep).map(c => ({ ...c, fav: (favs || []).includes(c.key) }))
+  return [...rows.filter(r => r.fav), ...rows.filter(r => !r.fav)]
+}

@@ -1,7 +1,7 @@
 // Run in a DST zone so spring-forward / fall-back nights are real.
 process.env.TZ = 'America/New_York'
 const S = await import('../src/sleepLog.js')
-const { estimate, fromClock, clockOf, fmtSleep, fmtTime, sleepFrom, sleepFor, trends, needsCheckin, bedMinutes } = S
+const { estimate, fromClock, clockOf, fmtSleep, fmtTime, sleepFrom, sleepFor, trends, needsCheckin, autoLine, bedMinutes } = S
 
 let pass = 0, fail = 0
 function eq(name, got, want) {
@@ -96,6 +96,19 @@ eq('checkin: skipped today', needsCheckin({}, '2026-12-06', 8, '2026-12-06'), fa
 eq('checkin: skipped yesterday still asks today', needsCheckin({}, '2026-12-06', 8, '2026-12-05'), true)
 eq('checkin: not in the small hours', needsCheckin({}, '2026-12-06', 3, null), false)
 eq('checkin: not in the evening', needsCheckin({}, '2026-12-06', 19, null), false)
+// auto-save runs only while needsCheckin is true, so it happens once per night
+const auto = { '2026-12-06': { bed: ts(2026, 12, 5, 23, 40), wake: ts(2026, 12, 6, 6, 50), ms: 7 * H + 10 * M, source: 'auto', confirmed: true } }
+eq('checkin: reopening after an auto-save does not save again', needsCheckin(auto, '2026-12-06', 9, null), false)
+eq('checkin: an auto-saved night removed later today is not saved again', needsCheckin({}, '2026-12-06', 9, '2026-12-06'), false)
+eq('checkin: the next morning asks again', needsCheckin(auto, '2026-12-07', 8, '2026-12-06'), true)
+
+// ---- autoLine: the one-line summary of an auto-saved night, mornings only
+eq('line: auto-saved night in the morning', autoLine(auto, '2026-12-06', 9), auto['2026-12-06'])
+eq('line: still there at 11:59', autoLine(auto, '2026-12-06', 11), auto['2026-12-06'])
+eq('line: gone at noon', autoLine(auto, '2026-12-06', 12), null)
+eq('line: not for a night you entered', autoLine({ '2026-12-06': { ...auto['2026-12-06'], source: 'manual' } }, '2026-12-06', 9), null)
+eq('line: nothing saved', autoLine({}, '2026-12-06', 9), null)
+eq('line: yesterday\'s auto night is not today\'s', autoLine(auto, '2026-12-07', 9), null)
 
 // ---- trends
 const night = (k, bedH, bedM, hours) => {
@@ -112,20 +125,11 @@ const tr = trends(log, { today: '2026-12-06', target: 8, moods: {}, focusByDay: 
 eq('trends: 7-day average', tr.avg7, 7 * H)
 eq('trends: 7-day count', tr.n7, 7)
 eq('trends: 30-day average', tr.avg30, 7.25 * H)
-eq('trends: sleep debt vs target over 7 days', tr.debt, 7 * H)
 eq('trends: bedtime spread in minutes (std dev)', tr.spread, 26)
 eq('trends: average bedtime', tr.bedAvg, 1389)
-eq('trends: oversleep repays debt, never negative', trends({ '2026-12-06': { ms: 10 * H, bed: ts(2026, 12, 5, 21, 0) } }, { today: '2026-12-06', target: 8 }).debt, 0)
-eq('trends: empty log', trends({}, { today: '2026-12-06', target: 8 }), { n7: 0, n30: 0, avg7: null, avg30: null, debt: 0, spread: null, bedAvg: null, mood: null, focus: null, threshold: 7 * H })
+eq('trends: empty log', trends({}, { today: '2026-12-06', target: 8 }), { n7: 0, n30: 0, avg7: null, avg30: null, spread: null, bedAvg: null })
 eq('trends: spread needs 3 nights', trends(Object.fromEntries([night('2026-12-06', 23, 0, 7), night('2026-12-05', 23, 0, 7)]), { today: '2026-12-06', target: 8 }).spread, null)
 eq('trends: future entries ignored', trends(Object.fromEntries([night('2026-12-07', 23, 0, 7)]), { today: '2026-12-06', target: 8 }).n7, 0)
-// mood/focus on the day after the night, longer (>= target-1h) vs shorter nights
-const moods = { '2026-12-06': 4, '2026-12-05': 2, '2026-12-04': 5, '2026-12-03': 4, '2026-12-02': 3 }
-const focusByDay = { '2026-12-06': 50, '2026-12-05': 10, '2026-12-04': 75, '2026-12-03': 50, '2026-12-02': 20 }
-const tr2 = trends(log, { today: '2026-12-06', target: 8, moods, focusByDay })
-eq('trends: mood after longer vs shorter nights', tr2.mood, { long: 13 / 3, short: 2.5, nLong: 3, nShort: 2 })
-eq('trends: focus after longer vs shorter nights (missing day counts 0, today excluded)', tr2.focus, { long: 125 / 5, short: 15, nLong: 5, nShort: 2 })
-eq('trends: mood hidden with too few nights', trends(log, { today: '2026-12-06', target: 8, moods: { '2026-12-06': 4 } }).mood, null)
 
 console.log(`${fail ? 'FAILED' : 'ok'}: ${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

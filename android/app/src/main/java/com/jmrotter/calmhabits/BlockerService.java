@@ -9,6 +9,7 @@ import android.app.usage.UsageEvents;
 import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.Handler;
@@ -21,8 +22,8 @@ import androidx.core.app.ServiceCompat;
 
 import org.json.JSONObject;
 
+import java.util.Calendar;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 
@@ -45,6 +46,7 @@ public class BlockerService extends Service {
     private String lastLaunchPkg = null;
     private Map<String, Long> usageCache = null;
     private long usageAt = 0;
+    private Set<String> usageSet = null; // packages the cache covers
 
     static void start(Context c) {
         Intent i = new Intent(c, BlockerService.class);
@@ -104,9 +106,12 @@ public class BlockerService extends Service {
     };
 
     private void check() {
-        if (!BlockerPrefs.enabled(this) || !Settings.canDrawOverlays(this)) return;
+        if (!Settings.canDrawOverlays(this)) return;
+        BlockerPrefs.Parsed pc = BlockerPrefs.parsed(this);
+        if (!pc.cfg.optBoolean("enabled", false)) return;
         long now = System.currentTimeMillis();
-        JSONObject apps = BlockerPrefs.appMap(this);
+        JSONObject apps = pc.apps;
+        Set<String> watched = pc.watched; // chosen apps + packages enforced by goals
 
         // advance foreground tracking with new events
         UsageEvents ev = usm.queryEvents(lastQuery, now);
@@ -116,50 +121,75 @@ public class BlockerService extends Service {
             ev.getNextEvent(e);
             if (e.getEventType() == 1) {
                 String pkg = e.getPackageName();
-                if (!pkg.equals(fg) && apps.has(pkg) && !getPackageName().equals(prev)) BlockerPrefs.bump(this, pkg, "opens");
+                if (!pkg.equals(fg) && watched.contains(pkg) && !getPackageName().equals(prev)) BlockerPrefs.bump(this, pkg, "opens");
                 prev = pkg;
                 fg = pkg;
             } else if (e.getEventType() == 16) { fg = null; }
         }
         lastQuery = now;
-        if (fg == null || fg.equals(getPackageName()) || !apps.has(fg)) return;
+        if (fg == null || fg.equals(getPackageName()) || !watched.contains(fg)) return;
         if (PauseActivity.visible) return;
         if (fg.equals(lastLaunchPkg) && now - lastLaunch < 2500) return; // debounce
 
-        JSONObject cfg = BlockerPrefs.config(this);
-        JSONObject app = apps.optJSONObject(fg);
-        boolean focus = cfg.optBoolean("strictFocus", true) && BlockerPrefs.focusUntil(this) > now;
+        JSONObject cfg = pc.cfg;
+        JSONObject app = apps.optJSONObject(fg); // null when only a goal watches this app
+        boolean focus = app != null && cfg.optBoolean("strictFocus", true) && BlockerPrefs.focusUntil(this) > now;
+        if (!focus && BlockerPrefs.allowUntil(this, fg) > now) return;
+        Calendar cal = Calendar.getInstance();
+        BlockerPrefs.Block win = focus ? null : pc.window(fg, cal);
+
+        // daily limits: the app's own limit, then goal limits shared by their apps (same usage cache)
         int limitMin = app == null ? 0 : app.optInt("limit", 0);
         long used = 0;
-        if (limitMin > 0) used = usageFor(fg, apps, now);
+        String goalText = win == null ? "" : win.text;
+        if (limitMin > 0) used = usageFor(fg, watched, now);
         boolean overLimit = limitMin > 0 && used >= limitMin * 60_000L;
+        if (!focus && win == null && !overLimit) {
+            for (BlockerPrefs.Block l : pc.limits) {
+                if (!l.pkgs.contains(fg) || !l.today(cal)) continue;
+                long u = 0;
+                for (String p : l.pkgs) u += usageFor(p, watched, now);
+                if (u >= l.minutes * 60_000L) { overLimit = true; used = u; limitMin = l.minutes; goalText = l.text; break; }
+            }
+        }
 
         String mode;
         if (focus) mode = "focus";
-        else if (BlockerPrefs.allowUntil(this, fg) > now) return;
-        else mode = overLimit ? "limit" : "pause";
+        else if (win != null) mode = "window";
+        else if (overLimit) mode = "limit";
+        else if (app != null) mode = "pause";
+        else return; // goal-only app, nothing holding right now
 
         lastLaunch = now; lastLaunchPkg = fg;
         BlockerPrefs.bump(this, fg, "pauses");
         Intent i = new Intent(this, PauseActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
                 .putExtra("pkg", fg)
-                .putExtra("label", app == null ? fg : app.optString("label", fg))
+                .putExtra("label", app != null ? app.optString("label", fg) : labelOf(fg))
                 .putExtra("mode", mode)
                 .putExtra("pauseSec", cfg.optInt("pauseSec", 6))
                 .putExtra("allowMin", cfg.optInt("allowMin", 10))
                 .putExtra("usedMin", (int) (used / 60_000L))
                 .putExtra("limitMin", limitMin)
-                .putExtra("opens", BlockerPrefs.count(this, fg, "opens"));
+                .putExtra("opens", BlockerPrefs.count(this, fg, "opens"))
+                .putExtra("goal", goalText)
+                .putExtra("until", win == null ? "" : win.toText)
+                .putExtra("once", BlockerPrefs.count(this, fg, "once"));
         startActivity(i);
     }
 
+    private String labelOf(String pkg) {
+        try {
+            PackageManager pm = getPackageManager();
+            return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+        } catch (Exception ex) { return pkg; }
+    }
+
     /** today's usage for a package, cached for 60s to keep polling cheap */
-    private long usageFor(String pkg, JSONObject apps, long now) {
-        if (usageCache == null || now - usageAt > 60_000) {
-            Set<String> s = new HashSet<>();
-            for (Iterator<String> it = apps.keys(); it.hasNext(); ) s.add(it.next());
-            usageCache = UsageMath.todayUsage(this, s);
+    private long usageFor(String pkg, Set<String> watched, long now) {
+        if (usageCache == null || now - usageAt > 60_000 || !watched.equals(usageSet)) {
+            usageSet = new HashSet<>(watched);
+            usageCache = UsageMath.todayUsage(this, usageSet);
             usageAt = now;
         }
         Long v = usageCache.get(pkg);

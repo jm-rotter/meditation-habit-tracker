@@ -1,5 +1,5 @@
 import { dayKey } from './store.js'
-import { scheduleOf, isScheduled } from './habitStats.js'
+import { scheduleOf, isScheduled, isSkipped } from './habitStats.js'
 
 // Schedule-aware habit numbers for a 7-day window (pure, no React).
 // done: (habit, key) => boolean (pass d.habitDone). keys: the 7 dayKeys, oldest first.
@@ -11,8 +11,7 @@ export function habitWeek(habits, done, keys, { today = dayKey() } = {}) {
   let dueAll = 0, doneAll = 0
   const perHabit = (habits || []).map(h => {
     const s = scheduleOf(h)
-    const skip = k => !!(h.skip && h.skip[k])
-    const eligible = k => !(h.created && k < h.created) && isScheduled(h, k) && !skip(k)
+    const eligible = k => !(h.created && k < h.created) && isScheduled(h, k) && !isSkipped(h, k)
     const tick = k => !!done(h, k)
     const raw = keys.map(k => (k > today ? 'future' : !eligible(k) ? 'off' : tick(k) ? 'done' : k === today ? 'future' : 'missed'))
     const nDone = raw.filter(x => x === 'done').length
@@ -31,15 +30,9 @@ export function habitWeek(habits, done, keys, { today = dayKey() } = {}) {
   return { rate: dueAll ? doneAll / dueAll : null, perHabit }
 }
 
-/** the habit with the best rate (ties: more due days), or null when nothing was kept.
- *  Habits due on 3+ days are preferred, so a 2/2 twice-a-week habit doesn't outrank a 5/6 daily one. */
-export function topHabit(perHabit) {
-  const kept = perHabit.filter(p => p.due && p.done > 0)
-  const solid = kept.filter(p => p.due >= 3)
-  let best = null
-  for (const p of solid.length ? solid : kept) {
-    const r = p.done / p.due, b = best && best.done / best.due
-    if (!best || r > b || (r === b && p.due > best.due)) best = p
-  }
+/** the day with the most meditation + focus minutes (ties: the earlier day), or null when nothing was logged */
+export function bestDay(keys, minutesByDay = {}, focusByDay = {}) {
+  let best = null, top = 0
+  for (const k of keys) { const v = (minutesByDay[k] || 0) + (focusByDay[k] || 0); if (v > top) { top = v; best = k } }
   return best
 }

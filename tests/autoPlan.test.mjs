@@ -32,6 +32,21 @@ eq('fits ending by 22:00', slots(run([T('a', 1)], [], '21:30')), ['a@21:30'])
 eq('order: overdue first then priority', slots(run([T('z', 1, { created: 5 }), T('late', 1, { due: '2026-12-05' })], [], '09:00')), ['late@09:00', 'z@09:45'])
 eq('order is todayOrder (input order irrelevant)', slots(run([T('late', 1, { due: '2026-12-05' }), T('z', 1)], [], '09:00')), ['late@09:00', 'z@09:45'])
 
+// peak window: heavy tasks (est >= 2 or important) go inside it first
+const PEAK = { from: '10:00', to: '12:00' }
+eq('peak: heavy task jumps into the window', slots(run([T('light', 1), T('big', 2)], [], '09:00', { peak: PEAK })), ['light@09:00', 'big@10:00'])
+eq('peak: important task counts as heavy', slots(run([T('light', 1), T('imp', 1, { important: true })], [], '09:00', { peak: PEAK })), ['light@09:00', 'imp@10:00'])
+eq('peak: light tasks keep their normal slots', slots(run([T('a', 1), T('b', 1)], [], '09:00', { peak: PEAK })), ['a@09:00', 'b@09:45'])
+eq('peak: window busy -> heavy falls back to first-fit', slots(run([T('big', 2)], [busy('m', '10:00', 8)], '09:00', { peak: PEAK })), ['big@09:00'])
+eq('peak: heavy that does not fit inside the window is placed normally', slots(run([T('huge', 6)], [], '09:00', { peak: PEAK })), ['huge@09:00'])
+eq('peak: window already past starts from now', slots(run([T('big', 2)], [], '11:00', { peak: PEAK })), ['big@11:00'])
+eq('no peak: identical output', run([T('light', 1), T('big', 2)], [], '09:00'), run([T('light', 1), T('big', 2)], [], '09:00', { peak: null }))
+
+// dayStart: nothing is placed before the day starts (minutes from midnight)
+eq('dayStart: at 00:09 nothing before 07:00', slots(run([T('a', 1), T('b', 1)], [], '00:09', { dayStart: 420 })), ['a@07:00', 'b@07:45'])
+eq('dayStart: at 15:00 nothing before 15:00', slots(run([T('a', 1), T('b', 1)], [], '15:00', { dayStart: 900 })), ['a@15:00', 'b@15:45'])
+eq('dayStart: earlier than now never moves before now', slots(run([T('a', 1)], [], '10:07', { dayStart: 420 })), ['a@10:15'])
+
 // applyPatches
 const rep = { id: 'r', repeat: 'daily', due: '2026-12-05' }, later = { id: 'l', due: TMR, today: TODAY }, plain = { id: 'p' }
 eq('applyPatches maps via schedulePatch', applyPatches([rep, later, plain], [{ id: 'r', time: '10:00' }, { id: 'l', time: '11:00' }, { id: 'p', time: '12:00' }, { id: 'gone', time: '13:00' }], TODAY),

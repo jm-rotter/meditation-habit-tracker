@@ -1,4 +1,5 @@
-import { agendaFor, nextUp, freeSlots, unscheduled, timedToday, taskMinutes, schedulePatch, relLabel, fmtMins, afterThat, clashWith } from '../src/agenda.js'
+import { agendaFor, nextUp, freeSlots, unscheduled, timedToday, taskMinutes, schedulePatch, fmtMins, clashWith, isBusy, setTaskHistory } from '../src/agenda.js'
+import { autoPlan } from '../src/autoPlan.js'
 
 const TODAY = '2026-12-06', Y = '2026-12-05', TMR = '2026-12-07'
 const at = (hm, k = TODAY) => { const [y, m, d] = k.split('-').map(Number); const [h, mi] = hm.split(':').map(Number); return new Date(y, m - 1, d, h, mi).getTime() }
@@ -70,15 +71,8 @@ eq('nextUp at start', (({ state, mins }) => [state, mins])(nextUp(items, at('15:
 eq('nextUp none after last', nextUp(items, at('16:00')), null)
 eq('nextUp none for empty', nextUp([], NOW), null)
 eq('nextUp ignores focus', nextUp([{ kind: 'focus', id: 'f', start: at('13:00'), end: at('13:25') }], NOW), null)
-eq('afterThat', afterThat(items, by('plan'))?.id, 'call')
-eq('afterThat none', afterThat(items, by('call')), null)
 
 // ---- labels ----
-eq('rel soon', relLabel({ state: 'soon', mins: 25 }), 'in 25 min')
-eq('rel soon hours', relLabel({ state: 'soon', mins: 125 }), 'in 2 h 5 min')
-eq('rel now', relLabel({ state: 'now', mins: 0 }), 'now')
-eq('rel started', relLabel({ state: 'now', mins: 10 }), 'started 10 min ago')
-eq('rel null', relLabel(null), '')
 eq('fmtMins hour', fmtMins(60), '1 h')
 
 // ---- freeSlots ----
@@ -95,6 +89,8 @@ eq('end-of-day cutoff', freeSlots([], at('20:40'), { durMin: 50 }), ['21:00'])
 eq('custom endHour', freeSlots([], at('20:40'), { durMin: 25, endHour: 23 }), ['21:00', '21:30', '22:00'])
 eq('late at night', freeSlots([], at('21:50'), { durMin: 25 }), [])
 eq('after midnight cutoff', freeSlots([], at('23:30'), { durMin: 15 }), [])
+eq('dayStart: no slot before the day starts', freeSlots([], at('00:09'), { durMin: 25, count: 2, dayStart: 420 }), ['07:00', '07:30'])
+eq('dayStart earlier than now changes nothing', freeSlots([], at('12:10'), { durMin: 25, count: 1, dayStart: 420 }), ['12:30'])
 eq('count', freeSlots([], at('08:00'), { durMin: 25, count: 5 }).length, 5)
 eq('fully booked', freeSlots(agendaFor({ tasks: [{ id: 'x', title: 'X', due: TODAY, time: '18:00', est: 10, done: false }], today: TODAY, now: at('17:50') }), at('17:50'), { durMin: 25 }), [])
 
@@ -103,16 +99,70 @@ eq('clash', clashWith(busy, TODAY, '13:15', 25)?.id, 'b1')
 eq('no clash', clashWith(busy, TODAY, '13:30', 25), null)
 eq('clash bad input', clashWith(busy, TODAY, '', 25), null)
 eq('patch undated -> due today', schedulePatch({ id: 'x' }, '15:00', TODAY), { time: '15:00', due: TODAY })
-eq('patch overdue -> due today', schedulePatch({ id: 'x', due: Y }, '15:00', TODAY), { time: '15:00', due: TODAY })
+eq('patch overdue one-off keeps due, planned today', schedulePatch({ id: 'x', due: Y }, '15:00', TODAY), { time: '15:00', today: TODAY })
 eq('patch due today keeps due', schedulePatch({ id: 'x', due: TODAY }, '15:00', TODAY), { time: '15:00' })
 eq('patch future due keeps due, planned today', schedulePatch({ id: 'x', due: TMR, today: TODAY }, '15:00', TODAY), { time: '15:00', today: TODAY })
 eq('patch overdue repeating keeps the series', schedulePatch({ id: 'x', due: Y, repeat: 'daily' }, '15:00', TODAY), { time: '15:00', today: TODAY })
 eq('patch repeating due today', schedulePatch({ id: 'x', due: TODAY, repeat: 'daily' }, '15:00', TODAY), { time: '15:00' })
 eq('overdue repeating with today+time is timed today', timedToday({ id: 'x', due: Y, repeat: 'daily', today: TODAY, time: '15:00' }, TODAY), true)
-eq('overdue one-off with today+time is not timed today', timedToday({ id: 'x', due: Y, today: TODAY, time: '15:00' }, TODAY), false)
+eq('overdue one-off with today+time is timed today', timedToday({ id: 'x', due: Y, today: TODAY, time: '15:00' }, TODAY), true)
+eq('overdue one-off with time but no plan is not timed today', timedToday({ id: 'x', due: Y, time: '15:00' }, TODAY), false)
+const od = agendaFor({ tasks: [{ id: 'o', title: 'O', due: Y, today: TODAY, time: '15:00', done: false }, { id: 'r', title: 'R', due: Y, repeat: 'daily', today: TODAY, time: '16:00', done: false }, { id: 'n', title: 'N', due: TODAY, time: '17:00', done: false }], today: TODAY, now: NOW })
+eq('overdue flag on overdue tasks only', od.map(i => i.overdue), [true, true, false])
+eq('overdue items keep their due date', od.map(i => i.task.due), [Y, Y, TODAY])
 eq('due later with today+time is timed today', timedToday({ id: 'x', due: TMR, today: TODAY, time: '15:00' }, TODAY), true)
 // scheduled tasks become timed today (so they leave the unscheduled list and join the clock)
 for (const t of unscheduled(tasks, TODAY)) eq(`schedule ${t.id} -> timed`, timedToday({ ...t, ...schedulePatch(t, '16:00', TODAY) }, TODAY), true)
+
+// ---- calendar events (toAgendaItems output) ----
+const EV = { kind: 'event', id: 'e-1', title: 'Meeting', start: at('10:00'), end: at('11:00'), allDay: false, color: '#3366cc' }
+const HOL = { kind: 'event', id: 'e-2', title: 'Holiday', start: at('00:00'), end: at('00:00', TMR), allDay: true }
+const withEv = agendaFor({ tasks: [{ id: 'a', title: 'A', due: TODAY, time: '09:00', done: false }, { id: 'c', title: 'C', due: TODAY, time: '11:30', done: false }], events: [EV, HOL], today: TODAY, now: at('08:00') })
+eq('events merged and sorted, all-day first', brief(withEv), ['event:e-2', 'task:a', 'event:e-1', 'task:c'])
+eq('event fields kept', [withEv[2].allDay, withEv[2].color, withEv[2].past, withEv[0].allDay], [false, '#3366cc', false, true])
+eq('agendaFor ignores non-events in events', agendaFor({ events: [{ kind: 'task', id: 'x', start: at('10:00'), end: at('11:00') }, null], today: TODAY }), [])
+eq('events default to none', brief(agendaFor({ tasks: [], today: TODAY })), [])
+eq('isBusy', [isBusy({ kind: 'task' }), isBusy(EV), isBusy(HOL), isBusy({ kind: 'focus' })], [true, true, false, false])
+const evOnly = agendaFor({ events: [EV, HOL], today: TODAY, now: at('09:40') })
+eq('freeSlots never overlaps a 10:00-11:00 event', freeSlots(evOnly, at('09:40'), { durMin: 25, count: 3 }), ['11:00', '11:30', '12:00'])
+eq('freeSlots: long task skips the event', freeSlots(evOnly, at('08:50'), { durMin: 50, count: 2 }), ['09:00', '11:00'])
+eq('freeSlots: all-day events do not block', freeSlots(agendaFor({ events: [HOL], today: TODAY, now: at('09:40') }), at('09:40'), { durMin: 25, count: 1 }), ['10:00'])
+const overlaps = (s, e) => s < EV.end && EV.start < e
+for (const now of ['08:00', '09:20', '09:50', '10:30']) {
+  const items = agendaFor({ events: [EV, HOL], today: TODAY, now: at(now) })
+  const slots = freeSlots(items, at(now), { durMin: 40, count: 6 }).map(hm => at(hm))
+  eq(`freeSlots from ${now}: no slot overlaps the event`, slots.filter(s => overlaps(s, s + 40 * 60000)), [])
+  const ap = autoPlan({ tasks: [1, 2, 3, 4].map(n => ({ id: 't' + n, title: 'T' + n, est: 1 })), items, today: TODAY, now: at(now), focusLen: 25, buffer: 10 })
+  eq(`autoPlan from ${now}: placed all`, ap.placed.length, 4)
+  eq(`autoPlan from ${now}: nothing overlaps the event`, ap.placed.filter(p => overlaps(p.start, p.end)), [])
+}
+eq('autoPlan waits for the event to end (+buffer)', autoPlan({ tasks: [{ id: 'x', title: 'X' }], items: evOnly, today: TODAY, now: at('09:40'), focusLen: 25 }).placed.map(p => p.time), ['11:15'])
+eq('clashWith sees events', clashWith(evOnly, TODAY, '10:30', 25)?.id, 'e-1')
+eq('clashWith ignores all-day', clashWith(agendaFor({ events: [HOL], today: TODAY }), TODAY, '10:30', 25), null)
+eq('nextUp: event in progress', [nextUp(evOnly, at('10:15'))?.item.id, nextUp(evOnly, at('10:15'))?.state], ['e-1', 'now'])
+eq('nextUp: upcoming event', nextUp(evOnly, at('09:40'))?.item.id, 'e-1')
+eq('nextUp ignores all-day', nextUp(agendaFor({ events: [HOL], today: TODAY, now: at('09:40') }), at('09:40')), null)
+
+// ---- learned lengths (setTaskHistory): est/mins first, then learned, then one round ----
+{
+  const T = id => new Date(2026, 11, 1, 9).getTime() + id.length
+  const learnFrom = ['a', 'b', 'c'].map(id => ({ id, title: `Draft ${id}`, tags: ['writing'], done: true, doneAt: T(id) }))
+  const lf = [{ taskId: 'a', minutes: 50 }, { taskId: 'b', minutes: 60 }, { taskId: 'c', minutes: 70 }].map((x, i) => ({ ...x, id: `f${i}`, ts: T(x.taskId) }))
+  const essay = { id: 'essay', title: 'Essay', tags: ['writing'], due: TODAY, time: '09:00', done: false }
+  setTaskHistory({ focus: lf, tasks: [...learnFrom, essay] })
+  eq('learned when no est/mins', taskMinutes(essay, 25), 60)
+  eq('est beats learned', taskMinutes({ ...essay, est: 1 }, 25), 25)
+  eq('mins beats learned', taskMinutes({ ...essay, mins: 40 }, 25), 40)
+  eq('unknown task: one round', taskMinutes({ id: 'zzz' }, 25), 25)
+  eq('agenda uses learned length', agendaFor({ tasks: [essay], today: TODAY, now: at('08:00') }).map(i => (i.end - i.start) / 60000), [60])
+  setTaskHistory()
+  eq('reset: one round again', taskMinutes(essay, 25), 25)
+  // an empty focus log changes nothing
+  const plain = agendaFor({ tasks, today: TODAY, now: at('08:00') })
+  setTaskHistory({ focus: [], tasks })
+  eq('empty focus log: same agenda', agendaFor({ tasks, today: TODAY, now: at('08:00') }), plain)
+  setTaskHistory()
+}
 
 console.log(`${fail ? 'FAILED ' + fail + ', ' : ''}${pass} passed`)
 if (fail) process.exit(1)

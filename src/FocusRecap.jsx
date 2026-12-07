@@ -41,7 +41,7 @@ export default function FocusRecap({ summary, task, parked, onClose }) {
               </li>
             ))}
           </ul>
-          <p className="focus-note">Unsorted ones wait in your Inbox.</p>
+          <p className="focus-note">The rest stay in Tasks under Anytime.</p>
         </>}
       </div>
       <button type="button" className="primary big" onClick={onClose}>Close</button>

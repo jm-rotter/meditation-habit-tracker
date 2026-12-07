@@ -28,15 +28,18 @@ const monthsBack = (d, months) => {
   return new Date(y, m, Math.min(d.getDate(), last))
 }
 
-/** 'On this day' look-back: [{ label, entry }] for a week, a month and a year ago (latest entry of each day) */
-export function onThisDay(journal, today = new Date()) {
+/** 'On this day' look-back: [{ label, entry }] for a month and a year ago (latest entry of each day).
+ *  Skips entries among the `shown` newest, so it never repeats one already on the first screen of the list. */
+export function onThisDay(journal, today = new Date(), shown = 0) {
   const t = parseKey(keyOf(today))
-  const offsets = [['A week ago', addDays(t, -7)], ['A month ago', monthsBack(t, 1)], ['A year ago', monthsBack(t, 12)]]
+  const first = new Set([...journal].sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, shown))
+  const offsets = [['A month ago', monthsBack(t, 1)], ['A year ago', monthsBack(t, 12)]]
   return offsets.flatMap(([label, d]) => {
     const k = dayKey(d)
     const hits = journal.filter(j => j.date === k)
     if (!hits.length) return []
-    return [{ label, entry: hits.reduce((a, b) => ((b.ts || 0) > (a.ts || 0) ? b : a)) }]
+    const entry = hits.reduce((a, b) => ((b.ts || 0) > (a.ts || 0) ? b : a))
+    return first.has(entry) ? [] : [{ label, entry }]
   })
 }
 
@@ -55,12 +58,23 @@ export function filterEntries(list, { mood = null, month = null, q = '' } = {}) 
 /** months that have entries ('YYYY-MM'), newest first */
 export const entryMonths = journal => [...new Set(journal.map(j => j.date?.slice(0, 7)).filter(Boolean))].sort().reverse()
 
-/** one-line preview of an entry, at most `max` characters plus an ellipsis */
-export function excerpt(text, max = 120) {
-  const s = String(text || '').replace(/\s+/g, ' ').trim()
-  return s.length > max ? s.slice(0, max).trimEnd() + '…' : s
-}
+/** preview line of an entry: its first non-blank line, whitespace collapsed (CSS ellipsises it) */
+export const firstLine = text => (String(text || '').split('\n').map(l => l.replace(/\s+/g, ' ').trim()).find(Boolean) || '')
+
+/** the first `limit` items, and how many a 'Show N more' button adds (at most `step`) */
+export const page = (list, limit, step = 20) => ({ items: list.slice(0, limit), more: Math.min(step, Math.max(0, list.length - limit)) })
 
 export const GOOD_THINGS = 'Three good things'
 /** three gratitude lines -> '1. …\n2. …\n3. …' (blank lines dropped, renumbered; '' when all blank) */
 export const joinGoodThings = lines => lines.map(l => l.trim()).filter(Boolean).map((l, i) => `${i + 1}. ${l}`).join('\n')
+
+/** stats line above the journal: streak + month count, or a gentle "last entry" nudge after a break; null if never journaled */
+export function journalStatsLine(journal, today = new Date()) {
+  const key = keyOf(today)
+  const streak = journalStreak(journal, key), month = entriesThisMonth(journal, key)
+  if (streak > 0 || month > 0) return [streak > 0 && `${streak}-day streak`, month > 0 && `${month} this month`].filter(Boolean).join(' · ')
+  const last = journal.map(j => j.date).filter(d => d && d <= key).sort().pop()
+  if (!last) return null
+  const n = Math.round((parseKey(key) - parseKey(last)) / 864e5)
+  return `Last entry ${n} ${n === 1 ? 'day' : 'days'} ago · write one today`
+}

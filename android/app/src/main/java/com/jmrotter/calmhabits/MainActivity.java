@@ -11,13 +11,23 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(PhoneUsagePlugin.class);
         registerPlugin(LocalAIPlugin.class);
-        setIntent(shareToLink(getIntent()));
+        registerPlugin(AppInfoPlugin.class);
+        registerPlugin(CalendarPlugin.class);
+        registerPlugin(StepsPlugin.class);
+        setIntent(dropReplay(shareToLink(getIntent())));
         super.onCreate(savedInstanceState);
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(shareToLink(intent));
+    }
+
+    /** reopening from Recents after the process died replays the old launch intent: drop its link so a widget tick
+     *  (calmhabits://habit?id=) or any other deep link doesn't run again */
+    private static Intent dropReplay(Intent in) {
+        if (in == null || (in.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) return in;
+        return new Intent(in).setData(null);
     }
 
     /** text shared from another app becomes a calmhabits://add?text=… link, which the web app turns into a task */

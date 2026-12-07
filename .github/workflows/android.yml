@@ -1,4 +1,5 @@
 name: Build Android APK
+# Also builds an unsigned App Bundle (AAB) for Google Play; the maintainer signs it with the upload key before uploading.
 # CI only builds. Releases are signed with a private key that never leaves the maintainer's machine:
 # see scripts/release.sh, which downloads the unsigned APK from this workflow, signs it and publishes it.
 on:
@@ -21,7 +22,11 @@ jobs:
       - run: npx cap sync android
       - name: Build release APK (unsigned)
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon
+        run: ./gradlew assembleRelease bundleRelease --no-daemon
       - run: cp android/app/build/outputs/apk/release/app-release-unsigned.apk CalmHabits-unsigned.apk
+      - run: cp android/app/build/outputs/bundle/release/app-release.aab CalmHabits-unsigned.aab
       - uses: actions/upload-artifact@v4
         with: { name: CalmHabits-unsigned, path: CalmHabits-unsigned.apk }
+      # a separate artifact, so scripts/release.sh (which downloads CalmHabits-unsigned) is unchanged
+      - uses: actions/upload-artifact@v4
+        with: { name: CalmHabits-unsigned-aab, path: CalmHabits-unsigned.aab }

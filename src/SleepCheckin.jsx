@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useData } from './data.jsx'
 import { useUX, haptic } from './ux.jsx'
-import { MOODS } from './content.js'
 import { addDays, dayKey, parseKey } from './store.js'
-import { estimate, fromClock, clockOf, fmtSleep, fmtTime, needsCheckin } from './sleepLog.js'
+import { fromClock, clockOf, fmtSleep, fmtTime, needsCheckin, autoLine } from './sleepLog.js'
+import { guessNight } from './sleepGuess.js'
 import Icon from './Icon.jsx'
 
 /** Bed + wake time pickers with a live duration. Used by the check-in and the Insights "Log a night" sheet. */
@@ -26,22 +26,49 @@ export function SleepTimes({ day, initial, onSave, onCancel, saveLabel = 'Save' 
   )
 }
 
-/** Morning check-in on Today: confirm the phone's estimate in one tap, adjust it, or enter it by hand. */
+/** Morning check-in on Today. A confident phone guess saves itself and shows one line until noon (with Fix);
+ *  anything else asks: confirm the best guess (phone, else your usual night) in one tap, or adjust it. */
 export default function SleepCheckin() {
-  const { sleep, phone, settings, updateSettings, setSleepEntry, moods, setMood } = useData()
+  const { sleep, phone, settings, updateSettings, setSleepEntry } = useData()
   const { toast } = useUX()
   const [adjust, setAdjust] = useState(false)
-  const today = dayKey()
-  if (!needsCheckin(sleep, today, new Date().getHours(), settings.sleepSkip)) return null
+  const today = dayKey(), hour = new Date().getHours()
+  const ask = needsCheckin(sleep, today, hour, settings.sleepSkip)
   const prev = dayKey(addDays(parseKey(today), -1))
-  const est = estimate(phone?.days?.[prev], phone?.days?.[today])
-  const mood = moods[today]
+  const est = ask ? guessNight({ prevDay: phone?.days?.[prev], day: phone?.days?.[today], sleep, today }) : null
+  const sure = est?.confident ? est : null
+
+  // save a confident guess once per night; marking the day keeps a removed night from coming back
+  useEffect(() => {
+    if (!sure) return
+    setSleepEntry(today, { bed: sure.bed, wake: sure.wake, ms: sure.ms, source: 'auto', confirmed: true })
+    updateSettings({ sleepSkip: today })
+  }, [sure?.bed, sure?.wake, today]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const line = autoLine(sleep, today, hour)
+  if (!line && (!ask || sure)) return null
 
   const save = (r, source) => {
+    const was = sleep[today] || null
     setSleepEntry(today, { bed: r.bed, wake: r.wake, ms: r.ms, source, confirmed: true })
     haptic(); setAdjust(false)
-    toast(`Logged ${fmtSleep(r.ms)} of sleep`, { icon: '🌙', action: { label: 'Undo', onClick: () => setSleepEntry(today, null) } })
+    toast(`${was ? 'Updated to' : 'Logged'} ${fmtSleep(r.ms)} of sleep`, { icon: '🌙', action: { label: 'Undo', onClick: () => setSleepEntry(today, was) } })
   }
+
+  if (line && !adjust) return (
+    <div className="sleep-line">
+      <span className="sleep-moon" aria-hidden="true">🌙</span>
+      <span className="grow sleep-line-text">Slept {fmtSleep(line.ms)} <span className="muted">· {fmtTime(line.bed)}–{fmtTime(line.wake)}</span></span>
+      <button type="button" className="link" onClick={() => setAdjust(true)} aria-label="Fix last night's sleep">Fix</button>
+    </div>
+  )
+  if (line) return (
+    <div className="card sleep-card" role="group" aria-label="Fix last night's sleep">
+      <b>Fix last night's sleep</b>
+      <SleepTimes day={today} initial={line} saveLabel="Update" onSave={r => save(r, 'manual')} onCancel={() => setAdjust(false)} />
+    </div>
+  )
+
   const skip = () => {
     const was = settings.sleepSkip
     updateSettings({ sleepSkip: today })
@@ -54,7 +81,7 @@ export default function SleepCheckin() {
         <span className="sleep-moon" aria-hidden="true">🌙</span>
         <div className="grow">
           {est && !adjust
-            ? <><b>Slept about {fmtSleep(est.ms)}?</b><span className="muted small block">{fmtTime(est.bed)} to {fmtTime(est.wake)}</span></>
+            ? <><b>Slept about {fmtSleep(est.ms)}?</b><span className="muted small block">{fmtTime(est.bed)} to {fmtTime(est.wake)}{est.source === 'usual' ? ' · your usual night' : ''}</span></>
             : <><b>How long did you sleep?</b><span className="muted small block">{est ? 'Set the times that feel right' : 'Add when you went to bed and woke up'}</span></>}
         </div>
         <button type="button" className="icon-btn sleep-skip" onClick={skip} aria-label="Skip sleep check-in for today"><Icon name="x" size={18} /></button>
@@ -65,12 +92,6 @@ export default function SleepCheckin() {
             <button type="button" className="ghost small-btn grow" onClick={() => setAdjust(true)}>Adjust</button>
           </div>
         : <SleepTimes day={today} initial={est} onSave={r => save(r, 'manual')} onCancel={est ? () => setAdjust(false) : null} />}
-      <div className="sleep-mood">
-        <span className="muted small">Mood</span>
-        {MOODS.map(([e, l], i) => (
-          <button key={l} type="button" className={`sleep-mood-btn ${mood === i + 1 ? 'on' : ''}`} onClick={() => { setMood(i + 1); haptic() }} aria-label={`Mood: ${l}`} aria-pressed={mood === i + 1}>{e}</button>
-        ))}
-      </div>
     </div>
   )
 }

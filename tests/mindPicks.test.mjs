@@ -1,4 +1,4 @@
-import { buildCatalog, itemKey, recentItems, continueProgram, fitsTime, toggleFav, favItems, defaultMinutes, TIME_BUCKETS, CATALOG } from '../src/mindPicks.js'
+import { buildCatalog, itemKey, recentItems, continueProgram, toggleFav, defaultMinutes, forYou, browse, BROWSE, CATALOG } from '../src/mindPicks.js'
 
 const TODAY = '2026-12-06'
 let pass = 0, fail = 0
@@ -93,24 +93,7 @@ eq('continue tie uses started', continueProgram({
   p3: { started: 20, done: { 0: '2026-12-04' } },
 }, PROGS, TODAY)?.program.id, 'p3')
 
-// --- fitsTime ---
-const it = d => ({ durations: d })
-eq('buckets', TIME_BUCKETS, ['any', '5', '10', '15+'])
-eq('any', fitsTime(it([30]), 'any'), true)
-eq('undefined bucket = any', fitsTime(it([30])), true)
-eq('5 yes', fitsTime(it([3, 5, 10]), '5'), true)
-eq('5 edge', fitsTime(it([5, 10]), '5'), true)
-eq('5 no', fitsTime(it([10, 15]), '5'), false)
-eq('10 yes', fitsTime(it([10, 15]), '10'), true)
-eq('10 no', fitsTime(it([15, 20]), '10'), false)
-eq('15+ yes', fitsTime(it([10, 15]), '15+'), true)
-eq('15+ unsorted', fitsTime(it([20, 5]), '15+'), true)
-eq('15+ no', fitsTime(it([3, 5, 10]), '15+'), false)
-eq('5 unsorted', fitsTime(it([10, 3]), '5'), true)
-eq('no durations', fitsTime({}, '5'), false)
-eq('no durations any', fitsTime({}, 'any'), true)
-
-// --- toggleFav / favItems ---
+// --- toggleFav ---
 const a = ['guided:basics']
 const b = toggleFav(a, 'breath:box')
 eq('fav add', b, ['guided:basics', 'breath:box'])
@@ -119,8 +102,6 @@ eq('fav remove', toggleFav(b, 'guided:basics'), ['breath:box'])
 eq('fav remove immutable', b, ['guided:basics', 'breath:box'])
 eq('fav undefined list', toggleFav(undefined, 'x'), ['x'])
 eq('fav dedupes on remove', toggleFav(['x', 'x'], 'x'), [])
-eq('fav items newest first, skips missing', favItems(['guided:basics', 'gone:x', 'silent:silent'], cat).map(x => x.key), ['silent:silent', 'guided:basics'])
-eq('fav items empty', favItems(undefined, cat), [])
 
 // --- defaultMinutes ---
 eq('default 2nd option', defaultMinutes({ durations: [3, 5, 10] }), 5)
@@ -128,6 +109,37 @@ eq('default single', defaultMinutes({ durations: [5] }), 5)
 eq('default uses last minutes', defaultMinutes({ durations: [3, 5, 10] }, 10), 10)
 eq('default ignores unknown minutes', defaultMinutes({ durations: [3, 5, 10] }, 7), 5)
 eq('default ignores null', defaultMinutes({ durations: [3, 5, 10] }, null), 5)
+
+// --- forYou: one pick for the Mind tab ---
+const REAL_PROGS = [{ id: 'p1', title: 'Seven', days: [{ session: 'basics', minutes: 5 }, { session: 'basics', minutes: 7 }] }]
+const fy = o => forYou({ programs: {}, sessions: [], hour: 9, list: REAL_PROGS, today: TODAY, ...o })
+const started = { p1: { done: { 0: '2026-12-05' } } }
+eq('for you: active program beats time-of-day pick', fy({ programs: started }), { kind: 'program', key: 'program:p1', program: REAL_PROGS[0], next: 1, minutes: 7 })
+eq('for you: program at night still wins', fy({ programs: started, hour: 22 }).kind, 'program')
+eq('for you: program done today -> time pick', fy({ programs: { p1: { done: { 0: TODAY } } } }).key, 'guided:morning')
+eq('for you: morning pick', fy({ hour: 7 }).key, 'guided:morning')
+eq('for you: 4am is morning', fy({ hour: 4 }).key, 'guided:morning')
+eq('for you: midday pick', fy({ hour: 13 }).key, 'guided:focus-reset')
+eq('for you: evening pick', fy({ hour: 18 }).key, 'guided:stress')
+eq('for you: night pick is a sleep session', CATALOG.find(c => c.key === fy({ hour: 23 }).key).category, 'Sleep')
+eq('for you: 2am is still night', fy({ hour: 2 }).kind, 'guided')
+eq('for you: low mood at night leans to breathing', fy({ hour: 22, mood: 1 }).kind, 'breath')
+eq('for you: skips what you just did', fy({ hour: 7, sessions: [{ title: 'Morning Clarity', kind: 'guided', minutes: 5, ts: 1 }] }).key, 'breath:coherent')
+eq('for you: has minutes it offers', (x => x.durations.includes(x.minutes))(fy({ hour: 7 })), true)
+eq('for you: empty catalog -> null', fy({ catalog: [] }), null)
+
+// --- browse filters ---
+const keys = (f, favs) => browse(f, CATALOG, favs).map(x => x.key)
+eq('browse filters', BROWSE, ['All', 'Breathing', 'Morning', 'Focus', 'Sleep', 'Stress'])
+eq('browse breathing is only breathing', [...new Set(browse('Breathing', CATALOG).map(x => x.kind))], ['breath'])
+eq('browse all leaves out stories', keys('All').some(k => k.includes('story')), false)
+eq('browse all has every kind', [...new Set(browse('All', CATALOG).map(x => x.kind))], ['guided', 'breath', 'silent'])
+eq('browse sleep has stories', keys('Sleep').includes('guided:story-lake'), true)
+eq('browse stress has anxiety', keys('Stress').includes('guided:anxiety'), true)
+eq('browse focus has the timer', keys('Focus').includes('silent:silent'), true)
+eq('browse morning starts with morning', keys('Morning')[0], 'guided:morning')
+eq('browse unknown filter = all', keys('Nope'), keys('All'))
+eq('browse favourites first and marked', browse('Breathing', CATALOG, ['breath:478']).map(x => [x.key, !!x.fav]).slice(0, 2), [['breath:478', true], ['breath:calm', false]])
 
 console.log(`${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

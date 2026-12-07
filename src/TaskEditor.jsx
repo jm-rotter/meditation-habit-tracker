@@ -2,10 +2,11 @@ import { useMemo, useRef, useState } from 'react'
 import { useData, quadrantOf, QUADRANTS } from './data.jsx'
 import { uid } from './store.js'
 import { Sheet, Toggle } from './ui.jsx'
-import { isNative } from './native.js'
 import { firstOccurrence, fmtDay, keyOf, nextDue, plusDays, repeatLabel } from './taskDates.js'
 import { useRoundsByTask, useTaskOps } from './taskHooks.js'
 import Icon from './Icon.jsx'
+import { learned } from './taskEstimate.js'
+import { fmtMins } from './agenda.js'
 
 const REPEATS = [[null, 'Never'], ['day', 'Daily'], ['weekday', 'Weekdays'], ['week', 'Weekly'], ['month', 'Monthly'], ['year', 'Yearly']]
 const UNITS = { day: ['day', 'days'], week: ['week', 'weeks'], month: ['month', 'months'] } // repeats that can step by n
@@ -17,7 +18,7 @@ const nextMonday = today => { let k = plusDays(today, 1); while (new Date(k + 'T
 
 /** full task editor. `task` = existing task, or null with `preset` for a new one. Edits save when the sheet closes. */
 export default function TaskEditor({ task, preset, onClose }) {
-  const { tasks, addTask, updateTask } = useData()
+  const { tasks, focus, addTask, updateTask } = useData()
   const ops = useTaskOps()
   const rounds = useRoundsByTask()[task?.id] || 0
   const today = keyOf()
@@ -29,6 +30,8 @@ export default function TaskEditor({ task, preset, onClose }) {
   const set = p => setD(x => ({ ...x, ...p }))
   const q = quadrantOf(d)
   const allTags = useMemo(() => [...new Set([...tasks.flatMap(t => t.tags || []), ...d.tags])].sort(), [tasks, d.tags])
+  const learnt = useMemo(() => learned(d, { focus, tasks }), [d.title, d.tags, d.repeat, focus, tasks]) // eslint-disable-line react-hooks/exhaustive-deps
+  const auto = !d.done && !d.est && !(Number(d.mins) > 0) && learnt // no estimate typed: plans use the learned length
 
   const clean = () => {
     const out = { ...d, title: d.title.trim(), notes: d.notes?.trim() || '', subtasks: d.subtasks.filter(s => s.title.trim()) }
@@ -79,7 +82,6 @@ export default function TaskEditor({ task, preset, onClose }) {
             {d.time && <button type="button" className="icon-btn sm" onClick={() => set({ time: null })} aria-label="Clear time"><Icon name="x" size={16} /></button>}
           </div>
           {d.due && <div className="muted small">{d.due < today ? 'Overdue · ' : ''}{fmtDay(d.due, today, { long: true })}{d.time ? '' : ' · no time'}</div>}
-          {isNative && d.time && <div className="row-between"><div><strong>Remind me</strong><div className="muted small">A notification at {d.time}</div></div><Toggle on={d.remind !== false} onChange={v => set({ remind: v })} label="Remind me" /></div>}
           <div className="row-between"><div><strong>Plan for today</strong><div className="muted small">Shows in Today’s list</div></div><Toggle on={!!plannedToday} onChange={v => set({ today: v ? today : null })} label="Plan for today" /></div>
         </div>
 
@@ -134,7 +136,7 @@ export default function TaskEditor({ task, preset, onClose }) {
         <div className="ed-sec">
           <div className="ed-label"><Icon name="target" size={16} /> Focus estimate</div>
           <div className="row-between">
-            <div className="muted small">{rounds ? `${rounds} round${rounds > 1 ? 's' : ''} done so far` : 'How many focus rounds will it take?'}</div>
+            <div className="muted small">{auto ? <><span className="ld-nobr">About {fmtMins(auto.mins)}{auto.left ? ' left' : ''}</span> · <span className="ld-nobr">learned from {auto.n} {auto.from === 'own' ? 'past times' : 'similar'}</span></> : rounds ? `${rounds} round${rounds > 1 ? 's' : ''} done so far` : 'How many focus rounds will it take?'}</div>
             <div className="stepper">
               <button type="button" onClick={() => set({ est: Math.max(0, (d.est || 0) - 1) })} aria-label="Fewer rounds" disabled={!d.est}>−</button>
               <b aria-live="polite">{d.est || '–'}</b>

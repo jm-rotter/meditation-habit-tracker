@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { DataProvider, useData } from './data.jsx'
 import { UXProvider, handleBack, useUX } from './ux.jsx'
 import Home from './Home.jsx'
+import { AutoTune } from './Tuned.jsx'
+import { AutoChangesProvider, useAutoLog } from './AutoChanges.jsx' // feature: q-today-calm
+import { prevOf } from './autoLog.js'
 import Meditate, { SessionSheet } from './Meditate.jsx'
 import FocusTab from './FocusTab.jsx'
 import Habits from './Habits.jsx'
@@ -15,20 +18,35 @@ import BlockerSetup from './Blocker.jsx'
 import Coach from './Coach.jsx'
 import QuickAdd from './QuickAdd.jsx'
 import { listenTaskReminders, snoozePatch as snoozeHour, syncTaskReminders } from './taskReminders.js'
-import { bucketOf, todayOrder } from './taskDates.js'
 import { FocusRunner, loadFocusRun } from './Focus.jsx'
 import { ProgramSheet } from './Programs.jsx'
 import { BREATHING, sessionById } from './content.js'
 import { evaluateBadges } from './badges.js'
-import { blocker as nativeBlocker, initNative, isNative, setStatusBar, updateWidget } from './native.js'
+import { blocker as nativeBlocker, calendar, initNative, isNative, phone as nativePhone, setStatusBar, steps as nativeSteps, updateWidget } from './native.js'
 import { dayKey } from './store.js'
-import { isDue, weekStartOf } from './habitStats.js'
-import { listenHabitReminders, syncHabitReminders } from './habitReminders.js'
-import { useHabitToggle } from './habitToggle.js'
+import { tickText, widgetHabit, widgetPayload } from './widgetData.js'
+import { goalOf } from './habitAmount.js'
+import { useHabitReminders } from './habitReminders.js'
+import { syncDigest, NOTIFY_EVENT, applyBriefReply, BRIEF_EVENT } from './digestNotify.js' // feature: q-daily-digest, q-brief-reply
+import { quietOf } from './digest.js'
+import { briefTime } from './notifyTimes.js'
+import { bedOf, listenBedtimeNudge, syncBedtimeNudge } from './bedtimeNudge.js' // feature: q-bedtime-nudge
+import { reslotMessage, reslotMissed, rollMessage, rollMorning } from './autoRoll.js' // feature: q-auto-reschedule
+import { agendaFor, setTaskHistory } from './agenda.js'
+import { toAgendaItems, useCalendarEvents } from './calendar.js'
+import { detectFocus, detectMessage } from './focusDetect.js' // feature: q-focus-detect
+import { dateOf, plusDays } from './taskDates.js'
+import { useHabitStep, useHabitToggle } from './habitToggle.js'
 import Icon from './Icon.jsx'
+import { useAutoBackup } from './BackupCard.jsx'
+import { blockerConfig } from './goalBlocks.js'
 import './index.css'
 
-// [id, label, icon]. Sub-views (deep links, go(tab, view)): habits: Habits|Journal · focus: Focus|Tasks · insights: Week|Practice|Phone
+// [id, label, icon]. Sub-views (deep links, go(tab, view)): habits: Habits|Journal · focus: Focus|Tasks · insights: Week|Month (Review)|Trends|Phone
+// feature: q-focus-detect: last app-level usage sync, and gap keys logged this session (guards overlapping runs)
+let phoneSyncAt = 0
+const detectedKeys = new Set()
+
 const TABS = [['home', 'Today', 'home'], ['habits', 'Habits', 'circleCheck'], ['focus', 'Focus', 'target'], ['mind', 'Mind', 'lotus'], ['insights', 'Insights', 'chart']]
 
 function useTheme(theme) {
@@ -46,24 +64,29 @@ function useTheme(theme) {
   }, [theme])
 }
 
-/** unlock achievements as data changes; silent on the very first evaluation */
+/** unlock achievements as data changes; silent on the very first evaluation; at most one toast per app open */
 function useBadgeWatcher() {
   const d = useData()
   const { toast } = useUX()
-  const first = useRef(Object.keys(d.badges).length === 0)
+  useAutoBackup() // feature: q-auto-backup
+  const first = useRef(Object.keys(d.badges).length === 0), shown = useRef(false)
+  useEffect(() => { const f = () => { if (!document.hidden) shown.current = false }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f) }, [])
   useEffect(() => {
     const fresh = evaluateBadges(d).filter(b => b.done && !d.badges[b.id])
     if (!fresh.length) return
     d.unlockBadges(fresh.map(b => b.id))
-    if (!first.current) fresh.slice(0, 2).forEach(b => toast(`Achievement unlocked: ${b.title}`, { icon: b.icon, ms: 4000 }))
+    if (!first.current && !shown.current) { shown.current = true; toast(`Achievement unlocked: ${fresh[0].title}`, { icon: fresh[0].icon, ms: 4000 }) }
     first.current = false
-  }, [d.sessions, d.focus, d.tasks, d.habits, d.journal, d.moods, d.programs, d.plans, d.time, d.phone]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [d.sessions, d.focus, d.tasks, d.habits, d.journal, d.moods, d.programs, d.phone]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 function Shell() {
   const data = useData()
   const { toast } = useUX()
-  const { settings, addSession, completeProgramDay, blocker, todayMinutes, todayFocus, streak, phone, habits, habitDone, tasks } = data
+  const { record } = useAutoLog() // feature: q-today-calm · automatic changes report here, not as their own toasts
+  const { settings, addSession, completeProgramDay, blocker, phone, habits, habitDone, tasks } = data
+  // feature: q-learned-durations: task lengths learned from focus, set during render so every planner below (and the auto-plan effects) sees them; the result is unused on purpose (side effect before children render), do not "clean up"
+  useMemo(() => setTaskHistory({ focus: data.focus, tasks }), [data.focus, tasks])
   const [tab, setTab] = useState('home')
   const [sub, setSub] = useState({})          // initial sub-view per tab (deep links)
   const [pick, setPick] = useState(null)      // session chosen, awaiting options
@@ -78,6 +101,7 @@ function Shell() {
   const [quick, setQuick] = useState(null) // quick-add sheet (deep link, share-to-app, shortcut, widget)
   const [installPrompt, setInstallPrompt] = useState(null)
   const tabRef = useRef(tab); tabRef.current = tab
+  const tickRef = useRef(null) // feature: q-widget-tick
 
   useTheme(settings.theme)
   useBadgeWatcher()
@@ -98,6 +122,7 @@ function Shell() {
         else if (what === 'coach') setCoach(true)
         else if (what === 'add') { let text = ''; try { text = new URL(url.replace(/^calmhabits:\/\//, 'https://x/')).searchParams.get('text') || '' } catch { /* bad link */ } setQuick({ text, ts: Date.now() }) }
         else if (what === 'home') setTab('home')
+        else if (what === 'habit') { setTab('home'); let id = null; try { id = new URL(url.replace(/^calmhabits:\/\//, 'https://x/')).searchParams.get('id') } catch { /* bad link */ } tickRef.current?.(id) }
       },
     }).then(c => { cleanup = c })
     return () => cleanup()
@@ -110,22 +135,96 @@ function Shell() {
   }, [])
 
   // keep native blocker config + widget in sync with app data
-  useEffect(() => { if (isNative) nativeBlocker.configure(blocker) }, [blocker])
-  const phoneToday = phone.days[dayKey()]
-  const dueToday = habits.filter(h => isDue(h, dayKey(), k => habitDone(h, k), { weekStart: weekStartOf(settings) }))
-  const habitsDone = dueToday.filter(h => habitDone(h, dayKey())).length
+  useEffect(() => { if (isNative) nativeBlocker.configure(blockerConfig(blocker, data.goals, phone)) }, [blocker, data.goals, phone.apps, phone.overrides, phone.days]) // feature: q-goal-blocks
   const todayKey = dayKey()
-  const todayTasks = tasks.filter(t => !t.done && bucketOf(t, todayKey) === 'today').sort(todayOrder(todayKey))
+  const widget = useMemo(() => JSON.stringify(widgetPayload(data)), [data]) // feature: q-widget-plus
+  useEffect(() => { if (isNative) updateWidget(JSON.parse(widget)) }, [widget])
+
+  // feature: q-daily-digest. quiet hours hold per-item reminders; the digest is rescheduled whenever its content changes
+  const times = { sleep: data.sleep, phoneDays: phone.days, now: new Date() }, quiet = quietOf(settings, times), quietSig = quiet ? `${quiet.from}-${quiet.to}` : ''
+  useHabitReminders({ quiet, onTap: () => go('habits', 'Habits') }) // per-habit reminders, only while a habit is still open
+  const taskSig = JSON.stringify(tasks.filter(t => t.time && !t.done).map(t => [t.id, t.title, t.due, t.time, t.subtasks?.length]))
+  useEffect(() => { if (isNative) syncTaskReminders(tasks, quiet) }, [taskSig, quietSig]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [permTick, setPermTick] = useState(0)
+  useEffect(() => { const f = () => setPermTick(n => n + 1); window.addEventListener(NOTIFY_EVENT, f); return () => window.removeEventListener(NOTIFY_EVENT, f) }, [])
+  const digestSig = !settings.digest ? '' : JSON.stringify([permTick, briefTime(times), settings.weekStartsMonday, todayKey,
+    tasks.filter(t => !t.done).map(t => [t.id, t.due, t.today]), habits.map(h => [h.id, h.schedule, h.pausedFrom, h.pausedUntil, h.skip, h.done && Object.keys(h.done).slice(-14)]),
+    data.goals.map(g => [g.id, g.rule, g.paused]), Object.keys(data.sleep || {}).length, !!data.sleep?.[todayKey]])
+  useEffect(() => { if (isNative) syncDigest({ settings, tasks, habits, goals: data.goals, sleep: data.sleep, phoneDays: phone.days, habitDone }) }, [digestSig]) // eslint-disable-line react-hooks/exhaustive-deps
+  // feature: q-bedtime-nudge: reschedule when the setting or the suggested bedtime changes; tapping opens the Sleep sheet
+  const bedSig = settings.bedNudge?.on ? bedOf(settings.bedNudge, data.sleep, settings.sleepTarget || 8) : ''
+  useEffect(() => { syncBedtimeNudge(settings, data.sleep) }, [bedSig, !!settings.bedNudge?.on]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { let off = () => {}; listenBedtimeNudge(() => setSleep(true)).then(f => { off = f }); return () => off() }, [])
+  // feature: q-auto-reschedule: leftovers roll off an overfull Today (once a day), missed timed tasks take the next free slot
+  const rollRef = useRef(null)
+  const calEvents = useCalendarEvents(todayKey).events
+  useEffect(() => { rollRef.current = { tasks, settings, events: calEvents, updateTask: data.updateTask, updateSettings: data.updateSettings, record } })
+  useEffect(() => {
+    const run = () => {
+      const { tasks, settings, events, updateTask, updateSettings, record } = rollRef.current, now = Date.now(), today = dayKey()
+      const apply = (kind, from, moves, text) => {
+        record({ kind, text, prev: moves.map(m => prevOf('tasks', from.find(t => t.id === m.id), m.patch)) })
+        moves.forEach(m => updateTask(m.id, m.patch))
+      }
+      let list = tasks
+      if (settings.rolledOn !== today) {
+        const rolled = rollMorning(tasks, today, { focusLen: settings.focusLen })
+        updateSettings({ rolledOn: today })
+        if (rolled.length) { apply('roll', tasks, rolled, rollMessage(rolled, today)); list = tasks.map(t => ({ ...t, ...rolled.find(m => m.id === t.id)?.patch })) }
+      }
+      const slots = reslotMissed(list, agendaFor({ tasks: list, events, today, now, focusLen: settings.focusLen }), now, { skip: settings.reslotted || {}, focusLen: settings.focusLen })
+      if (slots.length) {
+        updateSettings(st => ({ reslotted: { ...Object.fromEntries(Object.entries(st.reslotted || {}).filter(([, v]) => v === today)), ...Object.fromEntries(slots.map(m => [m.id, today])) } }))
+        apply('reslot', list, slots, slots.length === 1 ? reslotMessage(slots[0]) : `Moved ${slots.length} missed tasks to later today`)
+      }
+    }
+    run()
+    const vis = () => { if (!document.hidden) run() }
+    document.addEventListener('visibilitychange', vis)
+    return () => document.removeEventListener('visibilitychange', vis)
+  }, [])
+  // feature: q-steps-auto: a fresh step reading every time the app comes to the front, so walking habits tick themselves
   useEffect(() => {
     if (!isNative) return
-    updateWidget({ minutes: Math.round(todayMinutes), goal: settings.goal, streak, focus: Math.round(todayFocus), screenMs: phoneToday?.totalMs || 0, habitsDone, habitsTotal: dueToday.length, next: todayTasks[0]?.title || '', tasksLeft: todayTasks.length })
-  }, [todayMinutes, settings.goal, streak, todayFocus, phoneToday?.totalMs, habitsDone, dueToday.length, todayTasks[0]?.title, todayTasks.length])
-
-  // per-habit reminders: reschedule when anything that shapes them changes; Done action ticks the habit
-  const reminderSig = JSON.stringify(habits.map(h => [h.id, h.remind, h.schedule, h.name, h.icon, h.pausedFrom, h.pausedUntil]))
-  useEffect(() => { if (isNative) syncHabitReminders(habits) }, [reminderSig]) // eslint-disable-line react-hooks/exhaustive-deps
-  const taskSig = JSON.stringify(tasks.filter(t => t.time && !t.done).map(t => [t.id, t.title, t.due, t.time, t.remind, t.subtasks?.length]))
-  useEffect(() => { if (isNative) syncTaskReminders(tasks) }, [taskSig]) // eslint-disable-line react-hooks/exhaustive-deps
+    const sync = () => { if (!document.hidden) nativeSteps.getSamples().then(s => { if (s.length) data.mergePhone({ steps: s }) }) }
+    sync()
+    document.addEventListener('visibilitychange', sync)
+    return () => document.removeEventListener('visibilitychange', sync)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // feature: q-focus-detect: usage syncs on open (at most every 15 min); after each sync, phone-down time during a
+  // planned task today or yesterday logs itself as focus, recorded in Done for you (AutoChanges.jsx) with Undo. Logged keys stay in settings.focusSeen.
+  const detectRef = useRef(null)
+  useEffect(() => { detectRef.current = { tasks, focus: data.focus, phoneDays: phone.days, settings, addFocus: data.addFocus, updateSettings: data.updateSettings, record } })
+  useEffect(() => {
+    if (!isNative) return
+    const sync = () => {
+      if (document.hidden || Date.now() - phoneSyncAt < 15 * 60000) return
+      phoneSyncAt = Date.now()
+      nativePhone.hasAccess().then(ok => (ok ? nativePhone.getUsage(2).then(data.mergePhone) : null)).catch(() => {})
+    }
+    sync()
+    document.addEventListener('visibilitychange', sync)
+    return () => document.removeEventListener('visibilitychange', sync)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!isNative || !phone.syncedAt || loadFocusRun()) return // a running round logs itself
+    let live = true
+    ;(async () => {
+      const today = dayKey(), days = [plusDays(today, -1), today]
+      const { granted } = await calendar.status()
+      const raw = granted ? await calendar.events(dateOf(plusDays(today, -2)).getTime(), dateOf(plusDays(today, 2)).getTime()) : []
+      if (!live) return
+      const { tasks, focus, phoneDays, settings, addFocus, updateSettings, record } = detectRef.current
+      const seen = { ...settings.focusSeen, ...Object.fromEntries([...detectedKeys].map(k => [k, today])) }
+      const found = days.flatMap(day => detectFocus({ day, tasks, focus, events: toAgendaItems(raw, day), gaps: phoneDays[day]?.screenOff, seen, focusLen: settings.focusLen }))
+      if (!found.length) return
+      found.forEach(f => detectedKeys.add(f.gapKey))
+      const added = found.map(addFocus)
+      updateSettings(st => ({ focusSeen: { ...Object.fromEntries(Object.entries(st.focusSeen || {}).filter(([, d]) => d >= days[0])), ...Object.fromEntries(found.map(f => [f.gapKey, f.date])) } }))
+      record({ kind: 'focus', text: detectMessage(found), prev: added.map(f => ({ store: 'focus', id: f.id, fields: null })) })
+    })()
+    return () => { live = false }
+  }, [phone.syncedAt])
   const taskRef = useRef(null)
   useEffect(() => { taskRef.current = { tasks, toggleTask: data.toggleTask, updateTask: data.updateTask, toast } })
   useEffect(() => {
@@ -137,22 +236,27 @@ function Shell() {
     }).then(f => { if (dead) f(); else off = f })
     return () => { dead = true; off() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const toggleHabitUI = useHabitToggle()
-  const reminderRef = useRef(null)
-  useEffect(() => { reminderRef.current = { habits, habitDone, toggleHabitUI, toast } })
+  // feature: q-brief-reply · the brief's reply ('gym at 7, report, call mum') becomes today's tasks; any brief action opens Today
+  const replyRef = useRef(null)
+  useEffect(() => { replyRef.current = { tasks, focus: data.focus, sessions: data.sessions, focusLen: data.settings.focusLen || 25, addTask: data.addTask, updateTask: data.updateTask, removeTask: data.removeTask, restoreTasks: data.restoreTasks, toast } })
   useEffect(() => {
-    let off = () => {}, dead = false
-    listenHabitReminders({
-      onDone: id => {
-        const { habits, habitDone, toggleHabitUI, toast } = reminderRef.current, h = habits.find(x => x.id === id)
-        if (!h || habitDone(h, dayKey())) return
-        toggleHabitUI(h)
-        toast(`${h.name} done`, { icon: h.icon })
-      },
-      onTap: () => go('habits', 'Habits'),
-    }).then(f => { if (dead) f(); else off = f })
-    return () => { dead = true; off() }
+    if (!isNative) return
+    const brief = () => { go('home'); applyBriefReply(replyRef.current) }
+    applyBriefReply(replyRef.current) // a reply that launched the app (the app opens on Today)
+    window.addEventListener(BRIEF_EVENT, brief)
+    return () => window.removeEventListener(BRIEF_EVENT, brief)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // feature: q-widget-tick · a widget row (calmhabits://habit?id=) ticks that habit if it's still open; amount habits add one step
+  const toggleHabitUI = useHabitToggle(), stepHabitUI = useHabitStep()
+  useEffect(() => {
+    tickRef.current = id => {
+      const h = widgetHabit(data, id)
+      if (!h) return
+      const prev = { done: h.done, at: h.at, counts: h.counts, skip: h.skip }, text = tickText(h)
+      if (goalOf(h)) stepHabitUI(h); else toggleHabitUI(h)
+      toast(text, { icon: h.icon, action: { label: 'Undo', onClick: () => data.updateHabit(h.id, prev) } })
+    }
+  })
 
   const install = async () => { installPrompt.prompt(); await installPrompt.userChoice; setInstallPrompt(null) }
   const startProgramDay = (p, i) => {
@@ -176,7 +280,7 @@ function Shell() {
   if (result) return <Complete result={result} item={result.item} onDone={() => { setResult(null); setTab('home') }} />
 
   const screens = {
-    home: <Home start={setPick} go={go} openSettings={() => setShowSettings(true)} openProgram={setProgram} openSleep={() => setSleep(true)} startFocus={setFocusRun} breathe={breathe} openCoach={() => setCoach(true)} />,
+    home: <Home start={setPick} go={go} openSettings={() => setShowSettings(true)} openProgram={setProgram} startFocus={setFocusRun} openCoach={() => setCoach(true)} />,
     habits: <Habits initial={sub.habits} key={'hab' + (sub.habits || '')} />,
     focus: <FocusTab startFocus={setFocusRun} initial={sub.focus} key={'foc' + (sub.focus || '')} />,
     mind: <Meditate start={setPick} openProgram={setProgram} openSleep={() => setSleep(true)} />,
@@ -184,6 +288,7 @@ function Shell() {
   }
   return (
     <div className="app">
+      <AutoTune />
       <main key={tab}>{screens[tab]}</main>
       <nav className="tabbar" aria-label="Main">
         {TABS.map(([id, label, icon]) => (
@@ -192,7 +297,7 @@ function Shell() {
           </button>
         ))}
       </nav>
-      {pick && <SessionSheet item={pick} onClose={() => setPick(null)} onBegin={o => { setPick(null); setRun(o) }} />}
+      {pick && <SessionSheet item={pick} onClose={() => setPick(null)} onBegin={o => { setPick(null); setRun(o); data.updateSettings({ voice: o.voice, voiceName: o.voiceName }) }} />}
       {program && <ProgramSheet program={program} onClose={() => setProgram(null)} onStart={startProgramDay} />}
       {showSettings && <Settings onClose={() => setShowSettings(false)} installPrompt={installPrompt} onInstall={install} openBlocker={() => { setShowSettings(false); setShowBlocker(true) }} />}
       {showBlocker && <BlockerSetup onClose={() => setShowBlocker(false)} />}
@@ -203,5 +308,5 @@ function Shell() {
 }
 
 export default function App() {
-  return <DataProvider><UXProvider><Shell /></UXProvider></DataProvider>
+  return <DataProvider><UXProvider><AutoChangesProvider><Shell /></AutoChangesProvider></UXProvider></DataProvider>
 }

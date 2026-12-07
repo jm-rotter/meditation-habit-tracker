@@ -8,6 +8,8 @@ import { isNative, phone as nativePhone } from './native.js'
 import { dayKey } from './store.js'
 import { isDue } from './habitStats.js'
 import { parseGoalDetailed, describeRule } from './goalParse.js'
+import { checkin } from './goalCheckin.js'
+import BlockerSetup, { EnforceGoal } from './Blocker.jsx'
 import { goalStatus, goalHistory, statusWord, historyLine } from './goalEval.js'
 
 // the sleep log is a separate feature: use it when it's there
@@ -92,6 +94,38 @@ function WeekDots({ days }) {
   )
 }
 
+/** one quiet line under a broken limit goal: keep going, or block the app (opens the Blocker with it already picked) */
+export function Checkin({ g, s, today }) {
+  const { updateGoal, blocker, updateBlocker, phone } = useData()
+  const { toast } = useUX()
+  const [blocking, setBlocking] = useState(false)
+  const c = checkin(g, s, today)
+  if (!c && !blocking) return null
+  const block = () => {
+    if (!blocker.apps.some(a => a.pkg === c.app)) {
+      const prev = blocker.apps
+      updateBlocker({ apps: [...prev, { pkg: c.app, label: phone.apps?.[c.app]?.label || c.app, limit: 0 }] })
+      toast('Added to your blocker', { icon: '🛡️', action: { label: 'Undo', onClick: () => updateBlocker({ apps: prev }) } })
+    }
+    haptic(); setBlocking(true)
+  }
+  const keep = () => { updateGoal(g.id, { dismissedOn: today }); toast('Okay, keep going', { icon: '🌱', action: { label: 'Undo', onClick: () => updateGoal(g.id, { dismissedOn: g.dismissedOn ?? null }) } }) }
+  return (
+    <>
+      {c && (
+        <div className="goal-checkin" role="status">
+          <span className="small">{c.text}</span>
+          <span className="goal-checkin-btns">
+            <button type="button" className="ghost small-btn" onClick={keep}>Keep going</button>
+            {c.canBlock && <button type="button" className="ghost small-btn" onClick={block}>Block this app</button>}
+          </span>
+        </div>
+      )}
+      {blocking && <BlockerSetup onClose={() => setBlocking(false)} />}
+    </>
+  )
+}
+
 function GoalItem({ g, info, onEdit }) {
   const { updateGoal, removeGoal, restoreGoal } = useData()
   const { toast } = useUX()
@@ -112,6 +146,7 @@ function GoalItem({ g, info, onEdit }) {
           {!g.paused && line && <span className="muted small goal-hist"><WeekDots days={info.hist.days} />{line}</span>}
         </div>
       </div>
+      <EnforceGoal g={g} />
       <div className="goal-actions">
         <button type="button" className="icon-btn sm" onClick={() => onEdit(g.id)} aria-label={`Edit goal: ${words}`}><Icon name="edit" size={16} /></button>
         <button type="button" className="icon-btn sm" onClick={pause} aria-label={`${g.paused ? 'Resume' : 'Pause'} goal: ${words}`}><Icon name={g.paused ? 'play' : 'pause'} size={16} /></button>

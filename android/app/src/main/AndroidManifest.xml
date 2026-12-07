@@ -59,6 +59,7 @@
 
         <receiver android:name=".FocusTimer" android:exported="false" />
 
+        <!-- also receives StepsPlugin's nightly step reading alarm (explicit intent) -->
         <receiver android:name=".BootReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -95,16 +96,36 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Usage access: user grants it in Settings. Used only to analyse screen time on-device. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
-    <!-- Needed to show names/icons of the apps you use (sideloaded app; not for Play Store distribution) -->
-    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
+    <!-- Play policy: no QUERY_ALL_PACKAGES. Names/icons for usage, goals and the blocker picker come from the
+         launchable apps declared in <queries> below; the home-screen query finds launchers to leave out of screen time. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:node="remove" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <!-- read-only: today's events in Now and next (CalendarPlugin), never stored or sent -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Mindful app blocker (opt-in): pause screen over chosen apps, background service, restart after reboot -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Focus timer: ring exactly when a round ends, even with the screen off -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Walking habits (StepsPlugin): read the hardware step counter on the device (Android 10+ asks first). Nothing leaves the phone. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
+    <!-- Focus timer: ring exactly when a round ends, even with the screen off. The user can switch
+         "Alarms & reminders" off; then FocusTimer falls back to an inexact alarm (AppInfoPlugin explains and links to it).
+         USE_EXACT_ALARM is reserved by Play for alarm/calendar apps, so it is stripped even if a library adds it. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" tools:node="remove" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
 </manifest>

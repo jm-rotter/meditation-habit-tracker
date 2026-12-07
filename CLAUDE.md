@@ -12,18 +12,18 @@ than basic paid apps. Not monetised. Everything stays on the device.**
 - Release: `scripts/release.sh vX.Y.Z notes.md` (tags, waits for CI, signs locally, publishes). **Only when the user asks.**
 
 ## Map
-- `src/data.jsx`: every persisted store (`STORES`) and all actions via `useData()`. Store changes must be **additive**: never drop or rename a store or field (old backups must import).
+- `src/data.jsx`: every persisted store (`STORES`) and all actions via `useData()`. Personal project: **no backwards compatibility**. Change, rename or drop stores and fields freely, with no migrations, fallbacks or legacy code paths.
 - Screens: `Home.jsx` (Today), `Habits.jsx`, `FocusTab.jsx` (`Focus.jsx` timer + `Tasks.jsx`), `Meditate.jsx` (Mind), `Progress.jsx` (Insights: `Weekly.jsx`, `Phone.jsx`); overlays are wired in `App.jsx`.
 - Tasks: `taskParse.js` (natural language), `taskDates.js` (pure date logic), `QuickAdd.jsx`, `TaskItem.jsx`, `TaskEditor.jsx`, `TodayTasks.jsx`, `taskReminders.js`.
 - Habits: `habitStats.js` (schedules and streaks), `habitReminders.js`, `habitToggle.js`, `suggest.js` (on-device recommender).
 - AI coach: `ai.js` (data digest, prompts, hooks), `Coach.jsx`, `AIIdeas.jsx`; native `LocalAIPlugin.java` (LiteRT-LM, Qwen2.5-1.5B).
-- Adaptive tuning: `adapt.js` + `Tuned.jsx`. Native bridge: `native.js` → `PhoneUsagePlugin.java`, `LocalAIPlugin.java`.
+- Adaptive tuning: `adapt.js` + `Tuned.jsx`. Native bridge: `native.js` → `PhoneUsagePlugin.java`, `LocalAIPlugin.java`. Widget: `widgetData.js` (pure payload) → `CalmWidgetProvider.java`. `CalendarPlugin.java` (read-only events via `calendar.js`, never stored).
 - UI kit: `ui.jsx` (Sheet, Chips, Segmented, Toggle, Empty), `ux.jsx` (toast with `action` for Undo, confirm, haptic, useBack), `Icon.jsx`. All CSS is in `index.css` (CSS variables, dark + light).
 
 ## Hard constraints
 - `litertlm-android` is pinned to **0.19.1**: 0.20+ ships Java 25 bytecode that AGP 8.7 can't dex. minSdk is 24.
 - **Never read, print, move or commit `signing/`** (private release key). Never change `android/app/calmhabits-sideload.keystore` or `signing/lineage.bin`.
-- Notification id ranges: daily reminder 4101, focus 7401–7402, habits 50000–89999, tasks 90000–99999.
+- Notification id ranges: bedtime nudge 4110, focus 7401–7402, digest 4102–4104, habits 50000–89999, tasks 90000–99999.
 - Deep links `calmhabits://home|breathe|focus|focusrun|sleep|blocker|coach|add?text=` are used by the widget, shortcuts and notifications. Don't rename them.
 - Privacy: no network calls with user data, no analytics, no accounts.
 

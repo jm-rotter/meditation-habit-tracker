@@ -16,6 +16,7 @@ if (!browser) { console.log('screens: no Chrome/Chromium found, skipping'); proc
 if (typeof WebSocket === 'undefined') { console.error('screens: run with node --experimental-websocket (or Node 22+)'); process.exit(1) }
 if (!process.argv.includes('--no-build')) spawnSync('npm', ['run', 'build'], { stdio: 'inherit' })
 mkdirSync(OUT, { recursive: true })
+for (const n of readdirSync(OUT)) if (n.endsWith('.png')) rmSync(join(OUT, n)) // no stale shots from earlier runs
 
 // detached: own process group, so killing it also stops the node child behind npx (otherwise previews pile up)
 const preview = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock'], { stdio: 'ignore', detached: true })
@@ -34,6 +35,7 @@ const key = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
 const now = Date.now()
 const doneOn = keys => Object.fromEntries(keys.map(k => [k, true]))
 const SEED = {
+  'ch.sleep': Object.fromEntries([-1, -2, -3, -4, -5, -6].map((d, i) => { const w = new Date(); w.setHours(7, 0, 0, 0); w.setDate(w.getDate() + d + 1); const b = w.getTime() - (8 - (i % 3) * 0.5) * 36e5; return [key(d + 1), { bed: b, wake: w.getTime(), ms: w.getTime() - b, source: 'manual', confirmed: true }] })),
   'ch.habits': [
     { id: 'h1', name: 'Meditate', icon: '🧘', color: '#7ee0c3', auto: 'meditate', created: key(-40), done: {} },
     { id: 'h2', name: 'Evening stretch', icon: '🌿', color: '#ff9eb5', created: key(-40), done: doneOn([0, -1, -2, -4, -5, -7, -8].map(key)), remind: '21:00' },
@@ -50,16 +52,39 @@ const SEED = {
   ],
   'ch.sessions': [[1, 'Mindful Breathing', 'guided'], [2, 'Calm Breath', 'breath'], [3, 'Morning Clarity', 'guided'], [5, 'Mindful Breathing', 'guided'], [6, 'Silent Timer', 'silent']].map(([i, title, kind]) => ({ id: `m${i}`, date: key(-i), ts: now - i * 864e5, minutes: 10, title, kind, completed: true })),
   'ch.programs': { calm7: { started: now - 3 * 864e5, done: { 0: key(-3), 1: key(-1) } } },
-  'ch.focus': [1, 2, 4].map(i => ({ id: `f${i}`, date: key(-i), ts: now - i * 864e5, minutes: 25, label: 'Finish the project proposal', taskId: 't1', completed: true })),
+  'ch.focus': [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => ({ id: `f${i}`, date: key(-i), ts: new Date(new Date(now - i * 864e5).setHours(9, 40, 0, 0)).getTime(), minutes: 25, label: 'Finish the project proposal', taskId: 't1', completed: true })),
   'ch.moods': { [key(-1)]: 4, [key(-2)]: 3, [key(-3)]: 4, [key(-5)]: 2 },
   'ch.journal': [
     { id: 'j1', date: key(-1), ts: now - 864e5, prompt: 'What went well today?', text: 'Got the outline done and went for a run.', mood: 4 },
     { id: 'j2', date: key(-2), ts: now - 2 * 864e5, prompt: 'Three good things', text: '1. Sunny walk at lunch\n2. Sam called\n3. Fresh bread', mood: 3 },
     { id: 'j3', date: key(-3), ts: now - 3 * 864e5, prompt: '', text: 'Slow day. Tired, but I kept the evening stretch going.', mood: 2 },
     { id: 'j4', date: key(-7), ts: now - 7 * 864e5, prompt: 'What are you looking forward to?', text: 'The weekend trip to the coast. I want to leave my phone in the bag and just look at the sea for a while, then find a good café for lunch.', mood: 5 },
+    { id: 'j6', date: key(-4), ts: now - 4 * 864e5, prompt: '', text: 'Busy day at work, my boss moved the deadline. Went for a run after.', mood: 2 },
+    { id: 'j7', date: key(-5), ts: now - 5 * 864e5, prompt: '', text: 'Work meetings all morning. Quiet evening, early night.', mood: 2 },
+    { id: 'j8', date: key(-6), ts: now - 6 * 864e5, prompt: '', text: 'A long run with a friend, felt great.', mood: 5 },
     { id: 'j5', date: key(-40), ts: now - 40 * 864e5, prompt: '', text: 'Started journaling again. Keeping it short.', mood: 3 },
   ],
 }
+
+// feature: q-habits-week: a full board for the week table (paused, amount, auto, weekly, days, rest, new, long name)
+const WEEK_HABITS = [
+  ['Meditate', '🧘', '#7ee0c3', { auto: 'meditate', part: 'morning' }],
+  ['Make the bed', '🛏️', '#8ab4ff', { part: 'morning', done: [0, -1, -2, -3, -5, -6] }],
+  ['Drink water', '💧', '#7fd3ff', { part: 'morning', goal: { n: 8, unit: 'glasses' }, counts: { [key(0)]: 3, [key(-1)]: 5 }, done: [-2, -3, -4] }],
+  ['Journal before breakfast', '✍️', '#c8a8ff', { part: 'morning', done: [-1, -2, -4, -5], skip: [-3] }],
+  ['Stretch', '🤸', '#ff9eb5', { part: 'morning', done: [0, -1, -3, -4, -6] }],
+  ['Run', '🏃', '#ffcf7a', { part: 'afternoon', schedule: { type: 'days', days: [1, 3, 5] }, done: [-2, -4] }],
+  ['Walk after lunch', '🚶', '#9be28a', { part: 'afternoon', done: [-1, -2, -5] }],
+  ['Practice Spanish vocabulary', '🇪🇸', '#ffb37a', { part: 'afternoon', done: [0, -1, -2, -3, -4, -5, -6] }],
+  ['Inbox zero', '📥', '#8ab4ff', { part: 'afternoon', created: key(-2), done: [-1] }],
+  ['Call a friend', '📞', '#8ab4ff', { part: 'evening', schedule: { type: 'weekly', count: 2 }, done: [-1, -3] }],
+  ['Read', '📖', '#ff9eb5', { part: 'evening', done: [-3, -4, -6] }],
+  ['No phone in bed', '📵', '#c8a8ff', { part: 'evening', pausedFrom: key(-1), pausedUntil: key(3), done: [-2, -3] }],
+  ['Floss', '🦷', '#7ee0c3', { part: 'evening', done: [-1, -2, -3, -4, -5, -6] }],
+  ['Plan tomorrow', '🗓️', '#ffcf7a', { part: 'evening', done: [-1, -2, -4] }],
+  ['Gratitude', '🙏', '#ffb37a', { done: [-1, -5] }],
+  ['Tidy for 10 minutes', '🧹', '#9be28a', { schedule: { type: 'days', days: [0, 6] }, done: [-6] }],
+].map(([name, icon, color, x], i) => ({ id: `w${i}`, name, icon, color, created: key(-30), ...x, done: doneOn((x.done || []).map(key)), skip: x.skip && doneOn(x.skip.map(key)) }))
 
 // ---- tiny CDP client ----
 async function run(theme) {
@@ -98,18 +123,28 @@ async function run(theme) {
   // first run
   await ev(`localStorage.clear(); localStorage.setItem('ch.settings', JSON.stringify({ theme: '${theme}' })); location.reload()`); await sleep(1800)
   await shot('onboarding')
+  const obClick = t => ev(`[...document.querySelectorAll('.onboard button')].find(b => b.textContent.includes(${JSON.stringify(t)}))?.click()`) // feature: q-onboarding-goals
+  await obClick('Get started'); await sleep(300)
+  await ev(`(() => { const t = document.querySelector('.ob-text'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, 'No Instagram before 11am. Meditate every morning. Be kinder to myself'); t.dispatchEvent(new Event('input', { bubbles: true })) })()`); await sleep(200)
+  await shot('onboarding-goals')
+  await obClick('Continue'); await sleep(300)
+  await shot('onboarding-confirm')
   // seeded user
   const seed = Object.entries({ ...SEED, 'ch.settings': { onboarded: true, name: 'Sam', theme, goals: ['focus', 'calm'] } }).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(JSON.stringify(v))});`).join('')
   await ev(`localStorage.clear(); ${seed} location.reload()`); await sleep(2000)
   await shot('today')
   if (await ev(`(() => { const b = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Fit into my day')); b?.click(); return !!b })()`)) { await sleep(500); await shot('today-fit'); await ev(`document.querySelector('.sheet-close, [aria-label="Close"]')?.click()`); await sleep(300) }
-  const screens = [['Habits', null, 'habits'], ['Habits', 'Journal', 'journal'], ['Focus', 'Focus', 'focus'], ['Focus', 'Tasks', 'tasks'], ['Focus', 'Log', 'focus-log'], ['Mind', null, 'mind'], ['Insights', 'Week', 'insights-week'], ['Insights', 'Month', 'insights-month'], ['Insights', 'Phone', 'insights-phone']]
+  const screens = [['Habits', null, 'habits'], ['Habits', 'Journal', 'journal'], ['Focus', 'Focus', 'focus'], ['Focus', 'Tasks', 'tasks'], ['Mind', null, 'mind'], ['Insights', 'Week', 'insights-review-week'], ['Insights', 'Month', 'insights-review-month'], ['Insights', 'Trends', 'insights-trends'], ['Insights', 'Phone', 'insights-phone']]
   for (const [t, s, name] of screens) {
     if (!(await tab(t))) problems.push(`missing tab ${t}`)
     await sleep(500)
     if (s && !(await seg(s))) problems.push(`missing view ${t} → ${s}`)
     await sleep(500)
     await shot(name)
+    // feature: q-focus-tasks-trim: the focus log is a sheet opened from the line under Start
+    if (name === 'focus' && await ev(`(() => { const b = document.querySelector('.focus-log-line'); b?.click(); return !!b })()`)) { await sleep(500); await shot('focus-log'); await ev(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`); await sleep(300) }
+    if (name === 'insights-trends' && await ev(`(() => { const b = document.querySelector('.cs-main'); b?.click(); return !!b })()`)) { await sleep(400); await shot('insights-trends-open') }
+    if (name === 'insights-trends' && await ev(`(() => { const b = document.querySelector('.sleep-bar'); b?.click(); return !!b })()`)) { await sleep(500); await shot('sleep-edit'); await ev(`document.querySelector('.sheet-close, [aria-label="Close"]')?.click()`); await sleep(300) }
   }
   // journal sheet: mood picker + 'Three good things' mode (closing an empty sheet saves nothing)
   await tab('Habits'); await sleep(400); await seg('Journal'); await sleep(400)
@@ -130,9 +165,10 @@ async function run(theme) {
   await ev(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`); await sleep(400)
   if (await ev(`!!document.querySelector('.sheet-root')`) || (await tasksNow()) !== before) problems.push('move: Escape did not close cleanly')
   await openMove('Call the dentist'); await sleep(400)
+  const timeBefore = await ev(`JSON.parse(localStorage.getItem('ch.tasks')).find(t => t.id === 't2').time`) // missed timed tasks may already be re-slotted
   await ev(`[...document.querySelectorAll('.mv-opt')].find(b => b.textContent.includes('Next week'))?.click()`); await sleep(400)
   const moved = await ev(`(() => { const t = JSON.parse(localStorage.getItem('ch.tasks')).find(t => t.id === 't2'); return { due: t.due, time: t.time, toast: [...document.querySelectorAll('.toast-pill')].map(x => x.textContent).join('|') } })()`)
-  if (!moved.toast.includes('Moved to') || moved.time !== '15:30' || moved.due <= key(1)) problems.push(`move: not moved ${JSON.stringify(moved)}`)
+  if (!moved.toast.includes('Moved to') || moved.time !== timeBefore || moved.due <= key(1)) problems.push(`move: not moved ${JSON.stringify(moved)}`)
   await ev(`[...document.querySelectorAll('.toast-action')].find(b => b.textContent === 'Undo')?.click()`); await sleep(400)
   if ((await tasksNow()) !== before) problems.push('move: Undo did not restore the task')
   // repeating tasks never offer Someday
@@ -155,6 +191,33 @@ async function run(theme) {
   if (!recapText.includes('Email Sam about the quote') || !recapText.includes('3m focused')) problems.push(`park: recap wrong ${recapText}`)
   await shot('focus-recap')
   await clickText('Close'); await sleep(400)
+  // feature: q-habits-week: 16 habits in the week table; a past day ticks with Undo; auto habits explain; no habits shows the empty state
+  const wk = { onboarded: true, name: 'Sam', theme, habitView: 'week' }
+  await ev(`localStorage.setItem('ch.settings', ${JSON.stringify(JSON.stringify(wk))}); localStorage.setItem('ch.habits', ${JSON.stringify(JSON.stringify(WEEK_HABITS))}); location.reload()`); await sleep(1800)
+  await tab('Habits'); await sleep(500)
+  // "under 1000px tall" is measured on the table (.hw): the full-page PNG also holds the page header and the Idea card
+  const size = await ev(`({ rows: document.querySelectorAll('.hw-row').length, w: document.documentElement.scrollWidth, h: document.querySelector('.hw')?.offsetHeight, tall: Math.max(...[...document.querySelectorAll('.hw-row')].map(r => r.getBoundingClientRect().height)), name: document.querySelector('.hw-name')?.offsetWidth })`)
+  if (size.rows !== 16 || size.w > 390 || size.h > 16 * 40 + 4 * 30 || size.tall > 44 || size.name < 120) problems.push(`week: layout ${JSON.stringify(size)}`)
+  await shot('habits-week')
+  const habitsNow = () => ev(`localStorage.getItem('ch.habits')`)
+  const wBefore = await habitsNow()
+  await ev(`document.querySelector('.hw-cell[aria-label^="Read, "]')?.parentElement.children[5].click()`); await sleep(400)
+  const wToast = await ev(`[...document.querySelectorAll('.toast-pill')].map(x => x.textContent).join('|')`)
+  if (!/Read · \w{3} done/.test(wToast) || (await habitsNow()) === wBefore) problems.push(`week: tick failed ${wToast}`)
+  await ev(`[...document.querySelectorAll('.toast-action')].find(b => b.textContent === 'Undo')?.click()`); await sleep(400)
+  if ((await habitsNow()) !== wBefore) problems.push('week: Undo did not restore the habit')
+  await ev(`document.querySelector('.hw-cell[aria-label^="Meditate, today"]')?.click()`); await sleep(400)
+  if (!(await ev(`[...document.querySelectorAll('.toast-pill')].some(x => x.textContent.includes('Meditate is tracked automatically'))`))) problems.push('week: auto habit tap did not explain')
+  await ev(`localStorage.setItem('ch.habits', '[]'); location.reload()`); await sleep(1800)
+  await tab('Habits'); await sleep(500)
+  if (!(await ev(`[...document.querySelectorAll('.empty button')].some(b => b.textContent.includes('Add habit'))`))) problems.push('week: empty state missing')
+  await shot('habits-week-empty')
+  // feature: q-habit-words: one line fills the sheet; chips show what was read
+  await ev(`document.querySelector('.fab[aria-label="Add habit"]')?.click()`); await sleep(500)
+  await ev(`(() => { const i = document.querySelector('input[aria-label="New habit"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'Gym mon wed fri 7am'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`); await sleep(400)
+  const hChips = await ev(`[...document.querySelectorAll('.qa-chip')].map(c => c.textContent).join('|')`)
+  if (!/Mon/.test(hChips) || !/7:00/.test(hChips)) problems.push(`habit sheet: chips ${hChips}`)
+  await shot('habit-new')
   ws.close(); chrome.kill()
   return problems
 }
