@@ -55,7 +55,7 @@ function useTheme(theme) {
     const apply = () => {
       const dark = theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-      document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#141a3a' : '#f3efe8')
+      document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#151413' : '#f6f4ef')
       setStatusBar(dark)
     }
     apply()

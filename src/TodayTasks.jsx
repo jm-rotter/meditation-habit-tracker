@@ -94,8 +94,8 @@ export default function TodayTasks({ go, startFocus, now, cal }) {
       {nudge.show && (
         <div className="row-item day-nudge">
           {nudge.action
-            ? <button type="button" className="day-nudge-main" onClick={() => setShutting(true)}><span aria-hidden="true">🌙</span> {nudge.label}{'\u00a0'}· <b>{nudge.action}</b></button>
-            : <p className="day-nudge-main" role="status" style={{ display: 'flex', alignItems: 'center', gap: '.3em', cursor: 'default' }}><span aria-hidden="true">🌙</span><span>{nudge.label}</span></p>}
+            ? <button type="button" className="day-nudge-main" onClick={() => setShutting(true)}><Icon name="moon" size={16} /> {nudge.label}{'\u00a0'}· <b>{nudge.action}</b></button>
+            : <p className="day-nudge-main" role="status" style={{ display: 'flex', alignItems: 'center', gap: '.3em', cursor: 'default' }}><Icon name="moon" size={16} /><span>{nudge.label}</span></p>}
           {!nudge.closed && <button type="button" className="icon-btn sm" onClick={dismissNudge} aria-label={tr("Hide for today")}><Icon name="x" size={16} /></button>}
         </div>
       )}

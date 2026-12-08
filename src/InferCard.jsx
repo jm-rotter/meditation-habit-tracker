@@ -78,7 +78,7 @@ export default function IdeaCard({ onEdit }) {
       } }],
     }))(idea.data)
     : idea.src === 'ai' ? (x => ({ kicker: 'From your coach', icon: x.icon, title: x.name, text: x.why, notNow: () => ai.drop(x), gone: true, actions: [{ label: 'Add', run: () => ai.add(x) }] }))(idea.data)
-    : { kicker: 'From your coach', icon: '✨', title: 'Writing ideas for you…', text: 'Your on-device coach is looking at your week.', notNow: ai.skip, gone: true, actions: [] }
+    : { kicker: 'From your coach', icon: <Icon name="sparkle" size={20} />, title: 'Writing ideas for you…', text: 'Your on-device coach is looking at your week.', notNow: ai.skip, gone: true, actions: [] }
   const notNow = () => { const undo = v.notNow(); toast(v.gone ? tr("Okay, not this one") : tr("Hidden for a week"), { action: { label: 'Undo', onClick: undo } }) }
 
   return (

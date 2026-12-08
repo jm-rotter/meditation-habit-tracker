@@ -33,9 +33,8 @@ export function Ring({ value, size = 120, stroke = 10, children }) {
     <div className="ring" style={{ width: size, height: size }}>
       <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--track)" strokeWidth={stroke} />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="url(#ringGrad)" strokeWidth={stroke}
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--accent)" strokeWidth={stroke}
           strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v)} style={{ transition: 'stroke-dashoffset .8s ease' }} />
-        <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="var(--accent)" /><stop offset="100%" stopColor="var(--accent2)" /></linearGradient></defs>
       </svg>
       <div className="ring-in">{children}</div>
     </div>
@@ -50,7 +49,7 @@ export function Segmented({ options, value, onChange, render }) {
   )
 }
 
-export const grad = ([a, b]) => `linear-gradient(135deg, hsl(${a} 55% 42%), hsl(${b} 60% 30%))`
+export const grad = ([a]) => `hsl(${a} 28% 26%)`
 
 export function Chips({ options, value, onChange, render }) {
   return (
@@ -68,8 +67,8 @@ export function Toggle({ on, onChange, label }) {
   return <button type="button" role="switch" aria-checked={on} aria-label={label} className={`switch ${on ? 'on' : ''}`} onClick={() => onChange(!on)}><i /></button>
 }
 
-export function Empty({ emoji, title, text, action }) {
-  return <div className="empty"><div className="empty-emoji">{emoji}</div><strong>{title}</strong><p>{text}</p>{action}</div>
+export function Empty({ icon, title, text, action }) {
+  return <div className="empty"><div className="empty-emoji"><Icon name={icon} size={32} stroke={1.5} /></div><strong>{title}</strong><p>{text}</p>{action}</div>
 }
 
 /** Activity-style concentric rings: [{ value 0..1, color }] outermost first */

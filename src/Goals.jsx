@@ -183,7 +183,7 @@ export default function Goals({ onClose }) {
   return (
     <Sheet title={tr("Goals")} onClose={onClose} tall>
       <GoalInput label={tr("Say a goal in your own words")} autoFocus={!goals.length} examples={!goals.length} onSubmit={add} />
-      {!goals.length && <Empty emoji="🎯" title={tr("No goals yet")} text={tr("Type one above or tap an example. Daylily tracks it from your phone use, sleep and habits.")} />}
+      {!goals.length && <Empty icon="target" title={tr("No goals yet")} text={tr("Type one above or tap an example. Daylily tracks it from your phone use, sleep and habits.")} />}
       {active.length > 0 && <div className="card list-card goal-list">{active.map(item)}</div>}
       {paused.length > 0 && <>
         <h2 className="section">{tr("Paused")}</h2>

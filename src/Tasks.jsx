@@ -166,7 +166,7 @@ export default function Tasks({ startFocus }) {
       {q && <>
         <p className="muted small tv-sub" aria-live="polite" style={results.length ? undefined : SR_ONLY}>{results.length ? `${results.length} ${results.length === 1 ? 'task' : 'tasks'}` : tr("No matches")}</p>
         {results.length === 0 && <>
-          <Empty emoji="🔍" title={tr("Nothing found")} text={tr("Try fewer words, or capture it now.")} />
+          <Empty icon="search" title={tr("Nothing found")} text={tr("Try fewer words, or capture it now.")} />
           <div className="btn-row">{qTags
             ? <button className="primary grow" onClick={() => { setAddText(''); setAdding({ tags: qTags }) }}>{tr("Add a task tagged")} {qTags.map(x => '#' + x).join(' ')}</button>
             : <button className="primary grow" onClick={() => { setAddText(q); setAdding({}) }}>{tr("Add “")}{q.length > 30 ? q.slice(0, 29) + '…' : q}{tr("” as a task")}</button>}</div>
@@ -180,7 +180,7 @@ export default function Tasks({ startFocus }) {
           <span className="muted small">{d.b.today.length ? tr("{d_b_today_length} to do", { d_b_today_length: d.b.today.length }) : tr("Nothing left")}{d.doneToday.length ? tr(" · {d_doneToday_length} done", { d_doneToday_length: d.doneToday.length }) : ''}{load.leftRounds > 0 ? tr(" · ~{v1} planned", { v1: span(load.leftMin) }) : ''}</span>
         </div>}
         {d.b.today.length === 0 && <>
-          <Empty emoji={d.doneToday.length ? '🎉' : '🌤️'} title={d.doneToday.length ? tr("Today is done") : tasks.length ? tr("A clear day") : tr("No tasks yet")}
+          <Empty icon={d.doneToday.length ? 'check' : 'sun'} title={d.doneToday.length ? tr("Today is done") : tasks.length ? tr("A clear day") : tr("No tasks yet")}
             text={d.doneToday.length ? tr("Everything planned is finished. Rest, or pull something forward.") : tasks.length ? tr("Nothing due or planned today.") : tr("Capture the first thing on your mind.")} />
           <div className="btn-row"><button type="button" className="primary grow" onClick={() => { setAddText(''); setAdding({ today }) }}>{tr("Add task for today")}</button></div>
         </>}
@@ -193,12 +193,12 @@ export default function Tasks({ startFocus }) {
         {selDay && <div className="tv-head"><b>{selDay === today ? tr("Today") : selDay === plusDays(today, 1) ? tr("Tomorrow") : dateOf(selDay).toLocaleDateString(undefined, { weekday: 'long' })}</b><button type="button" className="link" onClick={() => setSelDay(null)}>{tr("Show all")}</button></div>}
         {!selDay && d.b.upcoming.length > 1 && <div className="wk-spread"><span className="muted small">{moves.length ? tr("A day is over 4 h") : week.some(w => w.mins > 240) ? tr("Nothing flexible to move") : tr("Your week looks balanced")}</span><button type="button" className="ghost small-btn" onClick={() => setSpread(true)}>{tr("Spread my week")}</button></div>}
         {!selDay && d.b.upcoming.length === 0 && <>
-          <Empty emoji="🗓️" title={tr("Nothing scheduled")} text={tr("Type a date when you add a task: “fri”, “dec 24”, “in 3 days”.")} />
+          <Empty icon="calendar" title={tr("Nothing scheduled")} text={tr("Type a date when you add a task: “fri”, “dec 24”, “in 3 days”.")} />
           <div className="btn-row"><button type="button" className="primary grow" onClick={() => { setAddText(''); setAdding({ due: plusDays(today, 1) }) }}>{tr("Add task")}</button></div>
         </>}
         {selDay === today && <div className="tlist">{d.b.today.map(t => row(t, { hideDay: today }))}</div>}
         {selDay && selDay !== today && !d.groups.some(([k]) => k === selDay) && <>
-          <Empty emoji="🌤️" title={tr("A clear day")} text={tr("Nothing planned yet.")} />
+          <Empty icon="sun" title={tr("A clear day")} text={tr("Nothing planned yet.")} />
           <div className="btn-row"><button type="button" className="primary grow" onClick={() => setAdding({ due: selDay })}>{tr("Add task")}</button></div>
         </>}
         {selDay !== today && d.groups.filter(([k]) => !selDay || k === selDay).map(([k, items]) => (
@@ -214,7 +214,7 @@ export default function Tasks({ startFocus }) {
       {view === 'Anytime' && <>
         {d.b.anytime.length > 0 && <p className="muted small tv-sub">{tr("No date yet. Swipe left to do it tomorrow, or plan it for today.")}</p>}
         {d.b.anytime.length === 0 && <>
-          <Empty emoji="📥" title={tr("All sorted")} text={tr("Tasks without a date land here.")} />
+          <Empty icon="inbox" title={tr("All sorted")} text={tr("Tasks without a date land here.")} />
           <div className="btn-row"><button type="button" className="primary grow" onClick={() => { setAddText(''); setAdding({}) }}>{tr("Add task")}</button></div>
         </>}
         <div className="tlist">{d.b.anytime.map(t => row(t))}</div>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { MOODS, MOOD_TAGS } from './content.js'
 import { useData } from './data.jsx'
-import { dayKey, greeting } from './store.js'
+import { dayKey } from './store.js'
 import { haptic, useUX } from './ux.jsx'
 import GoalCard from './GoalCard.jsx'
 import Icon from './Icon.jsx'
@@ -82,11 +82,10 @@ export default function Home({ go, openSettings, startFocus, openCoach }) {
     <section className="home">
       <header className="home-head">
         <div className="grow">
-          <p className="muted">{new Date(now).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
-          <h1 className="serif">{greeting()}{settings.name ? `, ${settings.name}` : ''}</h1>
+          <h1 className="serif">{new Date(now).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</h1>
         </div>
         <div className="head-actions">
-          <button className="ai-orb head-orb" onClick={openCoach} aria-label={tr("Ask your coach")} title={tr("Ask your coach")}>✨</button>
+          <button className="ai-orb head-orb" onClick={openCoach} aria-label={tr("Ask your coach")} title={tr("Ask your coach")}><Icon name="sparkle" size={20} /></button>
           <button className="icon-btn" onClick={openSettings} aria-label={tr("Settings")}><Icon name="gear" /></button>
         </div>
       </header>

@@ -29,7 +29,7 @@ export function AISetup({ ai, compact }) {
   }
   if (ai.state === 'ready') return (
     <div className="ai-setup ready">
-      <div className="row-between"><div><b>{tr("✨ Coach ready")}</b><div className="muted small">{tr("{ai_model} · runs offline on this phone", { ai_model: ai.model })}</div></div>
+      <div className="row-between"><div><b>{tr("Coach ready")}</b><div className="muted small">{tr("{ai_model} · runs offline on this phone", { ai_model: ai.model })}</div></div>
         {!compact && <button className="ghost small-btn" onClick={async () => { if (await confirm({ title: 'Delete the AI model?', body: `Frees ${gb(ai.size)}. You can download it again any time.`, danger: true, ok: 'Delete' })) { await localAI.deleteModel(); ai.refresh() } }}>{tr("Delete")}</button>}</div>
     </div>
   )
@@ -47,7 +47,7 @@ export function AISetup({ ai, compact }) {
   return (
     <div className="ai-setup">
       <div className="ai-pitch">
-        <span className="ai-orb">✨</span>
+        <span className="ai-orb"><Icon name="sparkle" size={20} /></span>
         <div><b>{tr("Your private AI coach")}</b>
           <div className="muted small">{tr("Chat about your habits, get ideas made for you, reflections on your journal and a written weekly review. It runs entirely on your phone. Nothing you write leaves the device.")}</div></div>
       </div>
@@ -161,7 +161,7 @@ export default function Coach({ onClose }) {
     <div className="coach">
       <div className="player-top coach-top">
         <button className="icon-btn glass" onClick={onClose} aria-label={tr("Close coach")}><Icon name="x" /></button>
-        <div className="player-title"><span className="ai-orb sm">✨</span> {tr("{COACH_NAME} · your coach", { COACH_NAME })}</div>
+        <div className="player-title"><span className="ai-orb sm"><Icon name="sparkle" size={14} /></span> {tr("{COACH_NAME} · your coach", { COACH_NAME })}</div>
         {msgs.length > 0 && !busy ? <button className="icon-btn glass" onClick={() => { setMsgs([]); session.current = `coach-${Date.now()}` }} aria-label={tr("Clear conversation")}><Icon name="trash" size={18} /></button> : <span style={{ width: 42 }} />}
       </div>
       {rule && (msgs.length === 0 || setupOpen || !localAI.available
@@ -169,7 +169,7 @@ export default function Coach({ onClose }) {
         : <button type="button" className="coach-setup-bar" onClick={() => setSetupOpen(true)} aria-expanded="false"><Icon name="download" size={16} /> <span className="grow">{NO_CHAT}</span><span className="small muted">{tr("Set up")}</span></button>)}
       <div className="coach-log">
         {msgs.length === 0 && <div className="coach-hello">
-          <span className="ai-orb lg">✨</span>
+          <span className="ai-orb lg"><Icon name="sparkle" size={36} /></span>
           <h2 className="serif">{tr("Hi")}{d.settings.name ? ` ${d.settings.name}` : ''}, I'm {COACH_NAME}.</h2>
           <p className="muted">{rule ? tr("Tell me what you want to do and I’ll set it up as a task, habit or goal.")
             : tr("I know your habits, focus, mood and plans from this app, and I run entirely on your phone. Ask me anything, or tell me what to add.")}</p>

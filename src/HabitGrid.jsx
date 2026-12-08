@@ -88,7 +88,7 @@ export default function HabitGrid({ onOpen, onAdd }) {
   }
   const tiles = (list, state) => <div className="hg-grid" style={{ '--n': Math.min(3, list.length) }}>{list.map(h => <Tile key={h.id} h={h} state={state} onTap={() => tap(h)} onOpen={() => onOpen(h.id)} />)}</div>
 
-  if (!habits.length) return <Empty emoji="🌱" title={tr("Plant your first habit")} text={tr("Add your own or pick a suggestion below. Consistency beats intensity.")}
+  if (!habits.length) return <Empty icon="lotus" title={tr("Plant your first habit")} text={tr("Add your own or pick a suggestion below. Consistency beats intensity.")}
     action={<button type="button" className="primary" onClick={onAdd}><Icon name="plus" size={18} stroke={2.4} /> {tr("Add habit")}</button>} />
 
   return (

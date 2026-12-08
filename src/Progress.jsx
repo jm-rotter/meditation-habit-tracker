@@ -12,7 +12,7 @@ import { tr } from './i18n.js'
 function Trends({ go }) {
   const { rows } = useConsistencyRows()
   const { sessions } = useData()
-  if (!rows.length && !sessions.length) return <div className="card"><Empty emoji="📈" title={tr("Nothing to show yet")} text={tr("Trends fill in as you tick habits, check in and sleep. Start with one small habit.")}
+  if (!rows.length && !sessions.length) return <div className="card"><Empty icon="chart" title={tr("Nothing to show yet")} text={tr("Trends fill in as you tick habits, check in and sleep. Start with one small habit.")}
     action={go && <button type="button" className="primary" onClick={() => go('habits')}>{tr("Add a habit")}</button>} /></div>
   return <><Consistency /><SleepTrends /><MoodPatterns onGo={go} /></>
 }

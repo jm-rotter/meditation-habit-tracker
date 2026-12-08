@@ -29,7 +29,7 @@ function Year() {
         <YearGrid cells={cells} weekStart={weekStart} label={tr("Habits done each day, last 12 months")} labelOf={c => line(c.k)} picked={pick} onPick={setPick} />
         {pick && <p className="cy-day small" aria-live="polite">{line(pick)}</p>}
         <p className="muted small">{of ? tr("Steady weeks: {steady} of the last {of}", { steady, of }) : tr("Steady weeks show here after your first full week.")}</p>
-      </div> : <div className="card cy-card"><Empty emoji="🌱" title={tr("Your year starts with one habit")} text={tr("Each day here fills in as you tick your habits.")}
+      </div> : <div className="card cy-card"><Empty icon="lotus" title={tr("Your year starts with one habit")} text={tr("Each day here fills in as you tick your habits.")}
         action={<button type="button" className="primary" onClick={() => setAdding(true)}>{tr("Add a habit")}</button>} /></div>}
       {adding && <HabitSheet habit={null} onClose={() => setAdding(false)} />}
     </>
@@ -54,7 +54,7 @@ function Rows({ focusId }) {
   const days = RANGES[range], c = useConsistencyRows(), weekStart = c.weekStart
   const rows = sortRows(c.rows, days)
   const medMin = sessions.reduce((s, x) => s + x.minutes, 0)
-  if (!rows.length && !sessions.length) return <Empty emoji="📈" title={tr("Nothing to compare yet")} text={tr("Tick a habit, log your mood or finish a task and your steadiness shows up here.")} />
+  if (!rows.length && !sessions.length) return <Empty icon="chart" title={tr("Nothing to compare yet")} text={tr("Tick a habit, log your mood or finish a task and your steadiness shows up here.")} />
   return (
     <>
       {rows.length > 0 && <Segmented options={Object.keys(RANGES)} value={range} onChange={setRange} />}

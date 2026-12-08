@@ -4,7 +4,7 @@ import { fmtDur } from './phone.js'
 import { summarize } from './todayRings.js'
 import { tr } from './i18n.js'
 
-const C_MIND = '#5eead4', C_FOCUS = '#ffd166', C_HABIT = '#c4a6ff'
+const C_MIND = '#5eead4', C_FOCUS = '#ffd166', C_HABIT = 'var(--accent)'
 const DOT = { mind: C_MIND, focus: C_FOCUS }
 
 export default function TodaySummary({ habits, mindMin, focusMin, mindGoal, focusGoal, streak, screenMs, allHabits = 0, go }) {

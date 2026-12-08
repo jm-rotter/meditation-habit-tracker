@@ -107,7 +107,7 @@ export default function FocusLogSheet({ onClose }) {
         )}
 
         {days.length === 0 ? <>
-          <Empty emoji="⏱️" title={tr("No focus in these 7 days")} text={tr("Rounds you finish show up here. Did some focus away from the app?")} />
+          <Empty icon="clock" title={tr("No focus in these 7 days")} text={tr("Rounds you finish show up here. Did some focus away from the app?")} />
           <div className="btn-row"><button type="button" className="primary grow" onClick={() => setSheet('new')}>{tr("Log a session")}</button></div>
         </> : days.map(d => (
           <div key={d.key} className="fl-day">

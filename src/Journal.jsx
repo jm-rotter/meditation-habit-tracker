@@ -37,7 +37,7 @@ function Reflect({ entry }) {
   const shown = busy || text ? text : saved
   return (
     <div className="ai-card">
-      <div className="row-between"><b><span className="ai-orb sm">✨</span> {tr("Coach's reflection")}</b>
+      <div className="row-between"><b><span className="ai-orb sm"><Icon name="sparkle" size={14} /></span> {tr("Coach's reflection")}</b>
         {busy ? <button className="link" onClick={stop}>{tr("Stop")}</button> : ai.ready && <button className="link" onClick={go}>{shown ? tr("Again") : tr("Reflect")}</button>}</div>
       {shown ? <p className="ai-text">{shown}{busy && <span className="caret" />}</p> : <p className="muted small">{tr("Get a gentle reflection and a follow-up question. Private, on this phone.")}</p>}
       {!busy && text && text !== saved && <button className="link" onClick={() => updateJournal(entry.id, { reflection: text })}>{tr("Keep with this entry")}</button>}
@@ -117,7 +117,7 @@ function MonthSheet({ journal, todayKey, months, month, pick, onClose }) {
         {months.map(m => <button key={m} type="button" className={`chip ${month === m ? 'on' : ''}`} aria-pressed={month === m} onClick={() => choose(m)}>{fmtMonth(m)}</button>)}
       </div>
       {ai.ready && last.length >= MIN_ENTRIES && <div className="ai-card j-sum">
-        <div className="row-between"><b><span className="ai-orb sm">✨</span> {tr("Last 30 days")}</b>
+        <div className="row-between"><b><span className="ai-orb sm"><Icon name="sparkle" size={14} /></span> {tr("Last 30 days")}</b>
           {busy ? <button type="button" className="link" onClick={stop}>{tr("Stop")}</button> : <button type="button" className="link" onClick={() => run(() => monthPrompt(last))}>{tr("Summarise my month")}</button>}</div>
         {(busy || text) && <p className="ai-text j-summary">{text}{busy && <span className="caret" />}</p>}
       </div>}
@@ -173,7 +173,7 @@ export default function Journal() {
             title={t.mood ? tr("Average mood {v1} of 5", { v1: t.mood.toFixed(1) }) : tr("No mood logged")} onClick={() => filter({ theme: f.theme === t.word ? null : t.word })}>{t.word}</button>)}
         </div>
       </>}
-      {filtering && !list.length && <Empty emoji="🔍" title={tr("Nothing matches")} text={tr("Try another word or fewer filters.")}
+      {filtering && !list.length && <Empty icon="search" title={tr("Nothing matches")} text={tr("Try another word or fewer filters.")}
         action={<button type="button" className="ghost j-clear" onClick={() => filter(NO_FILTER)}>{tr("Clear filters")}</button>} />}
       {!!items.length && <div className="journal-list">
         {items.map(j => (

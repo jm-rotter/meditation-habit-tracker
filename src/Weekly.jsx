@@ -67,7 +67,7 @@ function CoachTake({ summary }) {
   if (!ai.ready) return null
   return (
     <div className="card ai-card">
-      <div className="row-between"><b><span className="ai-orb sm">✨</span> {tr("Coach's take")}</b>
+      <div className="row-between"><b><span className="ai-orb sm"><Icon name="sparkle" size={14} /></span> {tr("Coach's take")}</b>
         {busy ? <button type="button" className="link" onClick={stop}>{tr("Stop")}</button> : <button type="button" className="link" onClick={() => run(d => prompts.weekly(d, summary))}>{text ? tr("Again") : tr("Write my review")}</button>}</div>
       {text ? <p className="ai-text">{text}{busy && <span className="caret" />}</p> : <p className="muted small">{tr("Three lines on your week, with one experiment to try next.")}</p>}
     </div>
@@ -172,7 +172,7 @@ export default function Review({ initial = 'Week', go }) {
 
       {s.empty ? (
         <div className="card">
-          <Empty emoji="🌙" title={`Nothing logged ${s.current ? `this ${unit} yet` : `in ${title}`}`}
+          <Empty icon="moon" title={`Nothing logged ${s.current ? `this ${unit} yet` : `in ${title}`}`}
             text={s.current ? tr("Check in, tick a habit or take a few minutes to breathe, and your {unit} fills in here.", { unit }) : tr("Try another {unit} with the arrows above.", { unit })}
             action={s.current && go && <button type="button" className="primary" onClick={() => go('home')}>{tr("Check in on Today")}</button>} />
         </div>

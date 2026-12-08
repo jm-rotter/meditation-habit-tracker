@@ -35,9 +35,5 @@ export function bestStreak(keys) {
   }
   return best
 }
-export const greeting = () => {
-  const h = new Date().getHours()
-  return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
-}
 export const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)}h ${Math.round(m % 60)}m` : `${Math.round(m)}m`
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)

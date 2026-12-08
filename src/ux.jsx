@@ -49,7 +49,7 @@ export function UXProvider({ children }) {
       {createPortal(
         <>
           <div className="toasts" aria-live="polite">
-            {toasts.map(t => <div key={t.id} className={`toast-pill ${t.tone || ''}`}>{t.icon && <span>{t.icon}</span>}{t.text}
+            {toasts.map(t => <div key={t.id} className={`toast-pill ${t.tone || ''}`}>{t.text}
               {t.action && <button className="toast-action" onClick={() => { t.action.onClick(); setToasts(l => l.filter(x => x.id !== t.id)) }}>{t.action.label}</button>}</div>)}
           </div>
           {dialog && (

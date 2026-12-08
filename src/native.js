@@ -112,7 +112,7 @@ export async function setStatusBar(dark) {
   if (!isNative) return
   const { StatusBar, Style } = await import('@capacitor/status-bar')
   StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }).catch(() => {})
-  StatusBar.setBackgroundColor({ color: dark ? '#141a3a' : '#f3efe8' }).catch(() => {})
+  StatusBar.setBackgroundColor({ color: dark ? '#151413' : '#f6f4ef' }).catch(() => {})
 }
 
 // ---- on-device AI (LocalAIPlugin.java: Qwen2.5-1.5B via LiteRT-LM, downloaded on request) ----
