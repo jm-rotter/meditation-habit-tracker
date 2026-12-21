@@ -11,6 +11,7 @@ import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.Process;
 import android.provider.Settings;
 import android.util.Base64;
@@ -367,7 +368,44 @@ public class PhoneUsagePlugin extends Plugin {
         r.put("overlay", Settings.canDrawOverlays(getContext()));
         r.put("usage", hasAccess());
         r.put("running", BlockerService.running);
+        r.put("notif", NotifWatch.granted(getContext()));
         call.resolve(r);
+    }
+
+    /** Notification access, for "only when something's new" (NotifWatch) */
+    @PluginMethod
+    public void openNotifSettings(PluginCall call) {
+        Context c = getContext();
+        Intent i = Build.VERSION.SDK_INT >= 30
+                ? new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                    new android.content.ComponentName(c, NotifWatch.class).flattenToString())
+                : new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { c.startActivity(i); }
+        catch (Exception e) { c.startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        call.resolve();
+    }
+
+    /** questions saved on the notebook screen since the last call; the app keeps them from here on */
+    @PluginMethod
+    public void takeQuestions(PluginCall call) {
+        try { JSObject r = new JSObject(); r.put("questions", new JSArray(BlockerPrefs.takeQuestions(getContext()))); call.resolve(r); }
+        catch (Exception e) { call.reject(e.getMessage()); }
+    }
+
+    /** evening review: copy the question, let Gemini through for a few minutes and open it */
+    @PluginMethod
+    public void askGemini(PluginCall call) {
+        Context c = getContext();
+        String text = call.getString("text", "");
+        android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null && !text.isEmpty()) cm.setPrimaryClip(android.content.ClipData.newPlainText("Question", text));
+        BlockerPrefs.allow(c, BlockerPrefs.NOTEBOOK, System.currentTimeMillis() + BlockerPrefs.config(c).optInt("allowMin", 10) * 60_000L);
+        PackageManager pm = c.getPackageManager();
+        Intent i = pm.getLaunchIntentForPackage(BlockerPrefs.BARD);
+        if (i == null) i = new Intent(Intent.ACTION_ASSIST);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { c.startActivity(i); call.resolve(); } catch (Exception e) { call.reject("Gemini isn’t installed"); }
     }
 
     @PluginMethod

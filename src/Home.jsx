@@ -13,6 +13,7 @@ import { countOn, goalOf } from './habitAmount.js'
 import TodayTasks from './TodayTasks.jsx'
 import SleepCheckin from './SleepCheckin.jsx'
 import TodaySummary from './TodaySummary.jsx'
+import QuestionsCard from './QuestionsCard.jsx' // feature: q-friction
 import { JournalSheet } from './Journal.jsx'
 import { useCalendarEvents } from './calendar.js'
 import { plannedForYou } from './plannedForYou.js'
@@ -116,6 +117,7 @@ export default function Home({ go, openSettings, startFocus, openCoach }) {
       {mood && <div className="chips wrap mood-tags"><span className="muted small">{tr("What’s affecting it?")}</span>{MOOD_TAGS.map(t => <button key={t} className={`chip small-chip ${(moodTags[today] || []).includes(t) ? 'on' : ''}`} onClick={() => toggleMoodTag(t)}>{t}</button>)}</div>}
 
       <SleepCheckin />
+      <QuestionsCard now={now} />
 
       <div className="section-row">
         <h2 className="section">{tr("Habits")}</h2>

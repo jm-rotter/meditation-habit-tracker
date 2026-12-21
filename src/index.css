@@ -1089,3 +1089,9 @@ button.yg-c:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 .hs-line input { flex: 1; min-width: 0; }
 .hs-icon { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; background: var(--surface2); border: 1px solid var(--border); font-size: 1.45rem; }
 .form .hg-fold { margin-top: 0; }
+/* feature: q-friction */
+.mini-time { padding: .15rem .4rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-size: .75rem; width: auto; }
+.q-list { display: grid; gap: .5rem; }
+.q-row { display: flex; align-items: center; gap: .6rem; }
+.q-row .grow { min-width: 0; overflow-wrap: anywhere; }
+.q-actions { display: flex; gap: .35rem; flex: none; }

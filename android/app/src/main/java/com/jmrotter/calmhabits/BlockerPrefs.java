@@ -26,6 +26,29 @@ final class BlockerPrefs {
     static void setConfig(Context c, JSONObject cfg) { p(c).edit().putString("config", cfg.toString()).apply(); }
     static boolean enabled(Context c) { return config(c).optBoolean("enabled", false); }
 
+    // Question notebook: Gemini runs inside the Google app, so only its assistant screens count, not Google search
+    static final String NOTEBOOK = "gemini"; // key for its allow-window and stats
+    static final String GSA = "com.google.android.googlequicksearchbox", BARD = "com.google.android.apps.bard";
+    static boolean gemini(String pkg, String cls) { return BARD.equals(pkg) || (GSA.equals(pkg) && cls != null && cls.contains(".assistant.")); }
+
+    /** saved questions wait here until the app takes them: [{ id, at, text, status: open | asked }] */
+    static synchronized void addQuestion(Context c, String text, String status) {
+        try {
+            JSONArray a = new JSONArray(p(c).getString("questions", "[]"));
+            long now = System.currentTimeMillis();
+            JSONObject o = new JSONObject();
+            o.put("id", "q" + now); o.put("at", now); o.put("text", text); o.put("status", status);
+            a.put(o);
+            while (a.length() > 200) a.remove(0);
+            p(c).edit().putString("questions", a.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+    static synchronized String takeQuestions(Context c) {
+        String s = p(c).getString("questions", "[]");
+        p(c).edit().remove("questions").commit();
+        return s;
+    }
+
     /** {pkg -> {label, limit}} for the chosen apps */
     static JSONObject appMap(Context c) { return appMap(config(c)); }
     static JSONObject appMap(JSONObject cfg) {
@@ -61,11 +84,14 @@ final class BlockerPrefs {
     static final class Parsed {
         final JSONObject cfg, apps;
         final List<Block> windows = new ArrayList<>(), limits = new ArrayList<>();
-        final Set<String> watched = new HashSet<>(); // chosen apps + every goal-enforced package
+        final Set<String> watched = new HashSet<>(); // chosen apps + every goal-enforced package (+ Gemini for the notebook)
+        final boolean notebook;
         Parsed(JSONObject cfg) {
             this.cfg = cfg;
             apps = appMap(cfg);
             for (java.util.Iterator<String> it = apps.keys(); it.hasNext(); ) watched.add(it.next());
+            notebook = cfg.optBoolean("notebook", false);
+            if (notebook) { watched.add(GSA); watched.add(BARD); }
             read(cfg.optJSONArray("windows"), windows, true);
             read(cfg.optJSONArray("limits"), limits, false);
         }

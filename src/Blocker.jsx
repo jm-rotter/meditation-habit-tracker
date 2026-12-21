@@ -20,6 +20,34 @@ function Perm({ ok, title, text, action, onAction }) {
   )
 }
 
+const WHEN = [['always', 'Always pause'], ['new', 'When something’s new'], ['batch', 'At set times']]
+const fmtClock = hhmm => { const [h, m] = hhmm.split(':').map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }
+
+/** feature: q-friction. When a chosen app gets the pause: always, only with nothing new waiting, or outside check times */
+function AppWhen({ c, set }) {
+  const when = c.when || 'always', checks = c.checks || []
+  const [add, setAdd] = useState('')
+  return (
+    <>
+      <div className="limit-row"><span className="muted small">{tr("Pause")}</span>
+        {WHEN.map(([k, l]) => <button type="button" key={k} className={`mini-chip ${when === k ? 'on' : ''}`} aria-pressed={when === k}
+          onClick={() => set(k === 'batch' && !checks.length ? { when: k, checks: ['09:00', '13:00', '18:00'], checkMin: c.checkMin || 20 } : { when: k })}>{tr(l)}</button>)}
+      </div>
+      {when === 'new' && <div className="muted small">{tr("Opens freely when a message or call is waiting. Otherwise: “Nothing new”.")}</div>}
+      {when === 'batch' && <>
+        <div className="limit-row"><span className="muted small">{tr("Opens at")}</span>
+          {checks.map(t => <button type="button" key={t} className="mini-chip on" aria-label={tr("Remove {v1}", { v1: fmtClock(t) })} onClick={() => set({ checks: checks.filter(x => x !== t) })}>{fmtClock(t)} ×</button>)}
+          <input type="time" className="mini-time" value={add} aria-label={tr("Add a check time")} onChange={e => setAdd(e.target.value)} />
+          {add && <button type="button" className="mini-chip" onClick={() => { set({ checks: [...new Set([...checks, add])].sort() }); setAdd('') }}>{tr("Add")}</button>}
+        </div>
+        <div className="limit-row"><span className="muted small">{tr("For")}</span>
+          {[10, 20, 30].map(m => <button type="button" key={m} className={`mini-chip ${(c.checkMin || 20) === m ? 'on' : ''}`} onClick={() => set({ checkMin: m })}>{tr("{m} min", { m })}</button>)}
+        </div>
+      </>}
+    </>
+  )
+}
+
 /** feature: q-goal-blocks. The Enforce switch under an app goal: the blocker holds its time window or daily limit */
 export function EnforceGoal({ g }) {
   const { updateGoal, blocker, updateBlocker, phone } = useData()
@@ -75,7 +103,7 @@ function GoalHolds({ goals, phone, today }) {
 export default function BlockerSetup({ onClose }) {
   const { blocker, updateBlocker, phone, goals } = useData()
   const { toast } = useUX()
-  const [status, setStatus] = useState({ overlay: false, usage: false, running: false })
+  const [status, setStatus] = useState({ overlay: false, usage: false, running: false, notif: false })
   const [apps, setApps] = useState(null)
   const [q, setQ] = useState('')
   const [stats, setStats] = useState({ days: {} })
@@ -130,10 +158,11 @@ export default function BlockerSetup({ onClose }) {
         <div className="perms">
           <Perm ok={status.usage} title={tr("Usage access")} text={tr("Detects which app just opened")} action="Allow" onAction={() => nativePhone.openSettings()} />
           <Perm ok={status.overlay} title={tr("Display over other apps")} text={tr("Shows the pause screen on top")} action="Allow" onAction={() => nb.openOverlaySettings()} />
+          {blocker.apps.some(a => a.when === 'new') && <Perm ok={status.notif} title={tr("Notification access")} text={tr("Sees whether an app has something new waiting. Never reads the messages.")} action="Allow" onAction={() => nb.openNotifSettings()} />}
         </div>
 
         <div className="row-between"><div><strong>{tr("Blocker on")}</strong><div className="muted small">{status.running ? tr("Running in the background") : ready ? tr("Off") : tr("Grant both permissions first")}</div></div>
-          <Toggle on={blocker.enabled} onChange={v => { if (v && !ready) { toast(tr("Grant both permissions first"), { icon: '🔐' }); return } if (v && !blocker.apps.length && !enforced) { toast(tr("Choose at least one app below"), { icon: '👇' }); return } updateBlocker({ enabled: v }); setTimeout(refresh, 800) }} label={tr("Blocker")} /></div>
+          <Toggle on={blocker.enabled} onChange={v => { if (v && !ready) { toast(tr("Grant both permissions first"), { icon: '🔐' }); return } if (v && !blocker.apps.length && !enforced && !blocker.notebook) { toast(tr("Choose at least one app below"), { icon: '👇' }); return } updateBlocker({ enabled: v }); setTimeout(refresh, 800) }} label={tr("Blocker")} /></div>
 
         {blocker.enabled && (
           <div className="stats three">
@@ -144,6 +173,13 @@ export default function BlockerSetup({ onClose }) {
         )}
 
         <GoalHolds goals={goals || []} phone={phone} today={today} />
+
+        <div className="row-between"><div><strong>{tr("Question notebook for Gemini")}</strong><div className="muted small">{tr("Opening Gemini shows a notebook first. Write the question down, then decide tonight if it’s still worth asking.")}</div></div>
+          <Toggle on={blocker.notebook} onChange={v => { if (v && !blocker.enabled && !ready) { toast(tr("Grant both permissions first"), { icon: '🔐' }); return } updateBlocker(v && !blocker.enabled ? { notebook: v, enabled: true } : { notebook: v }); setTimeout(refresh, 800) }} label={tr("Question notebook")} /></div>
+        {blocker.notebook && <>
+          <h3 className="label">{tr("Show my questions on Today from")}</h3>
+          <Chips options={[17, 18, 19, 20, 21]} value={blocker.reviewHour} onChange={v => updateBlocker({ reviewHour: v })} render={v => fmtClock(`${v}:00`)} />
+        </>}
 
         <h3 className="label">{tr("Pause length")}</h3>
         <Chips options={[3, 6, 10, 15]} value={blocker.pauseSec} onChange={v => updateBlocker({ pauseSec: v })} render={v => `${v}s`} />
@@ -165,6 +201,7 @@ export default function BlockerSetup({ onClose }) {
                   <div className="muted small">{usage[a.pkg] ? tr("{v1} min/day", { v1: Math.round(usage[a.pkg] / 60000 / Math.max(1, Object.keys(phone.days).length)) }) : ' '}{!c && SUGGEST.test(a.pkg) ? tr(" · often distracting") : ''}</div>
                   {c && <div className="limit-row"><span className="muted small">{tr("Daily limit")}</span>
                     {[0, 15, 30, 60].map(m => <button key={m} className={`mini-chip ${c.limit === m ? 'on' : ''}`} onClick={() => setApp(a, { limit: m })}>{m ? `${m}m` : tr("None")}</button>)}</div>}
+                  {c && <AppWhen c={c} set={patch => setApp(a, patch)} />}
                 </div>
                 <Toggle on={!!c} onChange={v => setApp(a, v ? {} : null)} label={a.label} />
               </div>

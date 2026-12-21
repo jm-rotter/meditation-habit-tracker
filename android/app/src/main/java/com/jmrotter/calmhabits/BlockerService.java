@@ -41,6 +41,7 @@ public class BlockerService extends Service {
     private Handler handler;
     private UsageStatsManager usm;
     private String fg = null;          // current foreground package
+    private String fgClass = null;     // ... and its activity (tells Gemini apart from Google search)
     private long lastQuery = 0;
     private long lastLaunch = 0;
     private String lastLaunchPkg = null;
@@ -123,13 +124,14 @@ public class BlockerService extends Service {
                 String pkg = e.getPackageName();
                 if (!pkg.equals(fg) && watched.contains(pkg) && !getPackageName().equals(prev)) BlockerPrefs.bump(this, pkg, "opens");
                 prev = pkg;
-                fg = pkg;
-            } else if (e.getEventType() == 16) { fg = null; }
+                fg = pkg; fgClass = e.getClassName();
+            } else if (e.getEventType() == 16) { fg = null; fgClass = null; }
         }
         lastQuery = now;
         if (fg == null || fg.equals(getPackageName()) || !watched.contains(fg)) return;
-        if (PauseActivity.visible) return;
+        if (PauseActivity.visible || NotebookActivity.visible) return;
         if (fg.equals(lastLaunchPkg) && now - lastLaunch < 2500) return; // debounce
+        if (pc.notebook && BlockerPrefs.gemini(fg, fgClass)) { notebook(pc.cfg, now); return; }
 
         JSONObject cfg = pc.cfg;
         JSONObject app = apps.optJSONObject(fg); // null when only a goal watches this app
@@ -157,8 +159,14 @@ public class BlockerService extends Service {
         if (focus) mode = "focus";
         else if (win != null) mode = "window";
         else if (overLimit) mode = "limit";
-        else if (app != null) mode = "pause";
-        else return; // goal-only app, nothing holding right now
+        else if (app == null) return; // goal-only app, nothing holding right now
+        else if (app.optString("when").equals("batch")) return; // outside its blocked windows: a check time
+        else if (app.optString("when").equals("new") && NotifWatch.connected()) {
+            // something new (a message, a call, a tapped notification): open freely and stay out of the way
+            if (NotifWatch.fresh(fg)) { BlockerPrefs.allow(this, fg, now + cfg.optInt("allowMin", 10) * 60_000L); return; }
+            mode = "quiet";
+        }
+        else mode = "pause";
 
         lastLaunch = now; lastLaunchPkg = fg;
         BlockerPrefs.bump(this, fg, "pauses");
@@ -176,6 +184,17 @@ public class BlockerService extends Service {
                 .putExtra("until", win == null ? "" : win.toText)
                 .putExtra("once", BlockerPrefs.count(this, fg, "once"));
         startActivity(i);
+    }
+
+    private void notebook(JSONObject cfg, long now) {
+        if (BlockerPrefs.allowUntil(this, BlockerPrefs.NOTEBOOK) > now) return;
+        lastLaunch = now; lastLaunchPkg = fg;
+        BlockerPrefs.bump(this, BlockerPrefs.NOTEBOOK, "pauses");
+        startActivity(new Intent(this, NotebookActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+                .putExtra("waitSec", Math.max(10, cfg.optInt("pauseSec", 6)))
+                .putExtra("allowMin", cfg.optInt("allowMin", 10))
+                .putExtra("saved", BlockerPrefs.count(this, BlockerPrefs.NOTEBOOK, "saved")));
     }
 
     private String labelOf(String pkg) {

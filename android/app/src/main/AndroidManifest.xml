@@ -57,6 +57,27 @@
             android:noHistory="true"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
+        <!-- Question notebook: shown instead of Gemini when the user turned it on -->
+        <activity
+            android:name=".NotebookActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity="com.jmrotter.calmhabits.notebook"
+            android:windowSoftInputMode="adjustResize|stateVisible"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+        <!-- Blocker "only when something's new": sees whether an app has a notification waiting (never its text) -->
+        <service
+            android:name=".NotifWatch"
+            android:exported="true"
+            android:label="Daylily: something new?"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <receiver android:name=".FocusTimer" android:exported="false" />
 
         <!-- also receives StepsPlugin's nightly step reading alarm (explicit intent) -->

@@ -55,6 +55,7 @@ public class PauseActivity extends Activity {
         int once = in.getIntExtra("once", 0);
         String head;
         if (mode.equals("window")) head = "24:00".equals(until) ? label + " is off today" : label + " opens at " + clock(until);
+        else if (mode.equals("quiet")) head = "Nothing new on " + label;
         else head = mode.equals("limit") ? "Daily limit reached" : mode.equals("focus") ? "You’re in a focus session" : "Take a breath";
         TextView title = text(head, 26, true);
         col.addView(title);
@@ -63,6 +64,7 @@ public class PauseActivity extends Activity {
         if (mode.equals("window")) msg = "Breathe instead?" + why;
         else if (mode.equals("limit")) msg = "You’ve used " + label + " for " + used + " min today (limit " + limit + " min)." + why;
         else if (mode.equals("focus")) msg = label + " is blocked until your focus round ends.";
+        else if (mode.equals("quiet")) msg = "No one has written. You’d have a notification if they had." + (opens > 1 ? "\nOpened " + opens + "× today." : "");
         else msg = "You’re about to open " + label + (opens > 1 ? " (" + opens + "× today)" : "") + ".\nIs this what you want to do right now?";
         sub = text(msg, 16, false); sub.setAlpha(.8f); sub.setPadding(0, dp(12), 0, 0);
         col.addView(sub);
@@ -122,7 +124,7 @@ public class PauseActivity extends Activity {
     private void renderButtons() {
         buttons.removeAllViews();
         if (mode.equals("window")) { renderWindowButtons(); return; }
-        Button close = button(mode.equals("pause") ? "I don’t need " + label : "Close " + label, true);
+        Button close = button(mode.equals("pause") || mode.equals("quiet") ? "I don’t need " + label : "Close " + label, true);
         close.setOnClickListener(v -> { BlockerPrefs.bump(this, pkg, "closed"); goHome(); });
         buttons.addView(close);
         if (mode.equals("focus")) return;

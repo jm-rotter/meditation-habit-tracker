@@ -40,8 +40,12 @@ export const keepAwake = on => { safe(PhoneUsage?.keepAwake({ on })) }
 
 // ---- mindful app blocker (native foreground service + pause screen) ----
 export const blocker = {
-  status: async () => (isNative ? await PhoneUsage.blockerStatus() : { overlay: false, usage: false, running: false }),
+  status: async () => (isNative ? await PhoneUsage.blockerStatus() : { overlay: false, usage: false, running: false, notif: false }),
   openOverlaySettings: () => PhoneUsage?.openOverlaySettings(),
+  openNotifSettings: () => safe(PhoneUsage?.openNotifSettings()), // notification access, for "only when something's new"
+  // question notebook: questions saved on the native screen since the last call (then they're ours), and asking one later
+  takeQuestions: async () => (isNative ? (await safe(PhoneUsage.takeQuestions()))?.questions || [] : []),
+  askGemini: text => safe(PhoneUsage?.askGemini({ text })),
   // cfg = blocker store + optional windows [{ pkgs, from, to, days, goal, text }] and limits [{ pkgs, minutes, days, goal, text }] (goalBlocks.js)
   configure: cfg => safe(PhoneUsage?.setBlocker(cfg)),
   stats: async () => (isNative ? (await safe(PhoneUsage.blockerStats())) || { days: {} } : { days: {} }),

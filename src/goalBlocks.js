@@ -50,8 +50,36 @@ export function goalBlocks(goals, ctx) {
   return out
 }
 
-/** what native gets: the blocker store as is, plus goal windows and limits (old fields keep their meaning) */
-export const blockerConfig = (blocker, goals, ctx) => ({ ...blocker, ...goalBlocks(goals, ctx) })
+const hhmm = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+
+/** feature: q-friction. An app opened only at check times ("Gmail at 9:00, 13:00, 18:00 for 20 min"):
+ *  the gaps between check windows become blocker windows, so the pause says "Gmail opens at 13:00" */
+export function checkWindows(app) {
+  const len = Math.min(240, Math.max(5, +app?.checkMin || 20))
+  const starts = [...new Set((app?.checks || []).map(mins).filter(m => m >= 0 && m < 1440))].sort((a, b) => a - b)
+  if (!starts.length || !app.pkg) return []
+  // open spans [start, start + len), merged when they touch
+  const open = []
+  for (const s of starts) {
+    const last = open[open.length - 1]
+    if (last && s <= last[1]) last[1] = Math.max(last[1], s + len)
+    else open.push([s, s + len])
+  }
+  const first = open[0][0], wrapEnd = open[open.length - 1][1]
+  if (wrapEnd - 1440 >= first) return [] // the open spans cover the whole day
+  const text = `${app.label || 'This app'} at ${starts.map(m => fmtTime(hhmm(m))).join(', ')}`
+  return open.map(([, end], i) => {
+    const next = i + 1 < open.length ? open[i + 1][0] : first
+    return { pkgs: [app.pkg], from: hhmm(end), to: hhmm(next), days: null, text }
+  }).filter(w => w.from !== w.to)
+}
+
+/** what native gets: the blocker store as is, plus goal windows and limits, plus check-time windows */
+export function blockerConfig(blocker, goals, ctx) {
+  const g = goalBlocks(goals, ctx)
+  const checks = (blocker.apps || []).filter(a => a.when === 'batch').flatMap(checkWindows)
+  return { ...blocker, ...g, windows: [...g.windows, ...checks] }
+}
 
 /** is a window holding at `date`? days count from the window's start, so 02:00 Saturday is Friday's night */
 export function windowActive(w, date = new Date()) {

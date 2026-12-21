@@ -192,6 +192,14 @@ function Shell() {
     document.addEventListener('visibilitychange', sync)
     return () => document.removeEventListener('visibilitychange', sync)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // feature: q-friction: questions saved on the Gemini notebook screen move into the app each time it comes to the front
+  useEffect(() => {
+    if (!isNative) return
+    const take = () => { if (!document.hidden) nativeBlocker.takeQuestions().then(q => data.addQuestions(q)) }
+    take()
+    document.addEventListener('visibilitychange', take)
+    return () => document.removeEventListener('visibilitychange', take)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // feature: q-focus-detect: usage syncs on open (at most every 15 min); after each sync, phone-down time during a
   // planned task today or yesterday logs itself as focus, recorded in Done for you (AutoChanges.jsx) with Undo. Logged keys stay in settings.focusSeen.
   const detectRef = useRef(null)

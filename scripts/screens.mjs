@@ -64,6 +64,13 @@ const SEED = {
     { id: 'j8', date: key(-6), ts: now - 6 * 864e5, prompt: '', text: 'A long run with a friend, felt great.', mood: 5 },
     { id: 'j5', date: key(-40), ts: now - 40 * 864e5, prompt: '', text: 'Started journaling again. Keeping it short.', mood: 3 },
   ],
+  // feature: q-friction: question notebook on, one question waiting since yesterday, so the review card shows at any hour
+  'ch.blocker': { notebook: true, reviewHour: 18 },
+  'ch.questions': [
+    { id: 'q1', at: now - 864e5, text: 'Why do cats knead blankets?', status: 'open' },
+    { id: 'q2', at: now - 3600e3, text: 'How long does it take to learn basic Japanese kanji?', status: 'open' },
+    { id: 'q3', at: now - 2 * 864e5, text: 'Is it bad to swim right after eating?', status: 'dropped', decidedAt: now - 864e5 },
+  ],
 }
 
 // feature: q-habits-week: a full board for the week table (paused, amount, auto, weekly, days, rest, new, long name)
@@ -133,6 +140,8 @@ async function run(theme) {
   const seed = Object.entries({ ...SEED, 'ch.settings': { onboarded: true, name: 'Sam', theme, goals: ['focus', 'calm'] } }).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(JSON.stringify(v))});`).join('')
   await ev(`localStorage.clear(); ${seed} location.reload()`); await sleep(2000)
   await shot('today')
+  if (await ev(`(() => { const c = document.querySelector('.q-list'); c?.scrollIntoView({ block: 'center' }); return !!c })()`)) { await sleep(400); await shot('today-questions'); await ev(`window.scrollTo(0, 0)`) }
+  else problems.push('Today: question review card missing')
   if (await ev(`(() => { const b = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Fit into my day')); b?.click(); return !!b })()`)) { await sleep(500); await shot('today-fit'); await ev(`document.querySelector('.sheet-close, [aria-label="Close"]')?.click()`); await sleep(300) }
   const screens = [['Habits', null, 'habits'], ['Habits', 'Journal', 'journal'], ['Focus', 'Focus', 'focus'], ['Focus', 'Tasks', 'tasks'], ['Mind', null, 'mind'], ['Insights', 'Week', 'insights-review-week'], ['Insights', 'Month', 'insights-review-month'], ['Insights', 'Trends', 'insights-trends'], ['Insights', 'Phone', 'insights-phone']]
   for (const [t, s, name] of screens) {

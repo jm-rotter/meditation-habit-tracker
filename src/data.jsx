@@ -7,6 +7,7 @@ import { rollForward, snoozePatch } from './taskDates.js'
 import { matchEntry } from './focusLog.js'
 import { addEntry, markUndone } from './autoLog.js'
 import { keepSteps, mergeSamples, stepHistory } from './steps.js' // feature: q-steps-auto
+import { decide, mergeQuestions } from './questions.js' // feature: q-friction
 
 const Ctx = createContext(null)
 export const useData = () => useContext(Ctx)
@@ -16,7 +17,8 @@ export const DEFAULT_SETTINGS = {
   ambientVolume: 0.5, defaultAmbient: 'none', onboarded: false, autoTune: true, focusLen: 25, breakLen: 5, weekStartsMonday: true, sleepTarget: 8, habitView: 'today',
   digest: true, quiet: true, // feature: q-smart-notify (times are inferred from sleep and phone use)
 }
-export const DEFAULT_BLOCKER = { enabled: false, apps: [], pauseSec: 6, allowMin: 10, strictFocus: true }
+// apps: [{ pkg, label, limit, when: 'always' | 'new' | 'batch', checks: ['HH:MM'], checkMin }] · notebook: Gemini question notebook
+export const DEFAULT_BLOCKER = { enabled: false, apps: [], pauseSec: 6, allowMin: 10, strictFocus: true, notebook: false, reviewHour: 18 }
 
 export const quadrantOf = t => (t.urgent && t.important ? 'do' : t.important ? 'plan' : t.urgent ? 'delegate' : 'drop')
 export const QUADRANTS = {
@@ -46,6 +48,7 @@ const STORES = {
   sleep: ['ch.sleep', {}], // feature: q-sleep · { [wakeDayKey]: { bed, wake, ms, source, confirmed } }
   goals: ['ch.goals', []], // feature: q-goals · { id, text, rule (goalParse.js), created, paused?, habitId? }
   autoLog: ['ch.autolog', {}], // feature: q-today-calm · today's automatic changes with Undo data (autoLog.js)
+  questions: ['ch.questions', []], // feature: q-friction · question notebook (questions.js)
 }
 
 const listOps = set => ({
@@ -61,8 +64,8 @@ export function DataProvider({ children }) {
     const [v, set] = useStored(key, def)
     st[name] = v; st['set' + name[0].toUpperCase() + name.slice(1)] = set
   }
-  const { settings, sessions, moods, moodTags, habits, tasks, phone, focus, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals, autoLog } = st
-  const { setSettings, setSessions, setMoods, setMoodTags, setHabits, setTasks, setPhone, setFocus, setJournal, setPrograms, setBadges, setBlocker, setMix, setSuggest, setAdapt, setSleep, setGoals, setAutoLog } = st
+  const { settings, sessions, moods, moodTags, habits, tasks, phone, focus, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals, autoLog, questions } = st
+  const { setSettings, setSessions, setMoods, setMoodTags, setHabits, setTasks, setPhone, setFocus, setJournal, setPrograms, setBadges, setBlocker, setMix, setSuggest, setAdapt, setSleep, setGoals, setAutoLog, setQuestions } = st
 
   const value = useMemo(() => {
     const minutesByDay = {}
@@ -76,7 +79,7 @@ export function DataProvider({ children }) {
       settings: { ...DEFAULT_SETTINGS, ...settings, voiceName: resolveVoice(settings.voiceName) },
       blocker: { ...DEFAULT_BLOCKER, ...blocker },
       sessions, moods, moodTags, habits, tasks, minutesByDay, focusByDay, phone, focus, journal, programs, badges, mix, suggest, adapt,
-      sleep, autoLog, stepDays,
+      sleep, autoLog, stepDays, questions: Array.isArray(questions) ? questions : [],
       goals: Array.isArray(goals) ? goals : [],
       habitDone: (h, date) => {
         if (h.done[date]) return true
@@ -96,7 +99,7 @@ export function DataProvider({ children }) {
       todayFocus: focusByDay[today] || 0,
       streak: streakOf(k => (minutesByDay[k] || 0) > 0),
     }
-  }, [settings, sessions, moods, moodTags, habits, tasks, phone, focus, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals, autoLog])
+  }, [settings, sessions, moods, moodTags, habits, tasks, phone, focus, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals, autoLog, questions])
 
   const actions = useMemo(() => {
     const habitsOps = listOps(setHabits), taskOps = listOps(setTasks)
@@ -104,6 +107,9 @@ export function DataProvider({ children }) {
     return {
       updateSettings: patch => setSettings(s => ({ ...s, ...(typeof patch === 'function' ? patch(s) : patch) })), // feature: q-evening-shutdown (function form)
       updateBlocker: patch => setBlocker(s => ({ ...DEFAULT_BLOCKER, ...s, ...patch })),
+      // feature: q-friction. question notebook (questions.js)
+      addQuestions: incoming => incoming?.length && setQuestions(l => mergeQuestions(l, incoming)),
+      decideQuestion: (id, status) => setQuestions(l => decide(l, id, status)),
       // feedback for the on-device habit recommender (see suggest.js)
       suggestFeedback: (type, key, habitId) => setSuggest(s => ({
         events: [...(s.events || []), { type, key, habitId, ts: Date.now() }].slice(-400),
@@ -216,7 +222,7 @@ export function DataProvider({ children }) {
       resetAll: () => { for (const [k, [, def]] of Object.entries(STORES)) st['set' + k[0].toUpperCase() + k.slice(1)](def); for (const k of ['ch.time', 'ch.plans', 'ch.briefReply', 'ch.lastBackup']) localStorage.removeItem(k) }, // removed stores' data and app keys go too
     }
     // st values change whenever any store changes; setters are stable
-  }, [settings, sessions, moods, moodTags, habits, tasks, phone, focus, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals, autoLog]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [settings, sessions, moods, moodTags, habits, tasks, phone, focus, journal, programs, badges, blocker, mix, suggest, adapt, sleep, goals, autoLog, questions]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const ctx = useMemo(() => ({ ...value, ...actions }), [value, actions])
   return <Ctx.Provider value={ctx}>{children}</Ctx.Provider>
