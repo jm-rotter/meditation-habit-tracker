@@ -88,6 +88,12 @@ public class NotebookActivity extends Activity {
         });
         render();
         setContentView(col);
+        // edge-to-edge (Android 15+): adjustResize no longer moves the buttons, so pad above the keyboard and bars ourselves
+        if (Build.VERSION.SDK_INT >= 30) col.setOnApplyWindowInsetsListener((v, ins) -> {
+            android.graphics.Insets i = ins.getInsets(android.view.WindowInsets.Type.ime() | android.view.WindowInsets.Type.systemBars());
+            v.setPadding(dp(28), Math.max(dp(56), i.top + dp(24)), dp(28), i.bottom + dp(16));
+            return android.view.WindowInsets.CONSUMED;
+        });
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
             android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::leave);
         input.requestFocus();
